@@ -226,6 +226,11 @@ export function Review(props: ReviewProps): React.JSX.Element {
     if (text !== null) session.feedback?.({ kind: 'note', note: text });
   };
   const cancelNote = (): void => { setNoting(null); };
+  /** 點框外的暗處：框裡的字和打開時一樣才關（L2 第一輪 L2-6）。 */
+  const dismissNote = (): void => {
+    const current = latest.current;
+    if (current.kind !== 'card' || noting === (current.card.feedback?.note ?? '')) cancelNote();
+  };
   const closeMenu = (): void => { setReporting(false); };
   /** 選了一項：交出畫面上那張卡（回看時是回看的那張），關掉選單；卡片的狀態不動（D-160 第 2、3 點）。 */
   const choose = (kind: ReportKind): void => {
@@ -374,7 +379,7 @@ export function Review(props: ReviewProps): React.JSX.Element {
       {bottom}
     </div>}
     {reporting && view.kind === 'card' && <ReportMenu menuRef={menuEl} choose={choose} cancel={closeMenu} />}
-    {noting !== null && view.kind === 'card' && <NoteSheet draft={noting} setDraft={setNoting} save={saveNote} cancel={cancelNote} noteRef={noteEl} />}
+    {noting !== null && view.kind === 'card' && <NoteSheet draft={noting} setDraft={setNoting} save={saveNote} cancel={cancelNote} dismiss={dismissNote} noteRef={noteEl} />}
   </div>;
 }
 

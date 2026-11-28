@@ -109,6 +109,35 @@ void test('寫一句：從上方的框寫，打字不存；Enter 存；框開著
   assert.equal(ui.find('ec-note').length, 0);
 });
 
+void test('寫一句：改了字時點框外的暗處不關、不丟字；沒改字時點暗處照舊是取消（L2 第一輪 L2-6）', async t => {
+  const saves = store();
+  const { ui } = await show(t, saves.value);
+  /** 點在暗處本身（不是框裡）。 */
+  const tap = (): void => { const el = ui.find('ec-note')[0]; (el.props.onClick as (e: unknown) => void)({ target: el, currentTarget: el }); };
+  ui.click(button(ui, '✎ 寫一句'));
+  await ui.settle();
+  tap();
+  await ui.settle();
+  assert.equal(ui.find('ec-note').length, 0, '沒寫字：點暗處關掉');
+  ui.click(button(ui, '✎ 寫一句'));
+  await ui.settle();
+  (ui.find('ec-note-input')[0].props.onChange as (e: unknown) => void)({ target: { value: '例句太長' } });
+  await ui.settle();
+  tap();
+  await ui.settle();
+  assert.equal(ui.find('ec-note').length, 1, '寫了字：框還開著');
+  assert.equal(ui.find('ec-note-input')[0].props.value, '例句太長', '字還在');
+  ui.click(ui.find('ec-note-save')[0]);
+  await ui.settle();
+  assert.deepEqual(saves.saved, [{ rate: null, tags: [], note: '例句太長' }]);
+  ui.click(button(ui, '✎ 改一句'));
+  await ui.settle();
+  tap();
+  await ui.settle();
+  assert.equal(ui.find('ec-note').length, 0, '打開後沒改字：點暗處關掉');
+  assert.equal(saves.saved.length, 1, '不存');
+});
+
 void test('沒存到：開頭寫「沒存到」、多一行「點這裡再存」，點了再寫一次整份、評等照舊選著；寫滿寫「這次預覽的回饋滿了」', async t => {
   const saves = store(['failed', 'saved', 'full']);
   const { ui } = await show(t, saves.value);

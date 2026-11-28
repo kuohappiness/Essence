@@ -164,7 +164,8 @@ body.theme-dark .ec-fullscreen { background: #121314; }
 /* 預覽的回饋列（tasks/card-feedback.md §3）：卡片區和下方按鈕之間自己一條；小一號的細框膠囊，和下方的自評按鈕分得開。
    按下去的評等有底色（可以用綠、要改黃、不要這張紅），標籤按下去是實心的淡底。 */
 .ec-feedback { flex: none; border-top: 1px solid var(--ec-line); padding: 6px 12px; }
-.ec-feedback-row { display: flex; align-items: center; justify-content: center; gap: 6px; max-width: 560px; margin: 0 auto; }
+/* 放不下時換行（窄的視窗、字級調大），不切掉兩邊（L2 第一輪 L2-6） */
+.ec-feedback-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; max-width: 560px; margin: 0 auto; }
 .ec-feedback-row + .ec-feedback-row { margin-top: 6px; }
 .ec-feedback-head { flex: none; min-width: 3em; font-size: var(--ec-size-meta); color: var(--ec-muted); text-align: center; }
 .ec-feedback-head[data-status="failed"], .ec-feedback-head[data-status="full"] { color: var(--ec-miss); }
