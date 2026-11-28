@@ -95,6 +95,20 @@ void test('接的地方：AI 又開了一次外層的程式碼區塊（前面可
   assert.equal(sentBlank.result.text, HEAD.slice(0, HEAD.lastIndexOf('\n', HEAD.length - 2) + 1) + '\n\n' + TAIL);
 });
 
+void test('回覆用 CRLF 換行：一樣認得出程式碼區塊的開頭，只開了區塊不接著要、又開一次的拿掉，接著寫的那一句照樣寫明不要再開（L2 第一輪 R5）', async () => {
+  const crlf = (text: string): string => text.replaceAll('\n', '\r\n');
+  const only = send([gemini('````markdown\r\n', 'MAX_TOKENS'), gemini(TAIL, 'STOP')]);
+  assert.ok(!(await only.result).ok);
+  assert.equal(only.fetch.requests.length, 1);
+  const again = send([gemini(crlf(HEAD), 'MAX_TOKENS'), gemini(crlf('````markdown\n' + TAIL), 'STOP')]);
+  const sentAgain = await again.result;
+  assert.ok(sentAgain.ok, JSON.stringify(sentAgain));
+  assert.equal(sentAgain.result.text, crlf(WHOLE));
+  const ask = turns(again.fetch.requests[1].body)[2].text;
+  assert.match(ask, /不要再開/);
+  assert.ok(ask.endsWith('\n架構一'), ask);
+});
+
 void test('接著要最多再要 2 次：三次都碰到上限就照截斷失敗，帶著接好的那一段；可能已經計費', async () => {
   const { fetch, result } = send([gemini('````markdown\n一\n', 'MAX_TOKENS'), gemini('二\n', 'MAX_TOKENS'), gemini('三\n', 'MAX_TOKENS'), gemini('四\n', 'STOP')]);
   const sent = await result;

@@ -1,6 +1,6 @@
 // 直接製作（apps/Cards/docs/tasks/ai-direct.md §4～§6）：教材的檢查、組請求、送出前寫給家長看的那一行、這一家的上限、送出，
 // 碰到輸出上限時接著要（tasks/ai-direct-continue.md），與每一種結果給家長看的一句話和下一步。不碰 Obsidian：選檔、讀 PDF 頁數、拿金鑰由呼叫端做好交進來。
-import { sha256Hex, stamp } from '../ai/index.ts';
+import { FENCE_OPEN, sha256Hex, stamp } from '../ai/index.ts';
 import type { DirectEvidence, SentFile } from '../ai/index.ts';
 import { describeAiError, isAiError } from './client.ts';
 import type { AiClient, AiErrorKind, GenerateRequest, GenerateResult, InputKind, ProgressEvent, ProviderSpec } from './client.ts';
@@ -233,22 +233,26 @@ export type DirectProgress = ProgressEvent | { type: 'continuing'; part: number 
  * 接了兩次還沒寫完，多半是教材太大或 AI 停不下來，再接下去只是多花錢，照截斷處理。
  */
 const MAX_CONTINUATIONS = 2;
-/** 程式碼區塊的開頭（三個以上的反引號或波浪號，可以帶 markdown）：提示要整段放進一個 ````markdown 的程式碼區塊。 */
-const FENCE_LINE = /^ {0,3}(`{3,}|~{3,})[ \t]*(?:markdown|md)?[ \t]*$/i;
+/**
+ * 程式碼區塊的開頭（提示要整段放進一個 ````markdown 的程式碼區塊）：和檢查拿掉外框的認法同一個（core/ai 的 FENCE_OPEN，L2 第一輪 R8）。
+ * 一行先拿掉行尾的空白與 \r 再比：服務回 CRLF 換行時也認得出來（L2 第一輪 R5）。
+ */
+const fenceLine = (line: string): RegExpExecArray | null => FENCE_OPEN.exec(line.trimEnd());
 /** 一定是開頭的那一種（帶 markdown）：結尾不能帶說明文字，所以不會把關掉程式碼區塊的那一行當成它。 */
-const FENCE_OPENER = /^ {0,3}(`{3,}|~{3,})[ \t]*(?:markdown|md)[ \t]*$/i;
+const FENCE_OPENER = /^ {0,3}(`{3,}|~{3,})[ \t]*(?:markdown|md)$/i;
+const fenceOpener = (line: string): boolean => FENCE_OPENER.test(line.trimEnd());
 /** 接著要的那一段開頭重寫了上一段最後幾行時，最多比幾行。 */
 const MAX_OVERLAP = 40;
 
 /** 收到的文字裡確定完整的部分：最後一個換行以前（含換行）。最後一行可能只寫了一半，拿掉，讓 AI 從那一行重寫。 */
 const completeLines = (text: string): string => text.slice(0, text.lastIndexOf('\n') + 1);
 /** 值不值得接著要：這一段新寫的完整的部分除了程式碼區塊的開頭還有字。只想、還沒寫出一行的，接著要和重送一樣，多半又是想到上限。 */
-const written = (kept: string): boolean => kept.split('\n').some(line => line.trim() !== '' && !FENCE_LINE.test(line));
+const written = (kept: string): boolean => kept.split('\n').some(line => line.trim() !== '' && !fenceLine(line));
 
 /** 接著要時跟在收到的那一段後面的一句（給 AI 看）：從哪一行接、不要重寫、程式碼區塊不要再開。 */
 function continuePrompt(kept: string): string {
-  const lines = kept.split('\n').filter(line => line.trim() !== '');
-  const fence = FENCE_LINE.exec(lines[0] ?? '')?.[1];
+  const lines = kept.split('\n').filter(line => line.trim() !== '').map(line => line.trimEnd());
+  const fence = fenceLine(lines[0] ?? '')?.[1];
   return [
     '上一則回覆寫到一半，碰到一次回覆的長度上限被切斷了；最後一行如果只寫了一半，已經拿掉。請接著寫完：',
     '- 從上一則最後一行的下一行開始寫；寫過的行一行都不要重寫，也不要寫開場白或說明。',
@@ -267,7 +271,7 @@ function continuePrompt(kept: string): string {
  */
 function joinParts(kept: string, next: string): string {
   let lines = next.split('\n');
-  const opener = lines.findIndex(line => FENCE_OPENER.test(line));
+  const opener = lines.findIndex(fenceOpener);
   if (opener >= 0 && lines.slice(0, opener).filter(line => line.trim() !== '').length <= 2) lines = lines.slice(opener + 1);
   const before = kept.split('\n').slice(0, -1);
   for (let k = Math.min(MAX_OVERLAP, before.length, lines.length); k > 0; k--) {
