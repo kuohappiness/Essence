@@ -22,6 +22,20 @@
 - 雲端做到一半發現要使用者的電腦：推分支，在入口寫下進度與下一步，提醒使用者接手。
 - 雲端 session 只推自己的分支，不直接推 `main`；做完開 PR。
 - 雲端 session 的環境由 `.claude/hooks/cloud-setup.mjs` 準備（設 git hook、把 repo 的 hook 接到這台機器）。雲端讀不到使用者電腦上的記憶，會影響做法的規則要寫進 repo。
+- 這個專案的雲端環境，setup script 貼下面這幾行（不用改）。它在開機時跑，找帶著 `cloud-setup.mjs` 的資料夾，不靠 repo 的名字：GitHub 上的名字和雲端 clone 出來的資料夾名，大小寫可能不一樣。
+
+  ```sh
+  # 這個專案的雲端開場設定：設 git hook、把 repo 的 Claude hook 接到這台機器。
+  # 邏輯在 repo 的 .claude/hooks/cloud-setup.mjs（改它要經過 PR 與檢查），這裡只呼叫它。
+  # 出錯不擋開場：session 開場時它會再跑一次，把結果告訴 Claude。
+  for d in */; do
+    if [ -f "${d}.claude/hooks/cloud-setup.mjs" ]; then
+      (cd "$d" && CLAUDE_CODE_REMOTE=true CLAUDE_PROJECT_DIR="$PWD" node .claude/hooks/cloud-setup.mjs --setup-script) || echo "開場設定沒有做完：$d"
+    fi
+  done
+  ```
+
+- 雲端 session 改不了 repo 的設定（保護規則、自動合併等），也刪不了遠端的分支：GitHub 的代理擋下、回 403。這類事在使用者的電腦上做，或請使用者在 GitHub 網頁做。
 
 ## 檢查指令
 

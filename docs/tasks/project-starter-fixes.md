@@ -1,6 +1,6 @@
 # 新專案的初始架構第二輪：照 iStock 第一次使用的回報修（給 Claude，雲端執行）
 
-狀態：實作中｜下一步：另開一串做第 1 批（步驟、說明與兩個一行的修正，共 14 項）｜等誰：Claude
+狀態：實作中｜下一步：第 1 批的 PR 等使用者同意合併；合併後狀態行改等觸發點、更新出處行｜等誰：使用者
 
 來自：[新專案的初始架構〈結果〉](project-starter-template.md#結果)
 
@@ -97,6 +97,34 @@ iStock 2026-11-29 照模板做完第一次設定，兩項驗收都通過。它�
 
 ## 結果
 
-（實作後填：每一批做了什麼、驗收每一項的結果、和這份不同的地方。）
+### 第 1 批（2026-11-29，分支 `claude/project-thread-eh3ynz`）
+
+做了什麼（§2 的 14 項都做了）：
+
+- **B1～B7**（`files/SETUP.md`）：「公開還是私人」移到第 2 題、底線變第 3 題（別的檔沒有提到題號，只改這份）；私人 repo 用免費方案少了什麼寫在第 2 題，第 2 步改成確定的說法；第 2、3 步前面加一段：雲端改不了 repo 的設定、要在做事的那個對話點名同意（附範例句）；第 3 步加開「合併後自動刪除分支」，附 `gh api` 指令與讀回確認；〈核對與收尾〉寫明紅燈 PR 的做法（`check` job 加 `- run: exit 1`）、沒合併的測試分支由使用者到 Branches 頁刪；setup script 的範例改成 `for d in */` 找帶著 `cloud-setup.mjs` 的資料夾。
+- **C1、C2**（`README.md`）：degit 的那一行是正常的；流程文件的清單是 Essence 裡的路徑。
+- **C3**（`files/tools/check.mjs`）：數空格時，Markdown 檔用連結檢查同一個 `stripCode` 略過行內程式碼與程式碼區塊；別的檔照舊整份數。
+- **C4**：setup script 的範例搬到 `files/docs/agents/quality.md`〈本機或雲端〉，`SETUP.md` 第 1 步與 `cloud-setup.mjs` 的註解都指過去。
+- **C5**（`files/AGENTS.md`）：〈目的〉加一行可以刪的「完整的功能與架構」連結，附公開 repo 的提醒；第 1 題順帶問。
+- **A7**：模板與 Essence 的 `check.yml` 都在最上面寫 `permissions: contents: read`。Essence 的每個 job 只做 checkout、`npm ci` 與檢查，`tools/ci-gate.ts` 只讀事件檔、寫 job 的輸出，沒有用到 `GITHUB_TOKEN`；`progress-board.yml` 本來就寫了權限，不動。
+- **A2 的 `.gitignore` 部分**：加 `*.[pP][fF][xX]`、`*.[pP]12`。
+
+驗收：
+
+| # | 結果 |
+|---|---|
+| 1 | 通過：`tools/tests/project-starter*.test.ts` 全過（新加 4 個，共 20 個）；`tools` 的 `npm run check`、型別與 lint 都過。 |
+| 2 | 通過：新測試涵蓋行內程式碼與程式碼區塊裡的不算、真的空格照算、刪掉 `SETUP.md` 後只指真的那一格、其他檔都填完時不再報空格（iStock 的情況）。改之前的 `check.mjs` 跑這個測試會失敗。原有「`SETUP.md` 還在只報數字、刪掉後擋」的測試照舊通過。 |
+| 3 | 通過：測試從 `quality.md` 取出範例，在資料夾名是 `iStock` 與 `istock` 時各跑一次（旁邊另放一個沒有這支程式的資料夾），兩次都設好 `core.hooksPath`、把 hook 接到使用者設定。 |
+| 4 | 通過：`SETUP.md` 附 GitHub 官方文件的 rulesets、自動合併、自動刪除分支三頁網址，寫「2026-11-29 查」。雲端連不到 docs.github.com（代理擋下），改讀同一份文件的原始檔（GitHub 的 `github/docs` repo，main 6dd875c2）：rulesets 與分支保護只在公開 repo 用免費方案時有，私人 repo 要 Pro、Team 以上；自動合併同樣；自動刪除分支每種方案都有。 |
+| 5 | 通過：另開一個只讀新 `SETUP.md` 的 session 問四題，四題都答得出來並引得出那一行。它另外指出三處要猜（核對結果與刪 `SETUP.md` 是哪個 PR、沒有保護規則時第 4 件怎麼記、遠端分支是誰刪），都已補上一句。 |
+| 6 | 合併後做：出處行要寫這一批合併的 commit，合併前還不知道；合併後和狀態行一起改（只改文件）。 |
+| 7 | 第 2 批，還沒做。 |
+
+和這份不同的地方：
+
+- `quality.md`〈本機或雲端〉另加一行「雲端改不了 repo 的設定、刪不了遠端的分支」：`SETUP.md` 最後會刪掉，這件以後還用得到。
+- 私人 repo 用免費方案時，第 3 步不是整步跳過，而是只開「合併後自動刪除分支」（這個每種方案都有）；`SETUP.md` 第 2 步原本寫第 3 步也跳過，一起改了。
+- B7 的「兩種大小寫各試一次」用自動測試做，不在真的雲端環境試：範例裡沒有名字，大小寫只影響 `for d in */` 會不會找到，測試已經涵蓋。
 
 延後的測試：（收尾時填）

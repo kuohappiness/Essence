@@ -4,7 +4,8 @@
 //   node tools/check.mjs --staged   只看暫存區（這次 commit 的內容；.githooks/pre-commit 用）
 // 查四件事，擋下時寫出哪個檔、哪一行、怎麼修，以 exit code 1 結束：
 //   1. 金鑰：常見的金鑰樣式與 .env 檔。--staged 只掃這次 commit 新增或改到的檔。
-//   2. 還沒填的空格：數「待填」記號的個數。SETUP.md 還在時只報數字、不擋；SETUP.md 刪掉之後還有空格就擋。
+//   2. 還沒填的空格：數「待填」記號的個數；Markdown 的程式碼（行內與區塊）裡的不算，文件才能說明這個記號本身。
+//      SETUP.md 還在時只報數字、不擋；SETUP.md 刪掉之後還有空格就擋。
 //   3. 連到不存在的檔：Markdown 的相對連結，目標檔或資料夾要在；錨點不查。
 //   4. git hook 的執行權限：.githooks/ 底下每一支在 git 裡都要是可執行的模式（100755）。
 import { execFileSync } from 'node:child_process';
@@ -129,7 +130,8 @@ let blanks = 0;
 const blankAt = [];
 for (const file of files) {
   if (file.text === undefined) continue;
-  file.text.split('\n').forEach((line, index) => {
+  const lines = file.path.toLowerCase().endsWith('.md') ? stripCode(file.text) : file.text.split('\n');
+  lines.forEach((line, index) => {
     const count = line.split(PLACEHOLDER).length - 1;
     if (!count) return;
     blanks += count;

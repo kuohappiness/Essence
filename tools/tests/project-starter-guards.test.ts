@@ -10,6 +10,7 @@
 //   templates/project-starter/files/.github/workflows/check.yml
 //   templates/project-starter/files/.github/ruleset-main.json
 //   templates/project-starter/files/SETUP.md
+//   templates/project-starter/files/docs/agents/quality.md
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile, execFileSync, spawnSync } from 'node:child_process';
@@ -93,6 +94,64 @@ void test('模板：假金鑰、壞連結、沒有執行權限的 git hook、刪
   await blocked('刪掉 SETUP.md 但留著空格', () => {
     git('rm', '-q', '--cached', '--', 'SETUP.md');
   }, /^AGENTS\.md:\d+ {2}還有沒填的空格/m);
+});
+
+void test('模板：Markdown 程式碼裡的待填記號不算空格，真的空格照算；八題都填完時不報空格（docs/tasks/project-starter-fixes.md C3）', async t => {
+  const { root, git, check } = await project(t);
+  const mark = '【待填' + '：';
+  const count = () => {
+    const result = check('--staged');
+    assert.equal(result.status, 0, result.stderr);
+    return Number(/還有 (\d+) 個沒填的空格/.exec(result.stdout)?.[1] ?? 0);
+  };
+  const before = count();
+  await writeFile(join(root, 'docs/notes.md'), `說明記號：\`${mark}…】\`\n\n\`\`\`text\n${mark}區塊裡的】\n\`\`\`\n\n真的空格：${mark}這一格】\n`);
+  git('add', '--', 'docs/notes.md');
+  assert.equal(count(), before + 1, '只有程式碼外的那一格算');
+  git('rm', '-q', '--cached', '--', 'SETUP.md');
+  const blocked = check('--staged');
+  assert.equal(blocked.status, 1);
+  assert.deepEqual(blocked.stderr.split('\n').filter(line => line.startsWith('docs/notes.md')).map(line => line.split('  ')[0]), ['docs/notes.md:7'], '擋下時只指真的那一格');
+  // iStock 遇到的情況：SETUP.md 還在、其他檔的空格都填了，不再報「1 個沒填的空格」。
+  git('rm', '-q', '--cached', '--', 'docs/notes.md');
+  git('add', '--', 'SETUP.md');
+  for (const path of git('ls-files').split('\n').filter(path => path && path !== 'SETUP.md')) {
+    const text = await readFile(join(root, path), 'utf8');
+    if (!text.includes(mark)) continue;
+    await writeFile(join(root, path), text.replace(/【待填：[^】]*】/g, '已填'));
+    git('add', '--', path);
+  }
+  const filled = check('--staged');
+  assert.equal(filled.status, 0, filled.stderr);
+  assert.doesNotMatch(filled.stdout, /沒填的空格/);
+});
+
+void test('模板：quality.md 的 setup script 範例不靠資料夾名，iStock 與 istock 兩種大小寫都設得好（docs/tasks/project-starter-fixes.md B7）', async t => {
+  const quality = await readFile(join(FILES, 'docs/agents/quality.md'), 'utf8');
+  const found = /```sh\n([\s\S]*?cloud-setup\.mjs --setup-script[\s\S]*?)```/.exec(quality);
+  assert.ok(found, 'quality.md 裡有 setup script 的範例');
+  const script = found[1].replace(/^ {2}/gm, '');
+  assert.doesNotMatch(script, /<[^>]*資料夾名[^>]*>/, '範例不用填資料夾名');
+  for (const name of ['iStock', 'istock']) {
+    const { base, root, env } = await project(t);
+    const parent = join(base, 'clones');
+    await mkdir(parent);
+    const repo = join(parent, name);
+    await rename(root, repo);
+    await mkdir(join(parent, 'other'));
+    const result = spawnSync('sh', ['-c', script], { cwd: parent, env, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    assert.doesNotMatch(result.stdout, /沒有做完/, name);
+    assert.equal(execFileSync('git', ['config', 'core.hooksPath'], { cwd: repo, env, encoding: 'utf8' }).trim(), '.githooks', name);
+    assert.match(await readFile(join(base, 'home/.claude/settings.json'), 'utf8'), new RegExp(`${name}/\\.claude/hooks/block-dangerous-git\\.mjs`), name);
+  }
+});
+
+void test('模板：.gitignore 擋憑證檔，大寫的副檔名也擋（project-starter-fixes.md A2 的 .gitignore 部分）', async t => {
+  const { git } = await project(t);
+  const ignored = (path: string) => { try { git('check-ignore', '-q', '--', path); return true; } catch { return false; } };
+  for (const path of ['cert.pfx', 'certs/CERT.PFX', 'a.Pfx', 'key.p12', 'KEY.P12']) assert.ok(ignored(path), path);
+  assert.ok(!ignored('notes.md'));
 });
 
 void test('模板：連結目標裡成對的括號照 Markdown 的規則讀，不誤判成壞連結（GitHub 上 Codex 審查 PR #105 的 P2）', async t => {
@@ -250,6 +309,7 @@ void test('模板：in-flight.mjs 讀一條一檔的決定，算出下一個編�
 void test('模板：CI 的最後一關叫 gate、一定會跑、只在 push 跑；保護規則檔必過的就是它', async () => {
   const workflow = await readFile(join(FILES, '.github/workflows/check.yml'), 'utf8');
   assert.match(workflow, /^on: \[push\]$/m);
+  assert.match(workflow, /^permissions:\n {2}contents: read$/m, 'CI 明寫唯讀，不吃 repo 的預設權限（project-starter-fixes.md A7）');
   assert.doesNotMatch(workflow, /pull_request|cancel-in-progress|paths:/);
   assert.match(workflow, /^ {2}gate:\n {4}needs: \[[^\]]+\]\n {4}if: always\(\)$/m);
   const ruleset = JSON.parse(await readFile(join(FILES, '.github/ruleset-main.json'), 'utf8')) as {
