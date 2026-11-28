@@ -180,6 +180,24 @@ void test('兩輪預覽：同一張卡各留一次，兩行的 run 不同（第�
 const entry = (card: string): FeedbackEntry => ({ path: PATH, cells: [{ lt: 'k3m9x2', v: 'a1b2c3d4' }], rate: 'fix', tags: ['explain'], note: '看不懂', card });
 const LONE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 
+void test('已知的限制：同一篇兩個目標重複 ID、題目與答案也相同時，畫面上是同一份，第二張再點同一個是收回；card 是點的那一刻那一張的原文（L2 第一輪 L2-3）', async () => {
+  const first = '- 目標一 ^aaaaaa\n    - 題一 :: 一\n        - 詳解：甲';
+  const second = '- 目標一 ^aaaaaa\n    - 題一 :: 一\n        - 詳解：乙';
+  const text = HEAD + first + '\n' + second + '\n';
+  const memory = createMemoryFiles({ [PATH]: text });
+  const { session } = setup(memory.files, text);
+  session.feedback?.({ kind: 'rate', rate: 'fix' });
+  await settle();
+  session.forward();
+  const view = session.view();
+  assert.equal(view.kind === 'card' && view.card.feedback?.rate, 'fix', '第二張已經是要改');
+  session.feedback?.({ kind: 'rate', rate: 'fix' });
+  await settle();
+  const written = lines(memory.texts.get(FILE));
+  assert.deepEqual(written.map(line => [line.rate ?? null, line.card]), [['fix', first], [null, second]]);
+  assert.equal(JSON.stringify(written[0].cells), JSON.stringify(written[1].cells));
+});
+
 void test('§6 第 11 項：一行超過 16,000 bytes 時截短 card、寫 cut；整行剛好不超過，中文、表情符號、要跳脫的字不切在半個字上', async () => {
   const memory = createMemoryFiles();
   const { log } = setup(memory.files, DECK);
