@@ -396,6 +396,8 @@ export async function sendDirect(client: AiClient, request: GenerateRequest, onP
   }
 }
 
+const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error);
+
 /** 錯誤紀錄那一行的 AI 欄（§8，syntax.md §9）：服務名稱（D-244）、要求的模型、最後一次的 HTTP 狀態碼、請求編號、送了幾次。 */
 export interface DirectLog { msg: string; service: string; model: string; status: number | null; requestId: string | null; attempts: number }
 
@@ -409,7 +411,9 @@ const short = (text: string): string => Array.from(text).slice(0, LOG_CHARS).joi
  */
 export function failureLog(failure: DirectFailure, error: unknown, result: GenerateResult | null, request: Pick<GenerateRequest, 'model' | 'apiKey'>, service: string): DirectLog {
   const ai = isAiError(error) ? error : null;
-  const detail = ai ? ai.message : result ? `stop ${result.stopReason}` : error instanceof Error ? error.message : String(error);
+  // 丟了錯就寫那個錯（接著要的那一次丟的不是套件的錯時也是，L2 第二輪 R11）；沒有錯、收到了沒正常結束的寫停止原因。
+  const thrown = error !== null && error !== undefined;
+  const detail = ai ? ai.message : thrown || !result ? messageOf(error) : `stop ${result.stopReason}`;
   const key = request.apiKey ?? '';
   const msg = `${failure.kind}: ${key.length >= 8 ? detail.split(key).join('[金鑰]') : detail}`;
   const last = result?.trace.attempts.at(-1);
@@ -417,8 +421,8 @@ export function failureLog(failure: DirectFailure, error: unknown, result: Gener
   const requestId = ai ? joined([result?.trace.requestId ?? null, ai.requestId]) : result?.trace.requestId ?? null;
   return {
     msg, service, model: short(request.model),
-    status: ai ? ai.status : last?.status ?? null,
+    status: ai ? ai.status : thrown ? null : last?.status ?? null,
     requestId: requestId === null ? null : short(requestId),
-    attempts: ai ? (result?.trace.attempts.length ?? 0) + ai.attempts : result?.trace.attempts.length ?? 1,
+    attempts: (result?.trace.attempts.length ?? 0) + (ai ? ai.attempts : thrown || !result ? 1 : 0),
   };
 }

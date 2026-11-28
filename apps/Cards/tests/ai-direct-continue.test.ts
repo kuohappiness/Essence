@@ -284,6 +284,18 @@ void test('加深也接著要：接好的和一次交完的寫出相同的卡組
   assert.deepEqual([props['輸入用量'], props['輸出用量'], props['回應編號']], [36_000, 8_000, 'gem-1 gem-1']);
 });
 
+void test('接著要的那一次丟的不是套件的錯：錯誤紀錄照樣寫那個錯，不寫前一段的停止原因與狀態碼（L2 第二輪 R11）', async () => {
+  const fetch = mockFetch([gemini(HEAD, 'MAX_TOKENS'), gemini(TAIL, 'STOP')]);
+  const base = cardsClient(fetch);
+  let calls = 0;
+  const client: typeof base = { ...base, generate: request => { calls += 1; return calls === 2 ? Promise.reject(new TypeError('boom')) : base.generate(request); } };
+  const request = directRequest({ connection: google, provider: provider('google'), apiKey: FAKE_KEY, prompt: '任務段', materials: [pdf] });
+  const sent = await sendDirect(client, request);
+  assert.ok(!sent.ok);
+  const log = failureLog(sent.failure, sent.error, sent.result, request, 'Gemini');
+  assert.deepEqual([log.msg, log.status, log.attempts], ['unknown: boom', null, 2]);
+});
+
 void test('進度：接著要時先報第幾段，收到的字數接著前一段算', async () => {
   const events: DirectProgress[] = [];
   const sent = await send([gemini(HEAD + '<<<卡', 'MAX_TOKENS'), gemini(TAIL, 'STOP')], { onProgress: event => { events.push(event); } }).result;
