@@ -7,6 +7,7 @@ import type { MockReply } from '../../../packages/ai-client/src/testing.ts';
 import { cardsClient, directRequest, evidenceOf, failureLog, readConnection, sendDirect } from '../src/core/connect/index.ts';
 import type { DirectProgress, Material, ProviderSpec } from '../src/core/connect/index.ts';
 import { form, lesson, load, ok, propsOf, reply } from './helpers/ai-direct.ts';
+import { DECK as DEEPEN_DECK, lesson as deepenLesson, load as loadDeepen, propsOf as deepenProps, REPLY as DEEPEN_REPLY } from './helpers/deepen-direct.ts';
 
 const FAKE_KEY = 'AIzaSy-cards-direct-continue-4444';
 const providers = cardsClient().providers();
@@ -214,6 +215,72 @@ void test('接著要的那一次送不成：錯誤紀錄的送出次數與請求
   assert.deepEqual([log.attempts, log.requestId, log.status], [4, 'req_1 req_err', 503]);
   // 第一段收到的那一份另外交回（給錯誤紀錄），不是可以存草稿的回覆。
   assert.equal(sent.result?.text, HEAD);
+});
+
+void test('接著要的請求，其他三種寫法也是「原本那一則、助理（收到的完整的行）、使用者（接著寫的一句）」，上限照目錄（L2 第一輪 R8）', async () => {
+  const first = '````markdown\n一\n二（半';
+  const kept = '````markdown\n一\n';
+  const last = '二\n<<<完>>>\n````';
+  // Claude（Anthropic 的寫法）
+  const claude = readConnection({ provider: 'anthropic', models: { anthropic: 'claude-sonnet-5-5' } }, providers);
+  const claudeReply = (text: string, stop: string, n: number): MockReply => ({ status: 200, headers: { 'content-type': 'text/event-stream', 'request-id': `req_${String(n)}` }, chunks: [sse([
+    { event: 'message_start', data: { type: 'message_start', message: { id: `msg_${String(n)}`, model: 'claude-sonnet-5-5', usage: { input_tokens: 10, output_tokens: 1 } } } },
+    { event: 'content_block_delta', data: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } } },
+    { event: 'message_delta', data: { type: 'message_delta', delta: { stop_reason: stop }, usage: { output_tokens: 20 } } },
+    { event: 'message_stop', data: { type: 'message_stop' } },
+  ])] });
+  const anthropic = mockFetch([claudeReply(first, 'max_tokens', 1), claudeReply(last, 'end_turn', 2)]);
+  const sentClaude = await sendDirect(cardsClient(anthropic), directRequest({ connection: claude, provider: provider('anthropic'), apiKey: 'sk-ant-fake-key-5555', prompt: '任務段', materials: [pdf] }));
+  assert.ok(sentClaude.ok, JSON.stringify(sentClaude));
+  assert.equal(sentClaude.result.text, kept + last);
+  const claudeBody = JSON.parse(anthropic.requests[1].body ?? '{}') as { max_tokens: number; messages: { role: string; content: string | { type: string; text?: string }[] }[] };
+  assert.deepEqual(claudeBody.messages.map(each => each.role), ['user', 'assistant', 'user']);
+  const assistant = claudeBody.messages[1].content;
+  assert.equal(typeof assistant === 'string' ? assistant : assistant.map(part => part.text ?? '').join(''), kept);
+  assert.equal(claudeBody.max_tokens, 128_000);
+  // ChatGPT（OpenAI Responses 的寫法）
+  const gpt = readConnection({ provider: 'openai', models: { openai: 'gpt-5.6-terra' } }, providers);
+  const gptReply = (text: string, status: string, n: number): MockReply => ({ status: 200, headers: { 'content-type': 'text/event-stream', 'x-request-id': `req_${String(n)}` }, chunks: [sse([
+    { event: 'response.created', data: { type: 'response.created', response: { id: `resp_${String(n)}`, model: 'gpt-5.6-terra' } } },
+    { event: 'response.output_text.delta', data: { type: 'response.output_text.delta', delta: text } },
+    { event: `response.${status}`, data: { type: `response.${status}`, response: { id: `resp_${String(n)}`, model: 'gpt-5.6-terra', status, ...status === 'incomplete' ? { incomplete_details: { reason: 'max_output_tokens' } } : {}, output: [{ type: 'message', content: [{ type: 'output_text', text }] }], usage: { input_tokens: 100, output_tokens: 50 } } } },
+  ])] });
+  const openai = mockFetch([gptReply(first, 'incomplete', 1), gptReply(last, 'completed', 2)]);
+  const sentGpt = await sendDirect(cardsClient(openai), directRequest({ connection: gpt, provider: provider('openai'), apiKey: 'sk-fake-key-for-test-7777', prompt: '任務段', materials: [pdf] }));
+  assert.ok(sentGpt.ok, JSON.stringify(sentGpt));
+  assert.equal(sentGpt.result.text, kept + last);
+  const gptBody = JSON.parse(openai.requests[1].body ?? '{}') as { max_output_tokens: number; input: { role: string; content: { type: string; text?: string }[] }[] };
+  assert.deepEqual(gptBody.input.map(each => each.role), ['user', 'assistant', 'user']);
+  assert.deepEqual(gptBody.input[1].content.map(part => [part.type, part.text]), [['output_text', kept]]);
+  assert.equal(gptBody.max_output_tokens, 128_000);
+  // OpenRouter（openai-chat 的寫法，自己填的模型不送上限）
+  const router = readConnection({ provider: 'openrouter', models: { openrouter: 'some/model' } }, providers);
+  const chat = (text: string, reason: string): MockReply => ({ status: 200, headers: { 'content-type': 'application/json' }, chunks: [JSON.stringify({ id: 'gen-1', model: 'some/model', choices: [{ message: { content: text }, finish_reason: reason }] })] });
+  const openrouter = mockFetch([chat(first, 'length'), chat(last, 'stop')]);
+  const sentRouter = await sendDirect(cardsClient(openrouter), directRequest({ connection: router, provider: provider('openrouter'), apiKey: 'sk-or-fake-key-6666', prompt: '任務段', materials: [pdf] }));
+  assert.ok(sentRouter.ok, JSON.stringify(sentRouter));
+  assert.equal(sentRouter.result.text, kept + last);
+  const routerBody = JSON.parse(openrouter.requests[1].body ?? '{}') as Record<string, unknown> & { messages: { role: string; content: unknown }[] };
+  assert.deepEqual(routerBody.messages.map(each => each.role), ['user', 'assistant', 'user']);
+  assert.equal(routerBody.messages[1].content, kept);
+  assert.equal('max_tokens' in routerBody || 'max_completion_tokens' in routerBody, false);
+});
+
+void test('加深也接著要：接好的和一次交完的寫出相同的卡組，快照的用量是兩段加起來（L2 第一輪 R8）', async t => {
+  const whole = await loadDeepen(t, [ok(DEEPEN_REPLY)]);
+  const once = await whole.deepen.direct(DEEPEN_DECK, '', '', undefined, [deepenLesson]);
+  assert.ok(once.kind === 'received');
+  const cut = DEEPEN_REPLY.indexOf('    - 類型：比較') + 5;
+  const parts = await loadDeepen(t, [ok(DEEPEN_REPLY.slice(0, cut), 'MAX_TOKENS'), ok(DEEPEN_REPLY.slice(DEEPEN_REPLY.lastIndexOf('\n', cut) + 1))]);
+  const twice = await parts.deepen.direct(DEEPEN_DECK, '', '', undefined, [deepenLesson]);
+  assert.ok(twice.kind === 'received', JSON.stringify(twice));
+  assert.equal(twice.reply, DEEPEN_REPLY);
+  assert.equal(parts.fetch.requests.length, 2);
+  assert.equal((await whole.deepen.save(once.job, once.reply, null, true)).kind, 'done');
+  assert.equal((await parts.deepen.save(twice.job, twice.reply, null, true)).kind, 'done');
+  assert.equal(parts.memory.texts.get(DEEPEN_DECK), whole.memory.texts.get(DEEPEN_DECK));
+  const { props } = deepenProps(parts.memory);
+  assert.deepEqual([props['輸入用量'], props['輸出用量'], props['回應編號']], [36_000, 8_000, 'gem-1 gem-1']);
 });
 
 void test('進度：接著要時先報第幾段，收到的字數接著前一段算', async () => {
