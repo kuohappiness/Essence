@@ -116,6 +116,17 @@ void test('還沒寫出內容就碰到上限（只想、沒寫，或只開了程
   }
 });
 
+void test('接著要的那一段沒寫出新的一行就又碰到上限（只想、沒寫，或只重寫了上一行）：不再要第 3 次，請家長調低推理等級（L2 第一輪 R2）', async () => {
+  for (const second of ['', '半行', '架構一\n']) {
+    const { fetch, result } = send([gemini(HEAD, 'MAX_TOKENS'), gemini(second, 'MAX_TOKENS'), gemini(TAIL, 'STOP')]);
+    const sent = await result;
+    assert.ok(!sent.ok, second);
+    assert.equal(fetch.requests.length, 2, second);
+    assert.deepEqual([sent.failure.kind, sent.failure.text, sent.failure.next, sent.failure.settings, sent.failure.afterResponse],
+      ['length', 'AI 接著寫的那一段還沒寫出新的內容，就又用完了一次回覆的上限（多半是想太久）。', '到設定頁把推理等級調低一級再送，或切成小一點的檔。', true, true], second);
+  }
+});
+
 void test('接著要的那一次送不成：照那一種錯的一句話，一律標可能已經計費（前一段已經收到）；取消也是', async () => {
   const error: MockReply = { status: 503, headers: { 'content-type': 'application/json', 'retry-after': '0' }, chunks: [JSON.stringify({ error: { code: 503, message: 'overloaded', status: 'UNAVAILABLE' } })] };
   const busy = await send([gemini(HEAD, 'MAX_TOKENS'), error]).result;

@@ -216,6 +216,15 @@ function stopFailure(result: Pick<GenerateResult, 'stopReason' | 'text'>): Direc
   return { kind, text: known.text, next: known.next, afterResponse: true, settings: known.settings ?? false };
 }
 
+/**
+ * 碰到上限沒接完的三種（FAILURES.length 是第一種）：第一段還沒寫出內容；接著要的那一段沒寫出新的內容（多半也是想太久）；
+ * 接著要了 MAX_CONTINUATIONS 次還沒寫完。
+ */
+function cutFailure(failure: DirectFailure, parts: number, progressed: boolean): DirectFailure {
+  if (progressed) return { ...failure, text: `回答太長，接著要了 ${String(MAX_CONTINUATIONS)} 次還是沒寫完。`, next: '切成小一點的檔再送。', settings: false };
+  return parts === 1 ? failure : { ...failure, text: 'AI 接著寫的那一段還沒寫出新的內容，就又用完了一次回覆的上限（多半是想太久）。' };
+}
+
 /** 送出中的進度：套件的事件，加上碰到輸出上限、程式自動接著要的第幾段（part 從 2 算，ai-direct-continue.md）。 */
 export type DirectProgress = ProgressEvent | { type: 'continuing'; part: number };
 
@@ -233,7 +242,7 @@ const MAX_OVERLAP = 40;
 
 /** 收到的文字裡確定完整的部分：最後一個換行以前（含換行）。最後一行可能只寫了一半，拿掉，讓 AI 從那一行重寫。 */
 const completeLines = (text: string): string => text.slice(0, text.lastIndexOf('\n') + 1);
-/** 值不值得接著要：完整的部分除了程式碼區塊的開頭還有字。只想、還沒寫出一行的，接著要和重送一樣，多半又是想到上限。 */
+/** 值不值得接著要：這一段新寫的完整的部分除了程式碼區塊的開頭還有字。只想、還沒寫出一行的，接著要和重送一樣，多半又是想到上限。 */
 const written = (kept: string): boolean => kept.split('\n').some(line => line.trim() !== '' && !FENCE_LINE.test(line));
 
 /** 接著要時跟在收到的那一段後面的一句（給 AI 看）：從哪一行接、不要重寫、程式碼區塊不要再開。 */
@@ -347,7 +356,9 @@ export async function sendDirect(client: AiClient, request: GenerateRequest, onP
     parts.push(result);
     const text = parts.length === 1 ? result.text : joinParts(kept, result.text);
     const next = completeLines(text);
-    const more = result.stopReason === 'length' && written(next);
+    // 這一段有沒有寫出新的完整的行（接著要的那一段只看它自己接上去的部分）：沒有的話再要一次多半又是想到上限，多花一段的錢（L2 第一輪 R2）。
+    const progressed = written(next.slice(kept.length));
+    const more = result.stopReason === 'length' && progressed;
     if (more && parts.length <= MAX_CONTINUATIONS) {
       kept = next;
       onProgress?.({ type: 'continuing', part: parts.length + 1 });
@@ -356,9 +367,7 @@ export async function sendDirect(client: AiClient, request: GenerateRequest, onP
     const whole = mergeParts(parts, text);
     const failure = stopFailure(whole);
     if (!failure) return { ok: true, result: whole };
-    // 接著要到上限還沒寫完：和「還沒寫出內容」是不同的一句（FAILURES.length 是後者）。
-    const cut = failure.kind === 'length' && more ? { ...failure, text: `回答太長，接著要了 ${String(MAX_CONTINUATIONS)} 次還是沒寫完。`, next: '切成小一點的檔再送。', settings: false } : failure;
-    return { ok: false, failure: cut, error: null, result: whole, partial: whole.text || null };
+    return { ok: false, failure: failure.kind === 'length' ? cutFailure(failure, parts.length, progressed) : failure, error: null, result: whole, partial: whole.text || null };
   }
 }
 
