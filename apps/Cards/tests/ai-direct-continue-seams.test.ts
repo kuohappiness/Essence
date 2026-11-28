@@ -22,9 +22,13 @@ const gemini = (text: string, finishReason: string): MockReply => ({
 });
 const request = directRequest({ connection: google, provider: provider('google'), apiKey: FAKE_KEY, prompt: '任務段', materials: [pdf] });
 
-/** 每個切點（行首、行中）做一次兩段的接著要，列出接不好的（被擋，或接出來和一次交完的不同）；還沒寫出一行的照規格不接，不算。 */
+/**
+ * 每個切點（行首、行中）做一次兩段的接著要，列出接不好的（被擋，或接出來和一次交完的不同）；還沒寫出一行的照規格不接，不算，
+ * 但只限前兩行（程式碼區塊的開頭與第一行內容）裡的切點，後面的也不接就列出來（L2 第三輪其他觀察第 3 點）。
+ */
 async function badSeams(whole: string): Promise<string[]> {
   const bad: string[] = [];
+  const early = whole.indexOf('\n', whole.indexOf('\n') + 1);
   const cuts = new Set<number>();
   let at = 0;
   for (const line of whole.split('\n')) {
@@ -37,7 +41,7 @@ async function badSeams(whole: string): Promise<string[]> {
     const first = whole.slice(0, cut);
     const second = whole.slice(first.lastIndexOf('\n') + 1);
     const sent = await sendDirect(cardsClient(mockFetch([gemini(first, 'MAX_TOKENS'), gemini(second, 'STOP')])), request);
-    if (!sent.ok && sent.failure.kind === 'length') continue;
+    if (!sent.ok && sent.failure.kind === 'length' && cut <= early) continue;
     if (!sent.ok) bad.push(`${sent.failure.kind}：下一段從 ${JSON.stringify(second.split('\n')[0])} 開始`);
     else if (sent.result.text !== whole) bad.push(`接出來不同：下一段從 ${JSON.stringify(second.split('\n')[0])} 開始`);
   }
