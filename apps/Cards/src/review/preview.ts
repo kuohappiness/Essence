@@ -82,8 +82,11 @@ export function createPreview(options: PreviewOptions): Session | null {
     const top = { center, fraction: Math.min(1, (index + 1) / cards.length), canBack: index > 0, viewing: false, canForward: index < cards.length, pinned: true };
     const card = cards.at(index);
     if (!card) {
-      const count = [...feedbacks.values()].filter(left).length;
-      const detail = `共 ${String(cards.length)} 張` + (count ? `，留了 ${String(count)} 張的回饋` : '');
+      // 沒存到、寫滿的另外寫（L2 第一輪 L2-2）：「沒存到」只寫在那張卡自己的回饋列，翻走就看不到。收回沒存到的也算，檔裡還是收回前的那一行。
+      const all = [...feedbacks.values()];
+      const count = all.filter(left).length;
+      const lost = all.filter(each => each.status === 'failed' || each.status === 'full').length;
+      const detail = `共 ${String(cards.length)} 張` + (count ? `，留了 ${String(count)} 張的回饋` : '') + (lost ? `，${String(lost)} 張的回饋沒存到` : '');
       return { kind: 'done', top: { ...top, center: LABEL }, done: { title: '預覽完了', detail, buttons: [{ kind: 'close', label: '結束預覽' }] } };
     }
     const { revealed, allowed, speakable, typed, pick } = flow.view();
