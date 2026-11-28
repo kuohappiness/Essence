@@ -125,6 +125,13 @@ void test('接著要的那一段從前面重寫：一字不差的拿掉照樣接
   const fine = await send([gemini(cut, 'MAX_TOKENS'), gemini(cards(20, 30) + end, 'STOP')]).result;
   assert.ok(fine.ok);
   assert.equal(fine.result.text, whole);
+  // 每張卡都有好幾行一樣的（出處、類型、重要性各一行），接縫剛好在卡的名稱後面：開頭連三行都寫過，但每一行都寫過很多次，不算重寫。
+  const many = (i: number): string => `- w${String(i)} 英翻中\n    - 出處：p.1\n    - 類型：定義\n    - 重要性：高\n    - q${String(i)} :: a${String(i)}\n`;
+  const manyCut = '````markdown\n' + title + Array.from({ length: 20 }, (_, i) => many(i)).join('') + '- w20 英翻中\n';
+  const manyRest = many(20).slice('- w20 英翻中\n'.length) + Array.from({ length: 9 }, (_, i) => many(21 + i)).join('') + end;
+  const generic = await send([gemini(manyCut, 'MAX_TOKENS'), gemini(manyRest, 'STOP')]).result;
+  assert.ok(generic.ok, JSON.stringify(generic).slice(0, 200));
+  assert.equal(generic.result.text, manyCut + manyRest);
 });
 
 void test('回覆用 CRLF 換行：一樣認得出程式碼區塊的開頭，只開了區塊不接著要、又開一次的拿掉，接著寫的那一句照樣寫明不要再開（L2 第一輪 R5）', async () => {

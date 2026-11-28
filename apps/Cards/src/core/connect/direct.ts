@@ -272,7 +272,8 @@ const contentLines = (lines: readonly string[]): string[] => lines.map(line => l
 
 /**
  * AI 沒照接著寫的那一句做、從前面重寫了，又和收到的寫得不一樣（一字不差的已經拿掉）：開頭那一行就是整份回覆的第一行，
- * 或開頭連續 RESTART_LINES 個有字的行在收到的那一段裡也連續出現過。卡組的每一張卡都有自己的名稱，照規矩接著寫的不會連三行都寫過。
+ * 或開頭連續 RESTART_LINES 個有字的行在收到的那一段裡也連續出現過，而且其中有一行在那一段只出現過一次（例如卡的名稱）。
+ * 每張卡都有的那種行（出處、類型、重要性分行寫）連三行重複不算：照規矩接著寫、接縫剛好在卡的名稱後面時就是這樣。
  * 開場白（沒有再開程式碼區塊）、第一行就改了字、跳過幾張卡，這裡認不出來（任務說明〈不做〉）。
  */
 function restarted(kept: string, rest: readonly string[]): boolean {
@@ -281,6 +282,9 @@ function restarted(kept: string, rest: readonly string[]): boolean {
   if (!before.length || !fresh.length) return false;
   if (fresh[0] === before[0]) return true;
   if (fresh.length < RESTART_LINES) return false;
+  const seen = new Map<string, number>();
+  for (const line of before) seen.set(line, (seen.get(line) ?? 0) + 1);
+  if (!fresh.some(line => seen.get(line) === 1)) return false;
   for (let at = 0; at + RESTART_LINES <= before.length; at++) if (fresh.every((line, i) => before[at + i] === line)) return true;
   return false;
 }
