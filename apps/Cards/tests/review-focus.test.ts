@@ -97,3 +97,21 @@ void test('回看：用方向鍵在做過的翻面卡與打字卡之間換，聚
   assert.ok(rate(host, 'good') === button, '回到打字卡：同一顆按鈕');
   assert.ok(document.activeElement === button, '回到打字卡：焦點還在');
 });
+
+void test('預覽的回饋：點了回饋列的按鈕，焦點回到畫面，接著按 Space 是翻面、不是再按一次那顆（L2 第一輪 L2-1）', async t => {
+  const saved: unknown[] = [];
+  const session = createPreview({ path: PATH, deck: parseDeck(text), reveal: false, feedback: { save: (_card, entry) => { saved.push(entry); return Promise.resolve('saved'); } } });
+  assert.ok(session);
+  const host = await render(t, session);
+  const button = host.querySelector<HTMLElement>('.ec-fb[data-rate="fix"]');
+  assert.ok(button, '沒有回饋列');
+  // 電腦版點按鈕會把焦點留在那顆按鈕上：先聚焦再點，和 Electron 一樣。
+  button.focus();
+  await act(async () => { button.click(); await Promise.resolve(); });
+  await settle();
+  assert.ok(document.activeElement === host.querySelector('.ec-app'), '焦點回到 .ec-app');
+  assert.equal((await press(' ')).defaultPrevented, true, 'Space 由畫面處理');
+  const view = session.view();
+  assert.equal(view.kind === 'card' && view.card.revealed, true, '翻面了');
+  assert.equal(saved.length, 1, '只寫了一次');
+});

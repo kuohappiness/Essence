@@ -210,8 +210,11 @@ export function Review(props: ReviewProps): React.JSX.Element {
   const toCurrent = (): void => { if (!coveredNow() && latest.current.top.viewing) void slide(-1, () => { session.toCurrent(); }); };
   /** 打開回報的選單（動畫期間不開）。 */
   const openMenu = (): void => { if (!busy.current && !notingRef.current) setReporting(true); };
-  /** 預覽的回饋（tasks/card-feedback.md §3）：換卡動畫期間與蓋著東西時不算。 */
-  const feedback = (change: FeedbackChange): void => { if (!held()) session.feedback?.(change); };
+  /**
+   * 預覽的回饋（tasks/card-feedback.md §3）：換卡動畫期間與蓋著東西時不算。點完焦點回到 .ec-app（和 reveal 一樣）：
+   * 電腦版點按鈕會把焦點留在按鈕上，接著按 Space、Enter 會再按一次那顆，取消剛選的、或替下一張卡留同一個（L2 第一輪 L2-1）。
+   */
+  const feedback = (change: FeedbackChange): void => { if (held()) return; session.feedback?.(change); focusApp(); };
   const openNote = (): void => {
     const current = latest.current;
     if (!held() && current.kind === 'card' && current.card.feedback) setNoting(current.card.feedback.note);
