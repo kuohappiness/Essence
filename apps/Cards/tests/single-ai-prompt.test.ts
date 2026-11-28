@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseDeck } from '../src/core/deck/index.ts';
-import { check, deepenTargets, deepenTask, existingTargets, readJobs, RULE_SUBJECTS, sha256Hex, taskSection } from '../src/core/ai/index.ts';
+import { deepenTargets, deepenTask, existingTargets, readJobs, RULE_SUBJECTS, sha256Hex, taskSection } from '../src/core/ai/index.ts';
 import type { CardForm, DeepenInput, ExistingTarget } from '../src/core/ai/index.ts';
 import { PLUGIN_TASK } from '../tools/rule-test/config.ts';
 import { applyTaskOptions, leanList } from '../tools/rule-test/tasks.ts';
 
-// 單選與配對送給 AI 的（tasks/matching-single-choice.md §6、tasks/matching-many.md §8）：已有目標的清單帶選項；社會勾了點選填空多送兩種配對。預期值手寫。
+// 單選與配對送給 AI 的（tasks/matching-single-choice.md §6、§7，tasks/matching-many.md §8）：已有目標的清單帶選項；社會的配對規則兩段都先不送，勾了點選填空也只送比較卡的。預期值手寫。
 const subject = (key: string) => RULE_SUBJECTS.find(each => each.key === key)!;
 const form = (over: Partial<CardForm> = {}): CardForm => ({ subject: 'social', term: '五上', unit: '2-1 臺灣的海岸', purpose: '準備段考', supplement: false, pick: true, adjust: '', material: '', ...over });
 const DECK = parseDeck([
@@ -83,32 +83,16 @@ void test('比較測試工具的精簡清單：重組這一行時選項接在最
   ]);
 });
 
-void test('§8 社會勾了點選填空：多送兩種配對的子項目與縮排的例子；沒勾、別科不送；製卡與加深都送；比較測試「點選填空說明：不送」時整段不見', () => {
-  const on = taskSection(form(), subject('social'), []).split('\n');
-  const head = on.indexOf(SOCIAL_HEAD);
-  assert.ok(head > on.findIndex(line => line.startsWith('- 家長勾了點選填空：')), '寫在勾了的那一段底下');
-  assert.ok(on.includes('          - 大甲的名產有哪些？ :: 芋頭;;奶油酥餅'));
-  // 例子縮排：從勾了的那一段到下一個最上層的項目之間，沒有頂格的行。
-  const next = on.findIndex((line, i) => i > head && line.startsWith('- '));
-  assert.ok(on.slice(head, next).every(line => line === '' || line.startsWith('  ')));
-  assert.ok(!taskSection(form({ pick: false }), subject('social'), []).includes(SOCIAL_HEAD));
-  assert.ok(!taskSection(form({ subject: 'chinese' }), subject('chinese'), []).includes(SOCIAL_HEAD));
+void test('社會的配對與單選先不送（第 1 段再試一次、第 2 段試作的停損都成立）：勾了點選填空也只送比較卡的規則，製卡與加深都一樣', () => {
+  const on = taskSection(form(), subject('social'), []);
+  assert.ok(on.includes('- 家長勾了點選填空：'));
+  assert.ok(!on.includes(SOCIAL_HEAD) && !on.includes('選項：'), on);
   const deepen: DeepenInput = { form: { term: '五上', unit: '2-1', purpose: '平常複習', adjust: '', material: '', pick: true }, subject: { subject: '社會', r3: true }, targets: [], siblings: [], map: null, gone: [], words: null };
-  assert.ok(deepenTask(deepen).includes(SOCIAL_HEAD));
-  assert.ok(!deepenTask({ ...deepen, subject: { subject: '國語', r3: true } }).includes(SOCIAL_HEAD));
-  const cut = applyTaskOptions(on.join('\n'), { ...PLUGIN_TASK, pickRules: false }, { subject: subject('social'), existing: [] });
-  assert.ok(!cut.includes('家長勾了點選填空') && !cut.includes(SOCIAL_HEAD) && !cut.includes('選項：'), cut);
-});
-
-void test('§8 規則裡的例子照外掛的讀法是一組一列好幾個、草稿檢查沒有錯誤；寫不成配對時的問答（頓號接）也沒有', () => {
-  const on = taskSection(form(), subject('social'), []).split('\n');
-  const from = on.indexOf('      ```markdown') + 1;
-  const example = on.slice(from, on.indexOf('      ```', from)).map(line => line.slice(6)).join('\n') + '\n';
-  const deck = parseDeck(example);
-  assert.deepEqual(deck.targets.map(target => target.kind?.id === 'single' ? [target.kind.single.answers, target.kind.single.many] : null), [[[[0, 1]], true], [[[2]], true], [[[3, 4]], true]]);
-  const errors = (text: string) => check('## 家鄉的名產\n\n' + text, { subject: '社會' }).issues.filter(each => each.level === '錯誤');
-  assert.deepEqual(errors(example), []);
-  const fallback = ['- 能說出宜蘭的名產', '    - 出處：<頁碼>', '    - 宜蘭的名產有哪些？ :: 三星蔥、鴨賞', ''].join('\n');
-  assert.deepEqual(errors(fallback), []);
-  assert.equal(parseDeck(fallback).targets[0].kind, undefined);
+  assert.ok(!deepenTask(deepen).includes(SOCIAL_HEAD));
+  // 和國語勾了點選填空的那一段一字不差：沒有照科目多送的。
+  const pickPart = (text: string): string => text.slice(text.indexOf('- 家長勾了點選填空：'), text.indexOf('\n- ', text.indexOf('- 家長勾了點選填空：') + 1));
+  assert.equal(pickPart(on), pickPart(taskSection(form({ subject: 'chinese' }), subject('chinese'), [])));
+  // 比較測試「點選填空說明：不送」時整段不見。
+  const cut = applyTaskOptions(on, { ...PLUGIN_TASK, pickRules: false }, { subject: subject('social'), existing: [] });
+  assert.ok(!cut.includes('家長勾了點選填空'), cut);
 });
