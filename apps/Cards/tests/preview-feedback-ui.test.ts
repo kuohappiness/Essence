@@ -138,6 +138,26 @@ void test('寫一句：改了字時點框外的暗處不關、不丟字；沒改
   assert.equal(saves.saved.length, 1, '不存');
 });
 
+void test('寫一句：WebKit 結束組字的那一次 Enter（keyCode 229、isComposing 已經是 false）不存、不關框（L2 第二輪 R2-5）', async t => {
+  const saves = store();
+  const { ui } = await show(t, saves.value);
+  ui.click(button(ui, '✎ 寫一句'));
+  await ui.settle();
+  (ui.find('ec-note-input')[0].props.onChange as (e: unknown) => void)({ target: { value: '例句' } });
+  await ui.settle();
+  let prevented = false;
+  const enter = { key: 'Enter', keyCode: 229, shiftKey: false, nativeEvent: { isComposing: false }, preventDefault() { prevented = true; }, target: { matches: () => false, closest: () => null } };
+  (ui.root().props.onKeyDown as (e: unknown) => void)(enter);
+  await ui.settle();
+  assert.equal(ui.find('ec-note').length, 1, '框還開著');
+  assert.equal(saves.saved.length, 0, '不存');
+  assert.equal(prevented, false, '交給輸入法');
+  ui.key('Enter');
+  await ui.settle();
+  assert.equal(ui.find('ec-note').length, 0, '組字完再按 Enter 是存');
+  assert.deepEqual(saves.saved, [{ rate: null, tags: [], note: '例句' }]);
+});
+
 void test('沒存到：開頭寫「沒存到」、多一行「點這裡再存」，點了再寫一次整份、評等照舊選著；寫滿寫「這次預覽的回饋滿了」', async t => {
   const saves = store(['failed', 'saved', 'full']);
   const { ui } = await show(t, saves.value);

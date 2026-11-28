@@ -307,7 +307,8 @@ export function Review(props: ReviewProps): React.JSX.Element {
     }
     if (notingRef.current) {
       if (event.key === 'Escape') { event.preventDefault(); cancelNote(); }
-      else if (event.key === 'Enter' && !event.shiftKey && !(event.target as HTMLElement).closest('button')) { event.preventDefault(); saveNote(); }
+      // WebKit（iPhone、iPad）結束組字的那一次 Enter：isComposing 已經是 false，keyCode 還是 229（只有它分得出這一次）；那一下只是確認字（L2 第二輪 R2-5）。
+      else if (event.key === 'Enter' && event.keyCode !== 229 && !event.shiftKey && !(event.target as HTMLElement).closest('button')) { event.preventDefault(); saveNote(); }
       return;
     }
     const target = event.target as HTMLElement;
