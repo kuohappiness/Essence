@@ -163,7 +163,8 @@ export function evidenceOf(result: GenerateResult, service: string, files: reado
  * settings：下一步要到設定頁。
  */
 export interface DirectFailure {
-  kind: AiErrorKind | 'length' | 'content_filter' | 'refusal' | 'other' | 'empty';
+  /** seam：接著要的那一段從前面重寫了，接不起來（ai-direct-continue.md 第 3 點）。 */
+  kind: AiErrorKind | 'length' | 'content_filter' | 'refusal' | 'other' | 'empty' | 'seam';
   text: string;
   next: string;
   afterResponse: boolean;
@@ -189,6 +190,7 @@ const FAILURES: Partial<Record<DirectFailure['kind'], { text: string; next: stri
   content_filter: { text: 'AI 拒絕回答這份教材。', next: '到設定頁換一個模型，或改用複製貼上。' },
   refusal: { text: 'AI 拒絕回答這份教材。', next: '到設定頁換一個模型，或改用複製貼上。' },
   other: { text: 'AI 沒有正常回完。', next: '重送，或改用複製貼上。' },
+  seam: { text: 'AI 接著寫的時候從前面重寫了，接不起來。', next: '重送一次，或改用複製貼上。' },
   empty: { text: 'AI 回了空的內容。', next: '重送，或到設定頁換一個模型。' },
   cancelled: { text: '已取消；如果 AI 已經開始做，這一次可能仍會計費。', next: '' },
 };
@@ -241,8 +243,8 @@ const fenceLine = (line: string): RegExpExecArray | null => FENCE_OPEN.exec(line
 /** 一定是開頭的那一種（帶 markdown）：結尾不能帶說明文字，所以不會把關掉程式碼區塊的那一行當成它。 */
 const FENCE_OPENER = /^ {0,3}(`{3,}|~{3,})[ \t]*(?:markdown|md)$/i;
 const fenceOpener = (line: string): boolean => FENCE_OPENER.test(line.trimEnd());
-/** 接著要的那一段開頭重寫了上一段最後幾行時，最多比幾行。 */
-const MAX_OVERLAP = 40;
+/** 接著要的那一段開頭連續這麼多個有字的行，在收到的那一段裡也連續出現過，就是 AI 從前面重寫了。 */
+const RESTART_LINES = 3;
 
 /** 收到的文字裡確定完整的部分：最後一個換行以前（含換行）。最後一行可能只寫了一半，拿掉，讓 AI 從那一行重寫。 */
 const completeLines = (text: string): string => text.slice(0, text.lastIndexOf('\n') + 1);
@@ -265,23 +267,47 @@ function continuePrompt(kept: string): string {
   ].join('\n');
 }
 
+/** 有字的行（拿掉行尾的空白與 \r，不算程式碼區塊的開頭與結尾）。 */
+const contentLines = (lines: readonly string[]): string[] => lines.map(line => line.trimEnd()).filter(line => line.trim() !== '' && !fenceLine(line));
+
 /**
- * 接上接著要的那一段：AI 又開了一次程式碼區塊（前面最多兩行開場白）就拿掉到那一行；開頭重寫了上一段最後幾行（要有字，只有空行不算）也拿掉。
- * 其他照原樣接在後面，接錯的交給原本的檢查擋（例如重複的學習目標、<<<完>>> 出現兩次）。
+ * AI 沒照接著寫的那一句做、從前面重寫了，又和收到的寫得不一樣（一字不差的已經拿掉）：開頭那一行就是整份回覆的第一行，
+ * 或開頭連續 RESTART_LINES 個有字的行在收到的那一段裡也連續出現過。卡組的每一張卡都有自己的名稱，照規矩接著寫的不會連三行都寫過。
+ * 開場白（沒有再開程式碼區塊）、第一行就改了字、跳過幾張卡，這裡認不出來（任務說明〈不做〉）。
  */
-function joinParts(kept: string, next: string): string {
+function restarted(kept: string, rest: readonly string[]): boolean {
+  const before = contentLines(kept.split('\n'));
+  const fresh = contentLines(rest).slice(0, RESTART_LINES);
+  if (!before.length || !fresh.length) return false;
+  if (fresh[0] === before[0]) return true;
+  if (fresh.length < RESTART_LINES) return false;
+  for (let at = 0; at + RESTART_LINES <= before.length; at++) if (fresh.every((line, i) => before[at + i] === line)) return true;
+  return false;
+}
+
+/**
+ * 接上接著要的那一段：AI 又開了一次程式碼區塊（前面最多兩行開場白）就拿掉到那一行；開頭重寫了上一段最後幾行（多少行都比，要有字，只有空行不算）也拿掉。
+ * 拿掉之後還是從前面重寫的（restarted）接不起來，交回 null（使用者 2026-11-28 選擋下，L2 第一輪 R1）；其他照原樣接在後面，交給原本的檢查。
+ */
+function joinParts(kept: string, next: string): string | null {
   let lines = next.split('\n');
   const opener = lines.findIndex(fenceOpener);
   if (opener >= 0 && lines.slice(0, opener).filter(line => line.trim() !== '').length <= 2) lines = lines.slice(opener + 1);
   const before = kept.split('\n').slice(0, -1);
-  for (let k = Math.min(MAX_OVERLAP, before.length, lines.length); k > 0; k--) {
-    const tail = before.slice(-k);
-    if (tail.some(line => line.trim() !== '') && tail.every((line, at) => line.trimEnd() === lines[at].trimEnd())) {
-      lines = lines.slice(k);
-      break;
+  // 上一段最後 k 行和這一段開頭 k 行逐行相同（而且有字）：由長到短找，找到第一個就拿掉。
+  const repeats = (k: number): boolean => {
+    let wrote = false;
+    for (let at = 0; at < k; at++) {
+      const line = before[before.length - k + at];
+      if (line.trimEnd() !== lines[at].trimEnd()) return false;
+      if (line.trim() !== '') wrote = true;
     }
+    return wrote;
+  };
+  for (let k = Math.min(before.length, lines.length); k > 0; k--) {
+    if (repeats(k)) { lines = lines.slice(k); break; }
   }
-  return kept + lines.join('\n');
+  return restarted(kept, lines) ? null : kept + lines.join('\n');
 }
 
 type Usage = GenerateResult['usage'];
@@ -356,10 +382,11 @@ export async function sendDirect(client: AiClient, request: GenerateRequest, onP
       const partial = isAiError(error) ? error.partialText : null;
       if (!parts.length) return { ok: false, failure, error, result: null, partial };
       // result 是前面已經收到的幾段（錯誤紀錄連它們的送出次數與編號一起寫，L2 第一輪 R3），不是可以存草稿的回覆。
-      return { ok: false, failure: { ...failure, afterResponse: true }, error, result: mergeParts(parts, kept), partial: partial === null ? kept : joinParts(kept, partial) };
+      return { ok: false, failure: { ...failure, afterResponse: true }, error, result: mergeParts(parts, kept), partial: partial === null ? kept : joinParts(kept, partial) ?? kept };
     }
     parts.push(result);
     const text = parts.length === 1 ? result.text : joinParts(kept, result.text);
+    if (text === null) return { ok: false, failure: { kind: 'seam', ...FAILURES.seam!, afterResponse: true, settings: false }, error: null, result: mergeParts(parts, kept), partial: kept };
     const next = completeLines(text);
     // 這一段有沒有寫出新的完整的行（接著要的那一段只看它自己接上去的部分）：沒有的話再要一次多半又是想到上限，多花一段的錢（L2 第一輪 R2）。
     const progressed = written(next.slice(kept.length));
