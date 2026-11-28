@@ -19,9 +19,9 @@ const LOG = [
   '{"t":"2026-12-01T20:00:00.000+08:00","set":"app","val":"0.6.0+1a2b3c4"}',
   '{"t":"2026-12-01T20:15:03.250+08:00","lt":"k3m9x2","r":"good","v":"12345678"}',
 ].join('\n') + '\n';
-/** 長得像複習紀錄與版本行的回饋（讀錯的話會多出作答或版本）。 */
+/** 長得像複習紀錄與版本行的回饋（讀錯的話會多出作答或版本）。第一行照 syntax §11 的欄位（L2 第一輪 L2-8 補了 run）。 */
 const FEEDBACK = [
-  '{"t":"2026-12-03T21:15:03.250+08:00","build":"0.7.0+1a2b3c4","path":"Essence Cards/英文/L3.md","cells":[{"lt":"k3m9x2","v":"12345678"}],"rate":"fix","card":"- 過去進行式的問句 ^k3m9x2"}',
+  '{"t":"2026-12-03T21:15:03.250+08:00","build":"0.7.0+1a2b3c4","run":"2026-12-03T21:14:40.002+08:00","path":"Essence Cards/英文/L3.md","cells":[{"lt":"k3m9x2","v":"12345678"}],"rate":"fix","card":"- 過去進行式的問句 ^k3m9x2"}',
   '{"t":"2026-12-03T21:16:00.000+08:00","lt":"k3m9x2","r":"again","v":"12345678","set":"app","val":"9.9.9+fffffff"}',
 ].join('\n') + '\n';
 const BASE: Record<string, string> = { 'Essence Cards/英文/L3.md': DECK, 'Essence Cards/紀錄/2026-12 iPhone-7f3a.jsonl': LOG };
