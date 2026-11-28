@@ -214,7 +214,7 @@ void test('往回翻看得到這一輪留過的；每張卡各自的；完成畫
   assert.equal(store.saved.length, 4);
 });
 
-void test('完成畫面：沒存到、寫滿的卡另外寫幾張沒存到；再存成功就不算（L2 第一輪 L2-2）', async () => {
+void test('完成畫面：沒存到、寫滿的卡另外寫幾張沒存到，留了的只數存好的；再存成功就移過去（L2 第一輪 L2-2、第二輪 R2-3）', async () => {
   const results: SaveResult[] = ['failed', 'full'];
   const store = sink(results);
   const s = open(DECK, store.value);
@@ -224,14 +224,14 @@ void test('完成畫面：沒存到、寫滿的卡另外寫幾張沒存到；再
   await settle();
   s.forward(); s.forward();
   const done = s.view();
-  assert.equal(done.kind === 'done' && done.done.detail, '共 3 張，留了 2 張的回饋，2 張的回饋沒存到');
+  assert.equal(done.kind === 'done' && done.done.detail, '共 3 張，2 張的回饋沒存到');
   s.back(); s.back(); s.back();
   s.feedback?.({ kind: 'retry' });
   await settle();
   assert.equal(card(s).feedback?.status, 'saved');
   s.forward(); s.forward(); s.forward();
   const after = s.view();
-  assert.equal(after.kind === 'done' && after.done.detail, '共 3 張，留了 2 張的回饋，1 張的回饋沒存到');
+  assert.equal(after.kind === 'done' && after.done.detail, '共 3 張，留了 1 張的回饋，1 張的回饋沒存到');
   // 收回的那一次沒存到：畫面上沒有留著的，但檔裡還是收回前的那一行，照樣算；另一張收回存好了，留了 0 張。
   s.back(); s.back();
   results.push('failed');

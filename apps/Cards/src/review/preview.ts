@@ -83,9 +83,11 @@ export function createPreview(options: PreviewOptions): Session | null {
     const card = cards.at(index);
     if (!card) {
       // 沒存到、寫滿的另外寫（L2 第一輪 L2-2）：「沒存到」只寫在那張卡自己的回饋列，翻走就看不到。收回沒存到的也算，檔裡還是收回前的那一行。
+      // 兩個數字不重疊（L2 第二輪 R2-3）：留了的只數最後一次存好的。
       const all = [...feedbacks.values()];
-      const count = all.filter(left).length;
-      const lost = all.filter(each => each.status === 'failed' || each.status === 'full').length;
+      const unsaved = (each: FeedbackView): boolean => each.status === 'failed' || each.status === 'full';
+      const count = all.filter(each => left(each) && !unsaved(each)).length;
+      const lost = all.filter(unsaved).length;
       const detail = `共 ${String(cards.length)} 張` + (count ? `，留了 ${String(count)} 張的回饋` : '') + (lost ? `，${String(lost)} 張的回饋沒存到` : '');
       return { kind: 'done', top: { ...top, center: LABEL }, done: { title: '預覽完了', detail, buttons: [{ kind: 'close', label: '結束預覽' }] } };
     }
