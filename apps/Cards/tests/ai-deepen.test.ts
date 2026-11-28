@@ -144,7 +144,7 @@ const INPUT: DeepenInput = {
   words: null,
 };
 
-void test('任務段：目標標記穩了／常錯／還沒記穩、同單元其他篇、以前出過的、地圖原文；版號 加深 v3', () => {
+void test('任務段：目標標記穩了／常錯／還沒記穩、同單元其他篇、以前出過的、地圖原文；版號 加深 v4', () => {
   const task = deepenTask(INPUT);
   for (const line of ['  - abc222 能說明溶解｜記穩了｜第一題：Q :: A', '  - abc333 能比較｜常錯', '  - abc444 能算｜還沒記穩', '  - abc555 別篇的目標', '  - abc666 沒採用的', '- 家長調整：這次不要課外', '<<<全貌>>>', '全貌原文', '架構原文']) {
     assert.ok(task.split('\n').includes(line), line);
@@ -155,7 +155,7 @@ void test('任務段：目標標記穩了／常錯／還沒記穩、同單元其
   const none = deepenTask({ ...INPUT, map: null, siblings: [], gone: [] });
   assert.match(none, /最新的學習地圖：無。請先依教材補一份全貌與架構/);
   const prompt = buildDeepenPrompt(INPUT, []);
-  assert.equal(prompt.parts.at(-1)?.version, '加深 v3');
+  assert.equal(prompt.parts.at(-1)?.version, '加深 v4');
 });
 
 void test('D-210 第 3 點：加深也帶點選填空的勾選與英文的已有單字', () => {
@@ -284,6 +284,12 @@ void test('§5-1 這次不用：外層壞了整份當沒有，某一篇壞了只
 void test('§4-2、§4-3 提醒一區的一行：等待貼回優先、再來待審核；第一次說「有」，之後說「又有」；沒到門檻不出現', () => {
   const ready = { show: true, first: true, fresh: 6, pool: 10, need: 5 };
   assert.deepEqual(deepenRow('a.md', 'L3 單字', { waiting: true, pending: true, remind: ready }), { path: 'a.md', kind: 'waiting', text: 'L3 單字：加深的提示已複製，等你貼回' });
+  // 直接製作的那一份（tasks/ai-direct.md §9，第 3 批 L2 R1）：沒有複製過，照它現在的情況寫；列的種類不變。
+  assert.deepEqual(['sent', 'failed', 'received'].map(direct => deepenRow('a.md', 'L3 單字', { waiting: true, direct: direct as 'sent', pending: false, remind: null })), [
+    { path: 'a.md', kind: 'waiting', text: 'L3 單字：加深已經直接送出，還沒收到回覆' },
+    { path: 'a.md', kind: 'waiting', text: 'L3 單字：加深直接製作沒有成功，還沒處理' },
+    { path: 'a.md', kind: 'waiting', text: 'L3 單字：加深直接製作收到回覆了，還沒寫進卡組' },
+  ]);
   assert.deepEqual(deepenRow('a.md', 'L3 單字', { waiting: false, pending: true, remind: ready })?.text, 'L3 單字：上一次加深的結果還沒審完');
   assert.equal(deepenRow('a.md', 'L3 單字', { waiting: false, pending: false, remind: ready })?.text, 'L3 單字：有 6 個記穩了，要加深嗎？');
   assert.equal(deepenRow('a.md', 'L3 單字', { waiting: false, pending: false, remind: { ...ready, first: false } })?.text, 'L3 單字：又有 6 個記穩了，要加深嗎？');
