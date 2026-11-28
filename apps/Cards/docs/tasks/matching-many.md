@@ -1,6 +1,6 @@
 # 配對第 2 段：一列好幾個答案的連連看（給 Claude）
 
-狀態：規劃中｜下一步：合併這份任務說明之後，新的串（xhigh）接手示意頁、程式、L2 與 §8 試作｜等誰：Claude
+狀態：實作中｜下一步：分支 `claude/project-thread-uhawjp` 在使用者的電腦做 L2、§8 試作與兩個正式 vault 的 `compare-versions`，都過了再請使用者同意合併｜等誰：Claude
 
 來自：[backlog〈配對的連連看〉](../backlog.md#配對的連連看一列好幾個答案)（使用者 2026-11-28：「這種題型我想在V1就先做」）；[配對與單選任務說明](matching-single-choice.md)（第 1 段，PR #117 已合併）
 
@@ -257,7 +257,15 @@
 
 ## 結果
 
-（實作後寫）
+**實作**（2026-11-28，分支 `claude/project-thread-uhawjp`）：示意頁使用者看過說「可以」，畫面照它寫；§2～§9 都做了，`npm run check` 通過。
+
+- **讀卡組（§2、§3）**：答案照 `;;` 切成一組；`Single.answers` 是每一題一組位置，`many` 在 `parseDeck` 照整組定（同一篇、同一組選項）。§2 表每一列一個測試；`v0.6.0` 標籤與 `bad3e103` 的程式讀同一份卡組，讀法與指紋照表（`tests/many-old-version.test.ts`）。
+- **組卡與作答（§4、§5）**：`many` 的卡走 `src/review/pick-many.ts`，一列一個目標；第 1 段的 `pick.ts` 只在入口多一行轉過去。`many` 的卡 `Blank.answer` 不放值，判分與紀錄只看 `answers`。L1 列出讀 `Blank.answer` 的地方：`compose.ts` 的比較卡補一句（只有比較卡）、`pick.ts` 的 `createPick`（`many` 在入口就轉走）、`PickCard.tsx` 的對照（只在不是單選的卡，`many` 是單選）；三處都碰不到 `many` 的卡。
+- **紀錄**：`pick` 是清單，寫入端拒絕空清單與不是字串的（`tests/study-io.test.ts`）；`v0.6.0`、`bad3e103` 的 `parseLine` 讀這些行都合法。
+- **畫面（§6）**：格子是容器、小塊是自己的按鈕；用截圖工具在真的畫面看過作答中、再選、結果三張，和示意頁一樣。Windows 與 iPhone 還沒看。
+- **AI（§7）**：新的錯誤 `single-all-answers`（答案是全部的選項）；`single-leak` 每一個答案都看；加進已有的目標在和筆記合起來之後再查一次，`verify` 比其他目標時不看 `many`（`tests/many-ai-check.test.ts`）。
+- **規則（§8）**：`pickRules` 多收科目，社會勾了點選填空送分類與地點的對應兩種（例子是一組三個地點的名產），`提示 v7`、`加深 v5`。規則裡的例子照外掛讀是一組一列好幾個、草稿檢查零錯誤（`tests/single-ai-prompt.test.ts`）。**還沒試作**：照 §8 在使用者的電腦做，停損成立就先不送規則。
+- **比較工具（§9）**：`bad3e103` 對現在，沒有 `many` 的卡組摘要相同（`tests/many-compare.test.ts`）。兩個正式 vault 的備份還沒跑。
 
 ## Codex 查核（第一輪）
 

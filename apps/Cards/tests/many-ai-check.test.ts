@@ -28,6 +28,9 @@ void test('options-invalid（錯誤）：選項的頭尾是分號；本文、候
   assert.deepEqual(found(draft('    - 鹿港的名產有哪些？ :: 牛舌餅', '    - 選項：牛舌餅;;鴨賞;;芋頭；')), [['錯誤', 6, 'options-invalid']]);
   const candidate = draft('    - 鹿港的名產有哪些？ :: 牛舌餅', OPTIONS) + ['', '> [!note]- 候選卡片', '> - 能說出大甲的名產', '>     - 理由：x', '>     - 出處：p.43', '>     - 大甲的名產有哪些？ :: 芋頭', '>     - 選項：;芋頭;;鴨賞;;牛舌餅', ''].join('\n');
   assert.deepEqual(found(candidate), [['錯誤', 13, 'options-invalid']]);
+  // 加進已有的框：選項行在第 12 行。
+  const existing = draft('    - 鹿港的名產有哪些？ :: 牛舌餅', OPTIONS) + ['', '> [!note] 加進已有的學習目標', '> - q8z3ka 能說出大甲的名產', '>     - 出處：p.43', '>     - 大甲的名產有哪些？ :: 芋頭', '>     - 選項：**芋頭;**;;鴨賞;;牛舌餅', ''].join('\n');
+  assert.deepEqual(found(existing), [['錯誤', 12, 'options-invalid']]);
 });
 
 void test('single-all-answers（錯誤）：一題的答案是全部的選項；照比對鍵（粗體、全半形）；少一個就不算', () => {
@@ -45,6 +48,9 @@ void test('single-leak（錯誤）：題目寫出好幾個答案的其中一個�
   assert.deepEqual(found(draft('    - 鹿港的名產有哪些？ %%鳳眼糕%% :: 牛舌餅;;鳳眼糕')), []);
   // 寫到別的選項不算（洩漏只算這一題自己的答案）。
   assert.deepEqual(found(draft('    - 鹿港沒有三星蔥，名產有哪些？ :: 牛舌餅;;鳳眼糕')), []);
+  // 候選框也擋：題目在第 12 行。
+  const candidate = draft('    - 鹿港的名產有哪些？ :: 牛舌餅') + ['', '> [!note]- 候選卡片', '> - 能說出大甲的名產', '>     - 理由：x', '>     - 出處：p.43', '>     - 大甲除了芋頭還有哪些名產？ :: 芋頭;;鴨賞', '>     - 選項：芋頭;;鴨賞;;牛舌餅', ''].join('\n');
+  assert.deepEqual(found(candidate), [['錯誤', 12, 'single-leak']]);
   // 一個字的答案常是別的詞的一部分：不算。
   assert.deepEqual(found(draft('    - 這裡的米和茶，哪個是名產？ :: 米;;茶', '    - 選項：米;;茶;;鹽;;糖')), []);
 });
