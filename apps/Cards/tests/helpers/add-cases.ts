@@ -36,6 +36,8 @@ const EXISTING_INPUTS: readonly { original: string; text: string; unit: string }
   // 單選（tasks/matching-single-choice.md §6）：舊的翻面目標加選項行、已經是單選的目標加題。
   { original: [LINK, '    - 選項：質量除以體積;;體積除以質量;;質量乘以體積'].join('\n'), text: existingHead('2-1 密度') + [NAME, '    - 密度怎麼算？ :: 質量除以體積', ''].join('\n'), unit: '2-1 密度' },
   { original: [LINK, '    - 單位體積的質量怎麼算？ :: 質量除以體積'].join('\n'), text: existingHead('2-1 密度') + [NAME, '    - 密度怎麼算？ :: 質量除以體積', '    - 選項：質量除以體積;;體積除以質量;;質量乘以體積', ''].join('\n'), unit: '2-1 密度' },
+  // 一列好幾個（tasks/matching-many.md §7）：給一組的一個目標加答案好幾個的題，同一組的另一個目標跟著變成一列好幾個。
+  { original: [LINK, '    - 哪些和密度有關？ :: 質量;;體積'].join('\n'), text: existingHead('2-1 密度') + [NAME, '    - 密度和什麼有關？ :: 質量', '    - 選項：質量;;體積;;顏色', '- 能說出浮力 ^p7q2w8', '    - 浮力和什麼有關？ :: 體積', '    - 選項：質量;;體積;;顏色', ''].join('\n'), unit: '2-1 密度' },
 ];
 
 const one = (): string => box(cand('能乙', 'bbbbb2', 'Q :: B'));

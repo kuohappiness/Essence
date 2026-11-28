@@ -2,7 +2,7 @@ import { fieldStart, linesOf, listTree, parseDeck, readProperties } from '../dec
 import type { Deck, DeckProps, Item, Kind, Line, Prompt, Target } from '../deck/index.ts';
 import { planSources, SOURCE_WHY } from './existing-sources.ts';
 import type { Endpoint } from './existing-sources.ts';
-import { allOrNone, asksWhichOf, leaks } from './check.ts';
+import { allOrNone, asksWhichOf, leaks, takesAll } from './check.ts';
 import { encode, indentOf } from './move.ts';
 
 // 加進已有的學習目標（tasks/ai-cards-add.md §3-2）：框裡那一項的第一層子項目分成資料欄位、題目、其他，各自的完整範圍跟著走；
@@ -27,6 +27,7 @@ export const EXISTING_WHY = {
   singleAllNone: '選項不寫「以上皆是」「以上皆非」：每個選項都是教材裡的一類或一個答案。請改好再手動貼上',
   singleWhichOf: '這個目標是點選作答，題目不寫「下列」「以下何者」：題目寫這一類的特徵或例子，自己就能回答。請改好再手動貼上',
   singleLeak: '這個目標是點選作答，題目寫出了自己的答案，孩子不用想就點得對：題目改寫這一類自己的特徵或例子。請改好再手動貼上',
+  singleAllAnswers: '這個目標是點選作答，有一題的答案是全部的選項，孩子全放就對、學不到東西。請改好再手動貼上',
   sources: SOURCE_WHY,
   // §3-1、§4：目的地這一篇的狀況（state 判斷）。
   targetBroken: '原本的學習目標寫法有問題，請先改好',
@@ -217,6 +218,7 @@ export function planExisting(input: ExistingInput): ExistingPlan {
   const checked = target.kind?.id === 'single' ? missing.flatMap(unit => unit.prompt ? [unit.prompt] : []) : now?.prompts ?? [];
   const asked = checked.flatMap(prompt => prompt.kind === 'qa' ? [prompt] : []);
   if (single && asked.some(prompt => asksWhichOf(prompt.question))) return leave(EXISTING_WHY.singleWhichOf);
+  if (single && asked.some(prompt => takesAll(prompt.answer, single.optionKeys))) return leave(EXISTING_WHY.singleAllAnswers);
   if (single && asked.some(prompt => leaks(prompt.question, prompt.answer))) return leave(EXISTING_WHY.singleLeak);
   return verify(deck, after, target, [lines[root.line].raw, ...block], remarks, mistakes, subject) ? { kind: 'plan', text } : leave(EXISTING_WHY.verify);
 }
@@ -287,6 +289,13 @@ function grows(a: readonly unknown[], b: readonly unknown[], extra: readonly unk
 }
 
 /**
+ * 其他目標（寫前寫後要完全一樣）。單選的 many 不比（tasks/matching-many.md §7）：它是整組算出來的，這個目標加了第一題答案好幾個的題，
+ * 同一組的其他目標跟著變，不是那個目標自己的字。
+ */
+const others = (deck: Deck, index: number): Target[] => deck.targets.filter((_, i) => i !== index)
+  .map(each => each.kind?.id === 'single' ? { ...each, kind: { ...each.kind, single: { ...each.kind.single, many: false } } } : each);
+
+/**
  * 寫之前核對（F5）：用目的地的科目解析寫前、寫後兩份文字：其他目標完全不變；這個目標的 ID、名稱、題型、既有題目與補充（完整內容）不變，
  * 題目與補充只多出預期的（和單獨讀那幾個單位相同）、欄位只多出預計的備註與錯題補強、出處由 §3-3 核對；沒有新的寫法問題。
  */
@@ -294,7 +303,7 @@ function verify(before: Deck, after: Deck, target: Target, block: readonly strin
   if (content(before.props) !== content(after.props)) return false;
   const index = before.targets.indexOf(target);
   if (before.targets.length !== after.targets.length) return false;
-  if (content(before.targets.filter((_, i) => i !== index)) !== content(after.targets.filter((_, i) => i !== index))) return false;
+  if (content(others(before, index)) !== content(others(after, index))) return false;
   const now = after.targets[index];
   // 預期新增的題目與補充：目的地的名稱那一行接上實際插入的那幾行，單獨讀。
   // 最後補一題假的題目：只加補充（沒有題目）時解析器才會回傳目標；假的那一題不算。

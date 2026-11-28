@@ -86,6 +86,10 @@ export function readSingle(target: Target, lines: readonly OptionLine[], stacked
   return { single: { options, optionKeys, key: JSON.stringify([...optionKeys].sort()), answers, many: answers.some(each => each.length > 1), at }, problems: [] };
 }
 
+/** 一題的答案一項一項（§2〈答案的切法〉）：沒有 ;; 是整串一項；有 ;; 照它切、去掉頭尾空白、空的丟掉。AI 草稿的檢查也用（§7）。 */
+export const answerItems = (answer: string): string[] =>
+  SEPARATOR.test(answer) ? answer.split(SEPARATOR).map(each => each.trim()).filter(Boolean) : [answer];
+
 /**
  * 一題的答案在選項的哪幾個位置（tasks/matching-many.md §2〈答案的切法〉）：沒有 ;; 整串比；有 ;; 照它切，空的丟掉、比對鍵重複的只留第一個，
  * 切完至少一項、每一項都要在選項裡。照寫的字切與比，%% 註解不去掉。認不成時回傳原因。
@@ -98,7 +102,7 @@ function readAnswers(answer: string, optionKeys: readonly string[]): number[] | 
     return `答案「${answer}」不在選項裡${/[;；、]/.test(answer) ? '（答案好幾個時用 ;; 接）' : ''}`;
   }
   const found: number[] = [];
-  for (const item of answer.split(SEPARATOR).map(each => each.trim()).filter(Boolean)) {
+  for (const item of answerItems(answer)) {
     const at = optionKeys.indexOf(pickKey(item));
     if (at < 0) return `答案「${item}」不在選項裡`;
     if (!found.includes(at)) found.push(at);
