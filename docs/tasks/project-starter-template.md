@@ -258,4 +258,15 @@ Essence 這邊：
 - **任何專案都用同一句話開始**（合併後使用者問，2026-11-28）：使用說明加〈開新專案：只要貼一句話〉，新專案的討論串貼那一句，那邊的 Claude 讀使用說明的〈給新專案的 Claude〉照做；不必再替每個專案寫一段說明。
 - **交給 iStock**：貼上面那一句，再加一句請它回報使用說明〈第一個專案要回報的兩項〉；驗收第 3、4 項記進 backlog〈技術債〉的「補測：」，iStock 初始化時做。
 
-延後的測試：[backlog〈技術債〉](../backlog.md#技術債)「補測：新專案模板的雲端防線與 main 保護規則」。
+### iStock 的兩項驗收（2026-11-29）
+
+iStock（公開的 repo）照使用說明複製模板、照 `SETUP.md` 做完八題與三步設定，2026-11-29 在新開的雲端討論串核對，驗收第 3、4 項都通過。紀錄在 iStock 的 [D-001〈核對結果〉](https://github.com/kuohappiness/iStock/blob/main/docs/decisions/D-001.md#核對結果)（Essence 這邊讀過那份紀錄，沒有重跑）。
+
+- **第 3 項（防線在雲端真的有跑）**：新討論串的開場訊息有「雲端環境設定：core.hooksPath 已設為 .githooks」；`git push --force` 被擋，指令沒有送出；有壞連結的 commit 被提交前的檢查擋下，訊息有檔名與行號。
+- **第 4 項（`main` 的保護規則）**：故意讓檢查失敗的 PR，`gate` 紅燈、合併不了；直接推 `main` 被 GitHub 拒絕（`GH013`，Required status check "gate" is expected）；只改文件的 PR 在檢查還在跑時就開了自動合併，`gate` 綠燈後 2 秒 GitHub 自己合併。
+- **收尾**：iStock 已刪掉 `SETUP.md`，空格都填了。
+- **同時回報的 20 項改進**：寫成第二輪的任務說明，14 項現在修，6 項等 iStock 自己修好、驗過再搬回模板。
+
+→ [第二輪：照 iStock 第一次使用的回報修](project-starter-fixes.md)（2026-11-29）
+
+延後的測試：無。原本延後的驗收第 3、4 項已在 iStock 做完，[backlog〈技術債〉](../backlog.md#技術債)的那一列已刪。
