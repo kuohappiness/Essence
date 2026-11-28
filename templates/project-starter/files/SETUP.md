@@ -76,7 +76,7 @@
   ```
 
   私人 repo 用免費方案時只送 `-F delete_branch_on_merge=true`。也可以請使用者在 GitHub 網頁的 repo 設定裡勾。
-- 讀回來確認：`gh api repos/<owner>/<repo> --jq '[.allow_auto_merge, .delete_branch_on_merge]'` 印 `[true,true]`。
+- 讀回來確認：`gh api repos/<owner>/<repo> --jq '[.allow_auto_merge, .delete_branch_on_merge]'` 印 `[true,true]`（私人 repo 用免費方案時是 `[false,true]`）。
 - **做完會看到什麼**：還沒綠燈的 PR 頁面多了「啟用自動合併」的按鈕；PR 合併後，它的分支自動從 GitHub 上消失。
 
 ## 核對與收尾
