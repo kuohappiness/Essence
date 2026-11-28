@@ -147,7 +147,8 @@ export function createFeedbackLog(options: FeedbackLogOptions): FeedbackLog {
           ...entry.note === '' ? {} : { note: entry.note },
           card: entry.card,
         });
-        if (text === null) return 'failed';
+        // card 截到空還放不下：照現在的欄位走不到（一句話最多 500 字），留給之後加欄位；和寫不進去一樣記進錯誤紀錄（L2 第一輪 L2-7）。
+        if (text === null) throw Error(`回饋的一行超過 ${String(MAX_BYTES)} bytes，card 截到空也放不下`);
         last = at;
         used++;
         await files.append(path, text);

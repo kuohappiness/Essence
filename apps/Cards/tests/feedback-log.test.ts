@@ -249,3 +249,16 @@ void test('§6 第 13 項：append 丟錯回 failed、交給錯誤紀錄；再�
   const log = createFeedbackLog({ files: broken.files, device: DEVICE, build: BUILD, failed: () => { throw Error('記不下來'); } });
   assert.equal(await log.write(entry('- 卡 ^k3m9x2')), 'failed');
 });
+
+void test('card 截到空也放不下的一行：不寫、回 failed、和寫不進去一樣交給錯誤紀錄，不算進 1,000 行（L2 第一輪 L2-7）', async () => {
+  const memory = createMemoryFiles();
+  const errors: [unknown, string][] = [];
+  const log = createFeedbackLog({ files: memory.files, device: DEVICE, build: BUILD, now: () => AT, offset: () => 480, failed: (error, file) => { errors.push([error, file]); } });
+  // 照現在的欄位走不到（一句話最多 500 個字）：用很長的 path 撐到超過。
+  assert.equal(await log.write({ ...entry('- 卡 ^k3m9x2'), path: 'Essence Cards/' + '長'.repeat(6_000) + '.md' }), 'failed');
+  assert.equal(errors.length, 1);
+  assert.equal(errors[0][1], FILE);
+  assert.equal(memory.texts.size, 0);
+  for (let i = 0; i < 1_000; i++) assert.equal(await log.write(entry('- 卡 ^k3m9x2')), 'saved');
+  assert.equal(await log.write(entry('- 卡 ^k3m9x2')), 'full');
+});
