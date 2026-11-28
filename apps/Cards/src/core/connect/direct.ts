@@ -328,8 +328,8 @@ function mergeParts(parts: readonly GenerateResult[], text: string): GenerateRes
 }
 
 /**
- * 送出：成功是收到的整段；不成功是 §6 的一句話，error 是套件丟的錯（給錯誤紀錄，§8），result 是收到了但沒有正常結束的那一份，
- * partial 是已經收到的文字（沒有是 null）。
+ * 送出：成功是收到的整段；不成功是 §6 的一句話，error 是套件丟的錯（給錯誤紀錄，§8），result 是收到了但沒有正常結束的那一份
+ * （接著要的那一次丟錯時是前面已經收到的幾段，和 error 同時有），partial 是已經收到的文字（沒有是 null）。
  * 碰到輸出上限（停止原因 length）而且已經寫出完整的行，就用同一份請求接著要（同一份提示與教材，加上收到的那一段與 continuePrompt），
  * 最多再要 MAX_CONTINUATIONS 次；接好的整段當成收到的回覆，交給呼叫端照原本的檢查（ai-direct-continue.md）。
  * 接著要的那一次送不成時，前面的已經收到、已經計費，一律標 afterResponse。onProgress 收到的字數接著前面的算。
@@ -351,7 +351,8 @@ export async function sendDirect(client: AiClient, request: GenerateRequest, onP
       const failure = failureOf(error);
       const partial = isAiError(error) ? error.partialText : null;
       if (!parts.length) return { ok: false, failure, error, result: null, partial };
-      return { ok: false, failure: { ...failure, afterResponse: true }, error, result: null, partial: partial === null ? kept : joinParts(kept, partial) };
+      // result 是前面已經收到的幾段（錯誤紀錄連它們的送出次數與編號一起寫，L2 第一輪 R3），不是可以存草稿的回覆。
+      return { ok: false, failure: { ...failure, afterResponse: true }, error, result: mergeParts(parts, kept), partial: partial === null ? kept : joinParts(kept, partial) };
     }
     parts.push(result);
     const text = parts.length === 1 ? result.text : joinParts(kept, result.text);
@@ -388,11 +389,12 @@ export function failureLog(failure: DirectFailure, error: unknown, result: Gener
   const key = request.apiKey ?? '';
   const msg = `${failure.kind}: ${key.length >= 8 ? detail.split(key).join('[金鑰]') : detail}`;
   const last = result?.trace.attempts.at(-1);
-  const requestId = ai?.requestId ?? result?.trace.requestId ?? null;
+  // 套件丟錯又有 result：接著要的那一次丟錯，前面的段已經收到、已經計費，送出次數與請求編號連它們一起寫（L2 第一輪 R3）。
+  const requestId = ai ? joined([result?.trace.requestId ?? null, ai.requestId]) : result?.trace.requestId ?? null;
   return {
     msg, service, model: short(request.model),
     status: ai ? ai.status : last?.status ?? null,
     requestId: requestId === null ? null : short(requestId),
-    attempts: ai ? ai.attempts : result?.trace.attempts.length ?? 1,
+    attempts: ai ? (result?.trace.attempts.length ?? 0) + ai.attempts : result?.trace.attempts.length ?? 1,
   };
 }

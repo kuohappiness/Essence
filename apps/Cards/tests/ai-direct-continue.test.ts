@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { mockFetch, sse } from '../../../packages/ai-client/src/testing.ts';
 import type { MockReply } from '../../../packages/ai-client/src/testing.ts';
-import { cardsClient, directRequest, evidenceOf, readConnection, sendDirect } from '../src/core/connect/index.ts';
+import { cardsClient, directRequest, evidenceOf, failureLog, readConnection, sendDirect } from '../src/core/connect/index.ts';
 import type { DirectProgress, Material, ProviderSpec } from '../src/core/connect/index.ts';
 import { form, lesson, load, ok, propsOf, reply } from './helpers/ai-direct.ts';
 
@@ -140,6 +140,27 @@ void test('接著要的那一次送不成：照那一種錯的一句話，一律
   const cancelled = await slow.result;
   assert.ok(!cancelled.ok);
   assert.deepEqual([cancelled.failure.kind, cancelled.failure.afterResponse], ['cancelled', true]);
+});
+
+void test('接著要的那一次送不成：錯誤紀錄的送出次數與請求編號連前面的段一起算（L2 第一輪 R3）', async () => {
+  const claude = readConnection({ provider: 'anthropic', models: { anthropic: 'claude-sonnet-5-5' } }, providers);
+  const fetch = mockFetch([
+    { status: 200, headers: { 'content-type': 'text/event-stream', 'request-id': 'req_1' }, chunks: [sse([
+      { event: 'message_start', data: { type: 'message_start', message: { id: 'msg_1', model: 'claude-sonnet-5-5', usage: { input_tokens: 10, output_tokens: 1 } } } },
+      { event: 'content_block_delta', data: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: HEAD } } },
+      { event: 'message_delta', data: { type: 'message_delta', delta: { stop_reason: 'max_tokens' }, usage: { output_tokens: 20 } } },
+      { event: 'message_stop', data: { type: 'message_stop' } },
+    ])] },
+    { status: 503, headers: { 'content-type': 'application/json', 'retry-after': '0', 'request-id': 'req_err' }, chunks: [JSON.stringify({ type: 'error', error: { type: 'api_error', message: 'unavailable' } })] },
+  ]);
+  const request = directRequest({ connection: claude, provider: provider('anthropic'), apiKey: 'sk-ant-fake-key-5555', prompt: '任務段', materials: [pdf] });
+  const sent = await sendDirect(cardsClient(fetch), request);
+  assert.ok(!sent.ok);
+  assert.equal(fetch.requests.length, 4);
+  const log = failureLog(sent.failure, sent.error, sent.result, request, 'Claude');
+  assert.deepEqual([log.attempts, log.requestId, log.status], [4, 'req_1 req_err', 503]);
+  // 第一段收到的那一份另外交回（給錯誤紀錄），不是可以存草稿的回覆。
+  assert.equal(sent.result?.text, HEAD);
 });
 
 void test('進度：接著要時先報第幾段，收到的字數接著前一段算', async () => {
