@@ -55,7 +55,9 @@ interface NoteProps {
  * Enter 是存、Esc 是取消，由 Review 的按鍵處理（框開著時按鍵只交給框）。
  */
 export function NoteSheet({ draft, setDraft, save, cancel, dismiss, noteRef }: NoteProps): React.JSX.Element {
-  return <div className="ec-note" onClick={event => { if (event.target === event.currentTarget) dismiss(); }}>
+  // 按在暗處時擋掉瀏覽器的預設：不然焦點移到 .ec-app，改了字不關的框打不進字、iPhone 的鍵盤收起（L2 第二輪 R2-2）。
+  return <div className="ec-note" onMouseDown={event => { if (event.target === event.currentTarget) event.preventDefault(); }}
+    onClick={event => { if (event.target === event.currentTarget) dismiss(); }}>
     <div className="ec-note-sheet" role="dialog" aria-modal="true" aria-label="寫一句">
       <textarea className="ec-note-input" ref={noteRef} value={draft} maxLength={NOTE_LIMIT} rows={3} enterKeyHint="done" aria-label="一句話"
         placeholder="一句話就好，例如哪裡看不懂、要怎麼改" onChange={event => { setDraft(event.target.value); }} />

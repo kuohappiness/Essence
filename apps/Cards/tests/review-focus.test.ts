@@ -134,3 +134,23 @@ void test('預覽的回饋：焦點不在回饋列時（打字卡的輸入框）
   assert.deepEqual(seen, [], '輸入框沒有失焦');
   assert.ok(document.activeElement === input, '焦點還在輸入框');
 });
+
+void test('寫一句：按在框外的暗處不把焦點移走（瀏覽器的預設擋掉），按在輸入框照常（L2 第二輪 R2-2）', async t => {
+  const session = createPreview({ path: PATH, deck: parseDeck(text), reveal: true, feedback: { save: () => Promise.resolve('saved') } });
+  assert.ok(session);
+  const host = await render(t, session);
+  const open = host.querySelector<HTMLElement>('.ec-fb-note');
+  assert.ok(open, '沒有寫一句');
+  await act(async () => { open.click(); await Promise.resolve(); });
+  await settle();
+  const backdrop = host.querySelector('.ec-note');
+  const input = host.querySelector('.ec-note-input');
+  assert.ok(backdrop && input, '框沒打開');
+  const down = (target: Element): boolean => {
+    const event = new window.MouseEvent('mousedown', { bubbles: true, cancelable: true }) as unknown as MouseEvent;
+    target.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  assert.equal(down(backdrop), true, '暗處：擋掉預設，焦點留在輸入框');
+  assert.equal(down(input), false, '輸入框：照常');
+});
