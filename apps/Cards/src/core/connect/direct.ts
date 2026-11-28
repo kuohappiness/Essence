@@ -243,8 +243,6 @@ const fenceLine = (line: string): RegExpExecArray | null => FENCE_OPEN.exec(line
 /** 一定是開頭的那一種（帶 markdown）：結尾不能帶說明文字，所以不會把關掉程式碼區塊的那一行當成它。 */
 const FENCE_OPENER = /^ {0,3}(`{3,}|~{3,})[ \t]*(?:markdown|md)$/i;
 const fenceOpener = (line: string): boolean => FENCE_OPENER.test(line.trimEnd());
-/** 接著要的那一段開頭連續這麼多個有字的行，在收到的那一段裡也連續出現過，就是 AI 從前面重寫了。 */
-const RESTART_LINES = 3;
 
 /** 收到的文字裡確定完整的部分：最後一個換行以前（含換行）。最後一行可能只寫了一半，拿掉，讓 AI 從那一行重寫。 */
 const completeLines = (text: string): string => text.slice(0, text.lastIndexOf('\n') + 1);
@@ -271,27 +269,18 @@ function continuePrompt(kept: string): string {
 const contentLines = (lines: readonly string[]): string[] => lines.map(line => line.trimEnd()).filter(line => line.trim() !== '' && !fenceLine(line));
 
 /**
- * AI 沒照接著寫的那一句做、從前面重寫了，又和收到的寫得不一樣（一字不差的已經拿掉）：開頭那一行就是整份回覆的第一行，
- * 或開頭連續 RESTART_LINES 個有字的行在收到的那一段裡也連續出現過，而且其中有一行在那一段只出現過一次（例如卡的名稱）。
- * 每張卡都有的那種行（出處、類型、重要性分行寫）連三行重複不算：照規矩接著寫、接縫剛好在卡的名稱後面時就是這樣。
- * 開場白（沒有再開程式碼區塊）、第一行就改了字、跳過幾張卡，這裡認不出來（任務說明〈不做〉）。
+ * AI 沒照接著寫的那一句做、從頭重寫了，又和收到的寫得不一樣（一字不差的已經拿掉）：開頭那一行就是整份回覆的第一行
+ * （篇名、<<<全貌>>> 這一類，一份裡只出現一次）。從中間某一張卡重寫的認不出來：比「連幾行都寫過」的做法會擋到照規矩接的
+ * （每張卡都有的出處、依據、錨點分行寫時，接縫後面的幾行本來就和前一張相同；L2 第二輪 R9），所以只認這一種。
  */
 function restarted(kept: string, rest: readonly string[]): boolean {
-  const before = contentLines(kept.split('\n'));
-  const fresh = contentLines(rest).slice(0, RESTART_LINES);
-  if (!before.length || !fresh.length) return false;
-  if (fresh[0] === before[0]) return true;
-  if (fresh.length < RESTART_LINES) return false;
-  const seen = new Map<string, number>();
-  for (const line of before) seen.set(line, (seen.get(line) ?? 0) + 1);
-  if (!fresh.some(line => seen.get(line) === 1)) return false;
-  for (let at = 0; at + RESTART_LINES <= before.length; at++) if (fresh.every((line, i) => before[at + i] === line)) return true;
-  return false;
+  const first = contentLines(kept.split('\n'))[0];
+  return first !== undefined && contentLines(rest)[0] === first;
 }
 
 /**
  * 接上接著要的那一段：AI 又開了一次程式碼區塊（前面最多兩行開場白）就拿掉到那一行；開頭重寫了上一段最後幾行（多少行都比，要有字，只有空行不算）也拿掉。
- * 拿掉之後還是從前面重寫的（restarted）接不起來，交回 null（使用者 2026-11-28 選擋下，L2 第一輪 R1）；其他照原樣接在後面，交給原本的檢查。
+ * 拿掉之後還是從頭重寫的（restarted）接不起來，交回 null（使用者 2026-11-28 選擋下，L2 第一輪 R1）；其他照原樣接在後面，交給原本的檢查。
  */
 function joinParts(kept: string, next: string): string | null {
   let lines = next.split('\n');

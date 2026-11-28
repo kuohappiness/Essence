@@ -96,7 +96,7 @@ void test('接的地方：AI 又開了一次外層的程式碼區塊（前面可
   assert.equal(sentBlank.result.text, HEAD.slice(0, HEAD.lastIndexOf('\n', HEAD.length - 2) + 1) + '\n\n' + TAIL);
 });
 
-void test('接著要的那一段從前面重寫：一字不差的拿掉照樣接好（多長都拿）；寫得不一樣的擋下來，請家長重送（使用者 2026-11-28 選，L2 第一輪 R1）', async () => {
+void test('接著要的那一段從前面重寫：一字不差的拿掉照樣接好（多長都拿）；從頭重寫又寫得不一樣的擋下來，請家長重送（使用者 2026-11-28 選，L2 第一輪 R1、第二輪 R9）', async () => {
   // 30 張卡、每張 3 行（出處那一行每張都一樣），接縫在第 20 張以前：前面 60 行，超過原本最多比 40 行。
   const card = (i: number, meaning = `字${String(i)}`): string => `- word${String(i)} 英翻中\n    - word${String(i)} :: ${meaning}\n    - 出處 :: L3\n`;
   const cards = (from: number, to: number, change?: number): string => Array.from({ length: to - from }, (_, i) => card(from + i, from + i === change ? '改過的字' : undefined)).join('');
@@ -110,8 +110,9 @@ void test('接著要的那一段從前面重寫：一字不差的拿掉照樣接
     assert.ok(sent.ok, second.slice(0, 40));
     assert.equal(sent.result.text, whole, second.slice(0, 40));
   }
-  // 寫得不一樣：從頭重寫、改了第 10 張；從第一張卡重寫、改了第 3 張；從第 5 張重寫、改了第 12 張；從頭重寫、第一張卡就改了（只有第一行和整份的第一行相同）。
-  const changed = [title + cards(0, 30, 10) + end, cards(0, 30, 3) + end, cards(5, 30, 12) + end, title + cards(0, 30, 0) + end];
+  // 從頭重寫又寫得不一樣（開頭那一行就是整份的第一行）：改了第 10 張、又開一次程式碼區塊改了第 3 張、第一張卡就改了。
+  // 從中間某一張卡重寫的認不出來（記成已知的限制）；照規矩接的每一個接縫都接得起來，在 ai-direct-continue-seams.test.ts。
+  const changed = [title + cards(0, 30, 10) + end, '````markdown\n' + title + cards(0, 30, 3) + end, title + cards(0, 30, 0) + end];
   for (const second of changed) {
     const { fetch, result } = send([gemini(cut, 'MAX_TOKENS'), gemini(second, 'STOP')]);
     const sent = await result;
