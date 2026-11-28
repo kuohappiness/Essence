@@ -211,10 +211,15 @@ export function Review(props: ReviewProps): React.JSX.Element {
   /** 打開回報的選單（動畫期間不開）。 */
   const openMenu = (): void => { if (!busy.current && !notingRef.current) setReporting(true); };
   /**
-   * 預覽的回饋（tasks/card-feedback.md §3）：換卡動畫期間與蓋著東西時不算。點完焦點回到 .ec-app（和 reveal 一樣）：
+   * 預覽的回饋（tasks/card-feedback.md §3）：換卡動畫期間與蓋著東西時不算。焦點留在回饋列的按鈕上時，點完移回 .ec-app：
    * 電腦版點按鈕會把焦點留在按鈕上，接著按 Space、Enter 會再按一次那顆，取消剛選的、或替下一張卡留同一個（L2 第一輪 L2-1）。
+   * 焦點在別處（打字卡的輸入框、iPhone 點按鈕不拿焦點）就不動，輸入框不會失焦（L2 第二輪 R2-1）。
    */
-  const feedback = (change: FeedbackChange): void => { if (held()) return; session.feedback?.(change); focusApp(); };
+  const feedback = (change: FeedbackChange): void => {
+    if (held()) return;
+    session.feedback?.(change);
+    if (document.activeElement?.closest('.ec-feedback')) focusApp();
+  };
   const openNote = (): void => {
     const current = latest.current;
     if (!held() && current.kind === 'card' && current.card.feedback) setNoting(current.card.feedback.note);

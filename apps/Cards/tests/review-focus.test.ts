@@ -115,3 +115,22 @@ void test('預覽的回饋：點了回饋列的按鈕，焦點回到畫面，接
   assert.equal(view.kind === 'card' && view.card.revealed, true, '翻面了');
   assert.equal(saved.length, 1, '只寫了一次');
 });
+
+void test('預覽的回饋：焦點不在回饋列時（打字卡的輸入框）點回饋列，焦點不動，輸入框不失焦（L2 第二輪 R2-1）', async t => {
+  const typedFirst = ['---', '年級學期: 國二上', '科目: 英文', '單元: L1', '---', '- go 中翻英 ^typed', '    - I ＿＿ home. :: went', ''].join('\n');
+  const session = createPreview({ path: PATH, deck: parseDeck(typedFirst), reveal: false, feedback: { save: () => Promise.resolve('saved') } });
+  assert.ok(session);
+  const host = await render(t, session);
+  const input = host.querySelector('input');
+  assert.ok(input, '沒有輸入框');
+  input.focus();
+  const seen: string[] = [];
+  input.addEventListener('blur', () => { seen.push('blur'); });
+  const button = host.querySelector<HTMLElement>('.ec-fb[data-rate="fix"]');
+  assert.ok(button, '沒有回饋列');
+  // iPhone 點按鈕不會把焦點移到按鈕上：不先聚焦，直接點。
+  await act(async () => { button.click(); await Promise.resolve(); });
+  await settle();
+  assert.deepEqual(seen, [], '輸入框沒有失焦');
+  assert.ok(document.activeElement === input, '焦點還在輸入框');
+});
