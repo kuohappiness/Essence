@@ -1,5 +1,6 @@
-// commit 與合併前的檢查（D-208 第 5 點，tasks/one-repo-step-1.md §3）。.githooks/pre-commit、pre-merge-commit 只確認 tools/ 裝過，再呼叫這裡。
-// 用法：node tools/hooks.ts pre-commit | pre-merge-commit
+// commit、合併與推送前的檢查（D-208 第 5 點，tasks/one-repo-step-1.md §3；推送前見 docs/tasks/guard-hardening.md A5）。
+// .githooks/pre-commit、pre-merge-commit、pre-push 只確認 tools/ 裝過，再呼叫這裡。
+// 用法：node tools/hooks.ts pre-commit | pre-merge-commit | pre-push（stdin 是 git 給 pre-push 的 ref 清單）
 // 不用 npm 套件。子程序的參數全程用陣列傳，不經過 sh 拆字。
 import { execFileSync, spawnSync, type SpawnSyncOptions } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -9,6 +10,7 @@ import { pathToFileURL } from 'node:url';
 import { depsState } from './deps-state.ts';
 import { NAMES, TARGETS, dispatch, folder, readChanges, shown, type Dispatch, type Target } from './dispatch.ts';
 import { mergeHeads } from './git-state.ts';
+import { gitAt, pushedCommits } from './scan-input.ts';
 
 /** 共用檢查：每次都跑，在 hook 原本的環境讀暫存區（git commit <路徑>、-a 用的是暫時的索引）。 */
 export const SHARED_CHECKS: [string, ...string[]][] = [
@@ -240,11 +242,46 @@ export function preMergeCommit(root: string): number {
   return 0;
 }
 
+/**
+ * 逐個 commit 掃帶進來的檔與訊息（A5）：金鑰與本機路徑。pre-commit 只看當下的暫存區，cherry-pick、rebase、合併做出來的 commit
+ * 不經過它，先加後刪的內容也只留在歷史裡。pre-push 與 CI（ci-gate.ts commits）用；commit 清單從 stdin 傳，不受命令列長度限制。
+ */
+export function scanCommits(root: string, commits: string[]): boolean {
+  if (!commits.length) return true;
+  const input = commits.join('\n') + '\n';
+  for (const script of ['secretlint.mjs', 'check-local-paths.ts']) {
+    const { status } = spawnSync(process.execPath, [join(root, 'tools', script), '--commits'], { cwd: root, input, stdio: ['pipe', 'inherit', 'inherit'] });
+    if (status !== 0) return false;
+  }
+  return true;
+}
+
+/** 推送前（A5）：要推出去、還不在任何遠端追蹤分支上的 commit 都掃一次。 */
+export function prePush(root: string, input: string): number {
+  if (!toolsReady(root)) return 1;
+  let commits: string[];
+  try {
+    commits = pushedCommits(gitAt(root), input);
+  } catch (error) {
+    const detail = (error as { stderr?: Buffer }).stderr?.toString().trim() || (error as Error).message;
+    console.error(`讀不出要推出去的 commit，不能當成沒有內容：${detail}`);
+    return 1;
+  }
+  if (!scanCommits(root, commits)) {
+    console.error('已擋下推送：上面列出的 commit 有金鑰或本機路徑。只在新的 commit 刪掉不夠，舊的 commit 照樣會推上去：'
+      + '還沒推過的 commit 用 git reset --soft <要保留的最後一個 commit> 收回，改好再重新 commit。');
+    return 1;
+  }
+  console.log(`推送前檢查：${commits.length} 個 commit 的內容與訊息沒有金鑰或本機路徑`);
+  return 0;
+}
+
 export function main(args: string[]): number {
   const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
   if (args[0] === 'pre-commit') return preCommit(root);
   if (args[0] === 'pre-merge-commit') return preMergeCommit(root);
-  console.error('用法：node tools/hooks.ts pre-commit | pre-merge-commit');
+  if (args[0] === 'pre-push') return prePush(root, readFileSync(0, 'utf8'));
+  console.error('用法：node tools/hooks.ts pre-commit | pre-merge-commit | pre-push');
   return 2;
 }
 

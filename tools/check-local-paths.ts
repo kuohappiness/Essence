@@ -3,16 +3,19 @@
 //   node tools/check-local-paths.ts                   Git 追蹤的檔，內容讀工作樹（npm run check 與 CI 用）
 //   node tools/check-local-paths.ts --staged          暫存區的內容（pre-commit 每次都跑，只改文件的 commit 也掃）
 //   node tools/check-local-paths.ts --message <檔案>   commit 訊息（commit-msg）
+//   node tools/check-local-paths.ts --commits         stdin 列出的每個 commit 帶進來的檔與訊息（pre-push 與 CI，tools/hooks.ts 的 scanCommits）
 // 兩種規則：
 //   通用規則不含任何真實的值，CI 也擋得到：使用者資料夾（C:\Users\<帳號>、/home/<帳號>、/Users/<帳號>）與
 //   iCloud 雲碟（<磁碟>:\…\iCloudDrive）的完整路徑。佔位字（<帳號>）、環境變數與少數範例名（someone）放行。
 //   本機規則在執行時從這台電腦取，不寫進 repo：家目錄、帳號名、Obsidian 登錄的 vault 路徑與名稱（測試 vault 的名稱除外）。
-// 找到時每個一行「檔案:行:欄  原因」並以 exit code 1 結束；不印找到的值（CI 的紀錄也是公開的）。
+// 找到時每個一行「檔案:行:欄  原因」並以 exit code 1 結束；不印找到的值（CI 的紀錄也是公開的）。UTF-16 的檔轉碼後再掃，
+// 其他有 NUL 的檔當二進位略過（scan-input.ts 的 utf16，docs/tasks/guard-hardening.md A1）。
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir, userInfo } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { commitChanges, commitMessages, gitAt, messageText, readBlobs, utf16 } from './scan-input.ts';
 
 interface Rule { pattern: RegExp; why: string; allow?: (name: string) => boolean }
 interface Found { line: number; column: number; why: string }
@@ -96,9 +99,7 @@ export function findLocalPaths(text: string, rules: Rule[]): Found[] {
 let root: string | undefined;
 const repoRoot = () => (root ??= execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim());
 
-function git(args: string[], input?: string): Buffer {
-  return execFileSync('git', args, { cwd: repoRoot(), input, maxBuffer: 1 << 30 });
-}
+const git = (args: string[], input?: string) => gitAt(repoRoot())(args, input);
 
 /** 這台電腦的資訊；讀不到的就略過（CI 上沒有 Obsidian）。 */
 function readLocalFacts(): LocalFacts {
@@ -123,40 +124,31 @@ function readLocalFacts(): LocalFacts {
   return { home, user, vaults, testVaults };
 }
 
-/** 暫存區裡這些檔的內容，一次用 git cat-file --batch 讀。 */
-function stagedContents(paths: string[]): Map<string, Buffer> {
-  const out = git(['cat-file', '--batch'], paths.map(path => ':' + path + '\n').join(''));
-  const contents = new Map<string, Buffer>();
-  let at = 0;
-  for (const path of paths) {
-    const end = out.indexOf(10, at);
-    const header = out.subarray(at, end).toString('utf8');
-    at = end + 1;
-    const size = /^\S+ blob (\d+)$/.exec(header)?.[1];
-    if (size === undefined) continue; // 子模組或讀不到
-    contents.set(path, out.subarray(at, at + Number(size)));
-    at += Number(size) + 1;
-  }
-  return contents;
-}
-
 function main(args: string[]): number {
   const rules = [...genericRules(), ...localRules(readLocalFacts())];
   const report: string[] = [];
   const scan = (label: string, data: Buffer) => {
-    if (data.includes(0)) return; // 二進位檔
-    for (const found of findLocalPaths(data.toString('utf8'), rules)) report.push(`${label}:${found.line}:${found.column}  ${found.why}`);
+    const text = utf16(data) ?? (data.includes(0) ? undefined : data.toString('utf8')); // 其他有 NUL 的是二進位檔
+    if (text !== undefined) for (const found of findLocalPaths(text, rules)) report.push(`${label}:${found.line}:${found.column}  ${found.why}`);
   };
   const message = args.indexOf('--message');
   if (message !== -1) {
-    const lines = readFileSync(args[message + 1], 'utf8').split('\n');
-    const cut = lines.findIndex(line => /^# -+ >8 -+\r?$/.test(line));
-    // 註解行不會進 commit；照 git 的預設，# 開頭的是註解。
-    const kept = (cut === -1 ? lines : lines.slice(0, cut)).map(line => (line.startsWith('#') ? '' : line));
-    scan('commit 訊息', Buffer.from(kept.join('\n')));
+    scan('commit 訊息', Buffer.from(messageText(readFileSync(args[message + 1], 'utf8'))));
+  } else if (args.includes('--commits')) {
+    const commits = readFileSync(0, 'utf8').split(/\s+/).filter(Boolean);
+    const changes = commitChanges(git, commits);
+    const blobs = readBlobs(git, changes.map(change => change.object));
+    changes.forEach((change, i) => {
+      const data = blobs[i];
+      if (!data) throw new Error(`讀不到 ${change.commit} 的 ${change.path}`);
+      scan(`${change.commit.slice(0, 12)}:${change.path}`, data);
+    });
+    for (const [commit, text] of commitMessages(git, commits)) scan(`${commit.slice(0, 12)} 的 commit 訊息`, Buffer.from(text));
   } else if (args.includes('--staged')) {
-    const paths = git(['diff', '--cached', '--name-only', '-z', '--diff-filter=ACMR']).toString('utf8').split('\0').filter(Boolean);
-    if (paths.length) for (const [path, data] of stagedContents(paths)) scan(path, data);
+    // 型別變更（T，例如 symlink 換成一般檔）也是這次 commit 的新內容。子模組與讀不到的沒有內容，略過。
+    const paths = git(['diff', '--cached', '--name-only', '-z', '--diff-filter=ACMRT']).toString('utf8').split('\0').filter(Boolean);
+    const blobs = readBlobs(git, paths.map(path => ':' + path));
+    for (const [i, data] of blobs.entries()) if (data) scan(paths[i], data);
   } else {
     for (const path of git(['ls-files', '-z']).toString('utf8').split('\0').filter(Boolean)) {
       const file = join(repoRoot(), path);
@@ -170,4 +162,13 @@ function main(args: string[]): number {
   return 1;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  try {
+    process.exitCode = main(process.argv.slice(2));
+  } catch (error) {
+    // 讀不到內容不能當成沒有問題。
+    const detail = (error as { stderr?: Buffer }).stderr?.toString().trim() || (error as Error).message;
+    console.error(`本機路徑檢查讀不到要掃的內容：${detail}`);
+    process.exitCode = 1;
+  }
+}
