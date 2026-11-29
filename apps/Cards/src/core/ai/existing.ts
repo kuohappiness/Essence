@@ -1,4 +1,4 @@
-import { fieldStart, linesOf, listTree, parseDeck, readProperties } from '../deck/index.ts';
+import { fieldStart, GROUP_DERIVED_KEYS, linesOf, listTree, parseDeck, readProperties } from '../deck/index.ts';
 import type { Deck, DeckProps, Item, Kind, Line, Prompt, Target } from '../deck/index.ts';
 import { planSources, SOURCE_WHY } from './existing-sources.ts';
 import type { Endpoint } from './existing-sources.ts';
@@ -262,7 +262,8 @@ function compose(lines: readonly Line[], root: Item, target: Target, missing: re
   return { text: out.join(eol) + (finalEol ? eol : ''), block };
 }
 
-const content = (value: unknown): string => JSON.stringify(value, (key, each: unknown) => key === 'line' || key === 'targetLine' ? undefined : each);
+/** 寫前核對比的內容：行號不算；整組算出來的鍵（GROUP_DERIVED_KEYS，tasks/matching-many.md §7）也不算。 */
+const content = (value: unknown): string => JSON.stringify(value, (key, each: unknown) => key === 'line' || key === 'targetLine' || GROUP_DERIVED_KEYS.includes(key) ? undefined : each);
 
 /**
  * 加題核對比的卡型（題型模組任務說明 §1-4）：題型的內容跟著題目變，只比種類與組的身分。比較卡比組的身分；排序比樣子（全詩、句子）；
@@ -289,13 +290,6 @@ function grows(a: readonly unknown[], b: readonly unknown[], extra: readonly unk
 }
 
 /**
- * 其他目標（寫前寫後要完全一樣）。單選的 many 不比（tasks/matching-many.md §7）：它是整組算出來的，這個目標加了第一題答案好幾個的題，
- * 同一組的其他目標跟著變，不是那個目標自己的字。
- */
-const others = (deck: Deck, index: number): Target[] => deck.targets.filter((_, i) => i !== index)
-  .map(each => each.kind?.id === 'single' ? { ...each, kind: { ...each.kind, single: { ...each.kind.single, many: false } } } : each);
-
-/**
  * 寫之前核對（F5）：用目的地的科目解析寫前、寫後兩份文字：其他目標完全不變；這個目標的 ID、名稱、題型、既有題目與補充（完整內容）不變，
  * 題目與補充只多出預期的（和單獨讀那幾個單位相同）、欄位只多出預計的備註與錯題補強、出處由 §3-3 核對；沒有新的寫法問題。
  */
@@ -303,7 +297,7 @@ function verify(before: Deck, after: Deck, target: Target, block: readonly strin
   if (content(before.props) !== content(after.props)) return false;
   const index = before.targets.indexOf(target);
   if (before.targets.length !== after.targets.length) return false;
-  if (content(others(before, index)) !== content(others(after, index))) return false;
+  if (content(before.targets.filter((_, i) => i !== index)) !== content(after.targets.filter((_, i) => i !== index))) return false;
   const now = after.targets[index];
   // 預期新增的題目與補充：目的地的名稱那一行接上實際插入的那幾行，單獨讀。
   // 最後補一題假的題目：只加補充（沒有題目）時解析器才會回傳目標；假的那一題不算。

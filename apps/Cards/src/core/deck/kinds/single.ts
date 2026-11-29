@@ -86,6 +86,12 @@ export function readSingle(target: Target, lines: readonly OptionLine[], stacked
   return { single: { options, optionKeys, key: JSON.stringify([...optionKeys].sort()), answers, many: answers.some(each => each.length > 1), at }, problems: [] };
 }
 
+/**
+ * 整組算出來的欄位（tasks/matching-many.md §3）：`Single.many` 看同一篇、同一組的所有目標，不是那個目標自己的字。
+ * 寫前核對比一個目標寫前寫後（加進已有、搬候選、搬加深）時不比這些鍵：同一組加了答案好幾個的題，其他目標跟著變是預期的（§7、L2 第一輪 R1）。
+ */
+export const GROUP_DERIVED_KEYS: readonly string[] = ['many'];
+
 /** 一題的答案一項一項（§2〈答案的切法〉）：沒有 ;; 是整串一項；有 ;; 照它切、去掉頭尾空白、空的丟掉。AI 草稿的檢查也用（§7）。 */
 export const answerItems = (answer: string): string[] =>
   SEPARATOR.test(answer) ? answer.split(SEPARATOR).map(each => each.trim()).filter(Boolean) : [answer];
