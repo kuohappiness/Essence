@@ -151,8 +151,10 @@ function Tray({ view, animating, act, focusApp }: BottomProps): React.JSX.Elemen
     <div className={'ec-pick-keys' + (lines ? ' is-lines' : words ? ' is-words' : '')} style={{ '--ec-pick-columns': String(lines ? 2 : group.single ? singleColumns(group.keys, words) : keyColumns(group.keys.length, words)) } as React.CSSProperties}>
       {group.keys.map((key, index) => <button key={group.order ? index : key} type="button" className={'ec-pick-key' + (pick.used[index] ? ' is-used' : '')} disabled={animating || key === pick.spent} onClick={event => {
         const target = cursor;
+        // 一列可以放好幾個的卡，再點那一列已經有的字是拿掉：不飛（L2 第一輪 R4）。
+        const removing = group.many === true && target !== null && (pick.cells[target].chips ?? []).some(chip => chip.text === key);
         act({ kind: 'key', key, at: index });
-        if (target !== null) fly(event.currentTarget, target);
+        if (target !== null && !removing) fly(event.currentTarget, target);
         after(event);
       }}>{key}</button>)}
     </div>
