@@ -328,3 +328,25 @@ void test('單篇練習、全部卡的一輪：卡照樣是一列可以放好幾
     assert.deepEqual([view(s).card.group?.many, view(s).card.blanks.map(blank => blank.lt).sort()], [true, ['dajia0', 'lukang', 'waipu0']], JSON.stringify(choice));
   }
 });
+
+void test('小考（單元今天的份、單元的全部卡，L2 第一輪 R5）：卡照樣是一列可以放好幾個；答錯的那一列再出時只出那一列，照樣是', async t => {
+  const unit = '["五上","社會","1-1"]';
+  const text = DECK.replace('科目: 社會', '年級學期: 五上\n科目: 社會\n單元: "1-1"');
+  for (const choice of [{ unit }, { unit, since: Date.parse('2026-10-24T18:00:00.000+08:00') }]) {
+    const label = JSON.stringify(choice);
+    const h = await setup(t, { [P]: text });
+    const s = await h.open(choice);
+    assert.deepEqual([view(s).card.group?.many, view(s).card.blanks.map(blank => blank.lt).sort()], [true, ['dajia0', 'lukang', 'waipu0']], label);
+    put(h, s, 'lukang', ['A', 'D', 'E']);
+    put(h, s, 'dajia0', ['A']);
+    put(h, s, 'waipu0', ['C', 'D']);
+    check(h, s);
+    s.act({ kind: 'row', index: rowOf(s, 'dajia0') });
+    skip(h, s);
+    await finish(h, s);
+    const current = s.view();
+    assert.equal(current.kind, 'card', label);
+    const again = view(s).card;
+    assert.deepEqual([again.blanks.map(blank => blank.lt), again.group?.many, again.blanks[0].answers], [['dajia0'], true, ['B']], label);
+  }
+});
