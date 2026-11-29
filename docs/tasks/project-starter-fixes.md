@@ -4,7 +4,7 @@
 
 來自：[新專案的初始架構〈結果〉](project-starter-template.md#結果)
 
-遵守 repo 根目錄的 `AGENTS.md`。建議模型與推理等級：**Opus、高**。雲端做得了（[quality.md〈本機或雲端〉](../agents/quality.md#本機或雲端)）。第 1 批改的是模板資料夾裡的文件與小程式，做 L1；第 2 批會改到 Essence 自己擋危險 git 指令的 hook 與 CI，那一部分照 [quality.md〈高風險範圍〉](../agents/quality.md#高風險範圍要做-l2)判斷要不要 L2。
+遵守 repo 根目錄的 `AGENTS.md`。建議模型與推理等級：**Opus、高**。雲端做得了（[quality.md〈本機或雲端〉](../agents/quality.md#本機或雲端)）。第 1 批改的是模板資料夾裡的文件與小程式，做 L1；第 2 批改的是模板裡的防線（擋危險 git 指令的 hook、提交前的檢查）；Essence 自己的同名檔在「流程效能優化3」串改（§3），那一部分照 [quality.md〈高風險範圍〉](../agents/quality.md#高風險範圍要做-l2)判斷要不要 L2。
 
 依據：[D-247](../decisions.md#d-247-新專案的初始架構分起步包與成長包防線第-0-天就帶)（第 7 點：第一個用的專案是 iStock）、[第一輪的任務說明](project-starter-template.md)（規格與每一批的結果）。iStock 的回報是 Claude Doc「iStock 第一次設定回報：Essence 模板」（2026-11-29，使用者帶回「新專案初始化模板」串）；要用的內容都抄進這份了，不必回頭讀它。iStock 的核對紀錄是公開的：[iStock D-001〈核對結果〉](https://github.com/kuohappiness/iStock/blob/main/docs/decisions/D-001.md#核對結果)。
 
@@ -13,7 +13,7 @@
 iStock 2026-11-29 照模板做完第一次設定，兩項驗收都通過。它同時回報 20 項可以改的地方。這份把 20 項分成兩批：
 
 - **第 1 批（14 項，現在修）**：步驟寫錯或少寫的 7 項、看不懂或容易誤會的 5 項，加上兩個只要一兩行的防線修正。
-- **第 2 批（6 項，等觸發點）**：防線繞得過去或會靜靜放行的地方。iStock 會先在自己那邊修、驗過，修好再搬回模板；Essence 自己同樣的幾處一起改。
+- **第 2 批（6 項，等觸發點）**：防線繞得過去或會靜靜放行的地方。使用者 2026-11-29 定：Essence 不再維護 iStock，這一批不等 iStock、也不從 iStock 搬；Essence 自己同樣的幾處在「流程效能優化3」串修，模板跟著 Essence 修好的版本改（§3）。
 
 ## 1. 和「不做」比較（D-153、D-177）
 
@@ -54,9 +54,17 @@ iStock 2026-11-29 照模板做完第一次設定，兩項驗收都通過。它�
 | A7 | `files/.github/workflows/check.yml` | 沒寫 `permissions`，CI 拿到的是 repo 的預設權限；預設可寫的 repo 等於給 CI 寫入權 | 最上面寫 `permissions: contents: read`。Essence 自己的 `.github/workflows/check.yml` 也沒寫：先確認每個 job 用到哪些權限，再一起加 |
 | A2（`.gitignore` 的部分） | `files/.gitignore` | 憑證檔（`.pfx`、`.p12`）是二進位檔，金鑰檢查掃不到；Linux 上 `.gitignore` 分大小寫，大寫的副檔名會漏 | 加 `*.[pP][fF][xX]`、`*.[pP]12`（iStock 已加、已驗）。`check.mjs` 直接擋這類副檔名的那一半在第 2 批 |
 
-## 3. 第 2 批：等 iStock 修好再搬（6 項）
+## 3. 第 2 批：跟著 Essence 自己修好的版本改（6 項）
 
-**觸發點**：iStock 的「資訊外流防範措施」（iStock 的 D-002）修好、驗過。到時候從 iStock 的 repo 把修好的檔與測試搬回模板，不在 Essence 這邊另寫一份：同一個修法只做一次，而且搬回來的是驗過的版本。
+**使用者 2026-11-29 定的三件**（「新專案初始化模板」串）：① Essence 不再維護 iStock：寫一份交接單給它，之後各自維護；② Essence 這邊只更新給其他新專案用的通用模板；③ 從 iStock 的回報看出 Essence 自己也該改的，在「流程效能優化3」串做。這一批原本寫「等 iStock 修好、從 iStock 搬回來」，照這三件取消。
+
+**觸發點**：「流程效能優化3」串把下表「Essence 自己」那一欄修好、驗過；或有新專案要用模板了。兩個裡先到的那一個。
+
+**怎麼做**：
+
+- **Essence 的檔和模板一字不差的**（A3、C6、A4）：同一個修法只做一次。那一串修 Essence 的檔時，建議同一個 PR 把模板的同名檔與測試一起改；沒有一起改的，這一批從 Essence 修好的版本搬。
+- **模板自己才有的**（A1 與 A2 的 `check.mjs`、A5 的 `.githooks/`、A6 的 `growth/private-words.md`）：這一批在模板裡寫；寫之前先讀那一串核對 Essence 同類檢查的結果。
+- 不等 iStock、不從 iStock 搬，也不追它的進度；兩邊的寫法不必一樣。
 
 這幾道防線防的是 AI 自己的失誤，不是防有心的人；`main` 另有保護規則與 CI 擋著。但公開的 repo 推上分支就公開了，等到合併前才擋太晚。
 
@@ -69,7 +77,7 @@ iStock 2026-11-29 照模板做完第一次設定，兩項驗收都通過。它�
 | A5 | `.githooks/` | 只有 pre-commit：commit 訊息不查；沒有 pre-push；merge、cherry-pick 不跑 pre-commit；CI 只看最後的檔案樹，先加後刪的內容留在歷史裡 | 加 commit-msg 與 pre-push（掃要推出去的每個 commit 的內容與訊息）；CI 也逐個 commit 掃 | 有 commit-msg 與 pre-merge-commit，沒有 pre-push；核對 CI 是不是也只看最後的檔案樹 |
 | A6 | `growth/private-words.md` | 「清單不在時略過、不擋」在公開的 repo 會靜靜放行；「合併前由使用者的電腦再跑一次」太晚，推上分支就公開了 | 公開的 repo 缺清單就擋（本機放一份空檔代表確認沒有）；雲端的清單放雲端環境的變數，存雜湊（HMAC）；雜湊不進 repo（短的字詞會被暴力反推） | 核對 Essence 的私人字詞檢查是不是同樣「清單不在就略過」 |
 
-「Essence 自己」那一欄有同樣問題的，和模板同一個 PR 改；開工前先讀 [backlog〈技術債〉](../backlog.md#技術債)記的那一列。
+「Essence 自己」那一欄在「流程效能優化3」串做（使用者 2026-11-29），[backlog〈技術債〉](../backlog.md#技術債)記著那一列。
 
 ## 4. 驗收
 
@@ -81,19 +89,19 @@ iStock 2026-11-29 照模板做完第一次設定，兩項驗收都通過。它�
 | 4 | B2 | 私人 repo 的說法附 GitHub 官方文件的出處與查的日期 |
 | 5 | 冷讀 | 開一個全新的 session，只給它新的 `SETUP.md`，問四題：私人 repo 會少什麼、保護規則誰建在哪裡建、紅燈的 PR 怎麼做、測試分支誰刪。四題都答得出來，不用試了才知道 |
 | 6 | 出處 | 使用說明與 `files/docs/workflow.md` 的出處行更新成這一批合併時的日期與 commit |
-| 7 | 第 2 批 | 每一種繞法一個測試（從 iStock 連測試一起搬）；Essence 的同名檔跑同一組測試；誤擋的兩個例子（C6）不再被擋 |
+| 7 | 第 2 批 | 每一種繞法一個測試；模板和 Essence 一字不差的檔跑同一組測試；誤擋的兩個例子（C6）不再被擋 |
 
 ## 5. 分批與合併
 
 - **第 1 批**一個 PR。裡面有程式、hook 與 workflow，合併前先問使用者（[D-239](../decisions.md#d-239-只改文件的-prci-綠燈就合併)）。開工前跑 `node tools/in-flight.ts templates .github docs/tasks`。
-- 第 1 批合併後，這份的狀態行改成 `狀態：等觸發點｜下一步：iStock 的資訊外流防範措施修好、驗過後，把第 2 批搬回模板，Essence 同樣的地方一起改｜等誰：—`，跑 `node tools/roadmap-sync.ts`。
-- **第 2 批**觸發點到了才開工，一個 PR，合併前先問使用者。收尾時狀態行改成已合併，並刪掉 backlog〈技術債〉記的那一列。
+- 第 1 批合併後，這份的狀態行改成 `狀態：等觸發點｜下一步：「流程效能優化3」串把 Essence 自己同樣的幾處修好、驗過後（或有新專案要用模板時），做第 2 批｜等誰：—`，跑 `node tools/roadmap-sync.ts`。
+- **第 2 批**觸發點到了才開工，一個 PR，合併前先問使用者。收尾時狀態行改成已合併。backlog〈技術債〉記的那一列是 Essence 自己的，由「流程效能優化3」串修好時刪。
 
 ## 6. 不做的事
 
-- 不替 iStock 修：iStock 的修正在它自己的專案做。
+- 不維護 iStock（使用者 2026-11-29）：不替它修、不追它的進度、不要它再回報。交接單已經寫給它（Claude Doc「Essence 給 iStock 的交接單：模板之後各自維護」，https://claude.ai/artifact/2fp5TFXmHFdJYqrd9ZKPCN ）。
 - 不回頭改已經用模板開好的專案；各專案拿到後自己改（D-216）。
-- 第 2 批不在 Essence 這邊搶先另寫一份修法。
+- Essence 自己的修正不在這份做：在「流程效能優化3」串做。
 
 ## 結果
 
