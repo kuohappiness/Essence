@@ -2,7 +2,7 @@
 // §2-2 兩條規則、§2-3 名稱與 ID、§2-4 資料欄位、§2-5 出處、§2-6 題目、§2-9 草稿格式，加上製卡規則裡程式量得到的上限。
 // 分三級：錯誤＝程式會跳過那個學習目標或連結壞掉（§2-10）；不符＝程式讀得懂，但違反語法或製卡規則；提醒＝啟發式，要人看。
 // 只讀文字，不改任何東西。
-import { blanksIn, choiceProblems, choiceStem, outsideSource, parseDeck, pickKey, readOptionLines, splitSourceItems, withoutComments } from '../deck/index.ts';
+import { answerItems, blanksIn, choiceProblems, choiceStem, outsideSource, parseDeck, pickKey, readOptionLines, splitSourceItems, withoutComments } from '../deck/index.ts';
 import type { Deck, Target as DeckTarget } from '../deck/index.ts';
 import { languageStats } from './language.ts';
 
@@ -306,9 +306,19 @@ export const allOrNone = (options: readonly string[]): boolean => options.some(o
 /**
  * 點選作答的題目寫出這一題自己的答案（§7 再試一次，2026-11-28）：孩子不用想就點得對。比對同比較卡（全半形、大小寫、粗體不分）；
  * 一個字的答案常是別的詞的一部分，不算。寫到同一組別的選項不算（洩漏只算這一題自己的答案）。`%%` 註解孩子看不到，不算（L2 第二輪 5）。
+ * 答案好幾個的（tasks/matching-many.md §7）：每一個答案都看，寫出其中一個就算。
  */
-export const leaks = (question: string, answer: string): boolean => { const key = pickKey(answer); return [...key].length > 1 && pickKey(withoutComments(question)).includes(key); };
+export const leaks = (question: string, answer: string): boolean => {
+  const shown = pickKey(withoutComments(question));
+  return answerItems(answer).some(item => { const key = pickKey(item); return [...key].length > 1 && shown.includes(key); });
+};
 const SINGLE_LEAK_WHY = '題目寫出了這一題自己的答案，孩子不用想就點得對：題目改寫這一類自己的特徵或例子';
+/** 一題的答案是全部的選項（tasks/matching-many.md §7）：孩子全放就對，學不到東西。照比對鍵比；草稿與寫進筆記前共用。 */
+export const takesAll = (answer: string, optionKeys: readonly string[]): boolean => {
+  const keys = new Set(answerItems(answer).map(pickKey));
+  return optionKeys.every(key => keys.has(key));
+};
+const ALL_ANSWERS_WHY = '這一題的答案是全部的選項，孩子全放就對、學不到東西：選項放這一組每一列的答案合起來，或改寫成一般問答';
 /** 考卷式的問法（§6）：有選項行的目標是錯誤，沒有的是提醒。 */
 const WHICH_OF = /下列|以下何者/;
 /** 題幹用了考卷式的問法：只看孩子看得到的字，`%%` 註解裡的不算（同 leaks，L2 第三輪 3）。草稿與寫進筆記前共用。 */
@@ -319,6 +329,7 @@ function checkSingle(deck: Deck, issue: Report): void {
   for (const t of deck.targets) {
     const single = t.kind?.id === 'single' ? t.kind.single : undefined;
     if (single && allOrNone(single.options)) issue(t.line + 1, '錯誤', 'options-all-none', ALL_NONE_WHY);
+    if (single) for (const prompt of t.prompts) if (prompt.kind === 'qa' && takesAll(prompt.answer, single.optionKeys)) issue(prompt.line + 1, '錯誤', 'single-all-answers', ALL_ANSWERS_WHY);
   }
 }
 
