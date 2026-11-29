@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findLocalPaths, genericRules, localRules } from '../check-local-paths.ts';
+import { PRIVATE_WHY, findLocalPaths, genericRules, hashPrivateWords, localRules, maskPrivate, parsePrivateWords, privateSpans } from '../check-local-paths.ts';
 
 // 第二次里程碑檢查 R5：repo 公開，本機的帳號名、iCloud 路徑、vault 名稱不能進 repo。
 // 會被擋的例子用拼接寫，這個檔本身才不會被同一條檢查擋下；名字都是自編的。
@@ -80,4 +80,30 @@ void test('R5 本機規則：家目錄、帳號名、Obsidian 登錄的 vault �
 void test('R5 本機規則：拿不到的資訊就略過；CI 的 runner 這類範例名不當帳號擋', () => {
   assert.deepEqual(localRules({ home: '', user: '', vaults: [], testVaults: [] }), []);
   assert.deepEqual(localRules({ home: '/home/runner', user: 'runner', vaults: [], testVaults: [] }), []);
+});
+
+// A6（docs/tasks/guard-hardening.md）：私人字詞只存雜湊。這裡的字都是自編的，不是任何人的名字。
+const KEY = Buffer.alloc(32, 7);
+const words = () => [parsePrivateWords(hashPrivateWords(['Zorbleck', '甄芊芊'], KEY))];
+
+void test('A6 私人字詞：設定值只有雜湊、不含原文；同一組字與金鑰做出同一個值，換金鑰就不同', () => {
+  const value = hashPrivateWords(['Zorbleck', '甄芊芊'], KEY);
+  assert.match(value, /^v1:[A-Za-z0-9_-]+:l8\.[0-9a-f]{16},h3\.[0-9a-f]{16}$/);
+  assert.doesNotMatch(value.toLowerCase(), /zorbleck|甄芊芊/);
+  assert.equal(hashPrivateWords(['zorbleck', '甄芊芊', ''], KEY), value);
+  assert.notEqual(hashPrivateWords(['Zorbleck', '甄芊芊']), value);
+  for (const bad of [['two words'], ['a.b'], ['名字 PKM'], []]) assert.throws(() => hashPrivateWords(bad, KEY), String(bad));
+  for (const bad of ['', 'v1:abc:l8.0123', 'v2:' + 'A'.repeat(43) + ':l8.0123456789abcdef', value + ',']) assert.throws(() => parsePrivateWords(bad), bad);
+});
+
+void test('A6 私人字詞：拉丁字母整個字比對、不分大小寫，camelCase 與底線分開的段也算；別的字裡面的不算；漢字在連續的漢字裡找', () => {
+  const lists = words();
+  const at = (text: string) => privateSpans(text, lists).map(({ start, end }) => text.slice(start, end));
+  assert.deepEqual(at('Hi zorbleck, ZORBLECK. Zorbleck_PKM ZorbleckNotes notesZorbleck zorbleck2'), ['zorbleck', 'ZORBLECK', 'Zorbleck', 'Zorbleck', 'Zorbleck', 'zorbleck']);
+  assert.deepEqual(at('zorblecks unzorbleck xzorbleckx'), []);
+  assert.deepEqual(at('這是甄芊芊的筆記；甄芊、芊芊不算'), ['甄芊芊']);
+  assert.deepEqual(privateSpans('zorbleck 甄芊芊', []), []);
+  assert.equal(maskPrivate('docs/Zorbleck-甄芊芊.md', lists), 'docs/********-***.md');
+  const found = findLocalPaths('第一行\n說明 Zorbleck 的卡組\n', [], lists);
+  assert.deepEqual(found, [{ line: 2, column: 4, why: PRIVATE_WHY }]);
 });

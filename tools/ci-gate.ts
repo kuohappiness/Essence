@@ -2,12 +2,14 @@
 // 用法：
 //   node tools/ci-gate.ts plan   依 GitHub 的事件決定比較的端點，跑分派表的 CI 跑法；寫 job 的輸出（GITHUB_OUTPUT）與摘要。
 //   node tools/ci-gate.ts gate   讀 plan 的輸出與各 job 的結果（環境變數 NEEDS＝toJSON(needs)）；每個 job 都要符合 plan 才過。
+//   node tools/ci-gate.ts commits  逐個 commit 掃這次 push 帶來的內容與訊息（金鑰、本機路徑；docs/tasks/guard-hardening.md A5），範圍和 plan 一樣。
 // 不用 npm 套件：plan 與 gate 不必先安裝。比較的端點不用 checkout 出來的 HEAD：PR 預設 checkout 的是 GitHub 的試合併結果。
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { NAMES, TARGETS, dispatch, readChanges, shown, type Target } from './dispatch.ts';
+import { scanCommits } from './hooks.ts';
 
 /** GitHub 的事件：名稱、ref、這次的 SHA 與事件的內容（GITHUB_EVENT_PATH）。 */
 export interface Event {
@@ -51,6 +53,18 @@ export function endpoints(event: Event, git: Git): Endpoints {
   const fork = git(['merge-base', 'refs/remotes/origin/main', event.sha]);
   if (!fork) return { kind: 'all', why: '找不到和 origin/main 的合併基點' };
   return { kind: 'range', base: fork, head: event.sha, why: 'push 到分支：和 origin/main 的合併基點到這次' };
+}
+
+/**
+ * 這次 push 帶來的 commit（A5）：和分派一樣的比較範圍（分支是和 origin/main 的合併基點起，main 是上一次起）。範圍讀不到時
+ * （push tag、main 沒有上一次）只算這次的 commit：最後的檔案樹由共用檢查掃。
+ */
+export function pushedRange(event: Event, git: Git): { commits: string[]; why: string } | { error: string } {
+  const ends = endpoints(event, git);
+  if (ends.kind === 'all') return { commits: event.sha ? [event.sha] : [], why: `${ends.why}，只掃這次的 commit` };
+  const list = git(['rev-list', `${ends.base}..${ends.head}`]);
+  if (list === undefined) return { error: `列不出 ${ends.base}..${ends.head} 的 commit` };
+  return { commits: list.split('\n').filter(Boolean), why: ends.why };
 }
 
 export interface Plan {
@@ -232,7 +246,17 @@ export function main(args: string[]): number {
     write('GITHUB_STEP_SUMMARY', text);
     return result.ok ? 0 : 1;
   }
-  console.error('用法：node tools/ci-gate.ts plan | gate');
+  if (args[0] === 'commits') {
+    const root = gitIn(process.cwd())(['rev-parse', '--show-toplevel']) ?? process.cwd();
+    const range = pushedRange(readEvent(), gitIn(root));
+    if ('error' in range) {
+      console.error(`逐個 commit 掃不了：${range.error}`);
+      return 1;
+    }
+    console.log(`逐個 commit 掃 ${range.commits.length} 個（${range.why}）`);
+    return scanCommits(root, range.commits) ? 0 : 1;
+  }
+  console.error('用法：node tools/ci-gate.ts plan | gate | commits');
   return 2;
 }
 

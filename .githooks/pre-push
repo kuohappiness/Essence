@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+
+# core.hooksPath 被改成另一個 checkout 的絕對路徑時（開 worktree 的工具會這樣改），轉給這個 worktree 自己的 hook。
+own="$(git rev-parse --show-toplevel)/.githooks/pre-push"
+if [ -f "$own" ] && ! cmp -s "$0" "$own"; then exec sh "$own" "$@"; fi
+
+# 邏輯在 tools/hooks.ts（docs/tasks/guard-hardening.md A5）：要推出去、還不在遠端的每個 commit 都掃金鑰與本機路徑。
+# pre-commit 只看當下的暫存區：cherry-pick、rebase、合併做出來的 commit 不經過它，先加後刪的內容也只留在歷史裡。
+# git 給的 ref 清單從 stdin 傳過去。
+if [ ! -d tools/node_modules ]; then
+  echo '先在 tools/ 執行 npm ci（共用檢查的相依）' >&2
+  exit 1
+fi
+exec node tools/hooks.ts pre-push
