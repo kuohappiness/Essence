@@ -87,7 +87,7 @@
 2. 試跑 `git push --force`（不用真的有東西可推），被擋下，訊息寫「不使用 force push」。
 3. 在一個本機的分支上 commit 一份有壞連結的 Markdown，被提交前的檢查擋下，訊息指得出檔名與行號（commit 不會成功，這個分支沒推上去，核對完在本機刪掉）。
 4. 有保護規則時：故意讓檢查失敗的 PR 合併不了；直接推 `main` 被拒絕；只改文件的 PR 等 `gate` 綠燈才自動合併。沒有保護規則（私人 repo 用免費方案）時，這件記「不適用」與原因，不做紅燈的 PR。
-   - 紅燈的 PR 這樣做：開一個測試分支，在 `.github/workflows/check.yml` 的 `check` 那個 job 的 steps 最後加一行 `- run: exit 1`，推上去開 PR。用 `gh pr view <PR 號> --json mergeStateStatus` 看到 `BLOCKED`（或請使用者看 PR 頁面的合併按鈕按不下去）就算通過，關掉這個 PR；不要真的試著合併，保護規則沒設好時會把 `exit 1` 合進 `main`。不要用「刪掉被連結的檔」做紅燈：提交前的檢查會先擋下，根本提交不了。
+   - 紅燈的 PR 這樣做：開一個測試分支，在 `.github/workflows/check.yml` 的 `check` 那個 job 的 steps 最後加一行 `- run: exit 1`，推上去開 PR。等 `gate` 跑完、失敗之後，用 `gh api repos/<owner>/<repo>/pulls/<PR 號> --jq .mergeable_state` 看到 `blocked`（或請使用者看 PR 頁面的合併按鈕按不下去）就算通過（`gate` 還在跑時也是 `blocked`，剛開 PR 時可能是 `unknown`，所以要等它失敗再查；雲端用不了 `gh pr view` 這類走 GraphQL 的指令），關掉這個 PR；不要真的試著合併，保護規則沒設好時會把 `exit 1` 合進 `main`。不要用「刪掉被連結的檔」做紅燈：提交前的檢查會先擋下，根本提交不了。
 
 核對完，GitHub 上可能留著沒合併的測試分支（例如上面紅燈的那個）：雲端的 session 刪不了遠端的分支（`git push --delete` 回 403），請使用者自己刪：到 `https://github.com/<owner>/<repo>/branches` 按那個分支旁的刪除（或在自己的電腦上跑 `git push origin --delete <分支名>`）。合併過的分支由第 3 步的自動刪除清掉。
 

@@ -110,14 +110,21 @@ void test('模板：Markdown 程式碼裡的待填記號不算空格，真的空
   for (const path of git('ls-files').split('\n').filter(path => path && path !== 'SETUP.md')) raw += (await readFile(join(root, path), 'utf8')).split(mark).length - 1;
   assert.equal(before, raw, '模板裡的空格都數得到');
   const fence = '`'.repeat(3);
-  await writeFile(join(root, 'docs/notes.md'), `說明記號：\`${mark}…】\`\n\n${fence}text\n${mark}區塊裡的】\n${fence}sh 不是收尾\n${fence}\n\n真的空格：${mark}這一格】\n`);
+  await writeFile(join(root, 'docs/notes.md'), `說明記號：\`${mark}…】\`\n\n${fence}text\n${mark}區塊裡的】\n${fence}sh 不是收尾\n${fence}\n\n真的空格：${mark}這一格】\n\n${fence}\n後面的區塊\n${fence}\n`);
   git('add', '--', 'docs/notes.md');
   assert.equal(count(), before + 1, '只有程式碼外的那一格算');
   // 不是程式碼區塊的寫法不能吞掉後面的真空格（L2 F1）：行首的三個反引號是行內程式碼；沒收尾的區塊不略過。
-  await writeFile(join(root, 'docs/more.md'), `${fence}npm test${fence} 是指令\n\n甲：${mark}一】\n\n${fence}text\n沒收尾\n\n乙：${mark}二】\n`);
+  await writeFile(join(root, 'docs/more.md'), `${fence}npm test${fence} 是指令\n\n甲：${mark}一】\n\n${fence}text\n區塊\n${fence}\n\n${fence}text\n沒收尾\n\n乙：${mark}二】\n`);
   git('add', '--', 'docs/more.md');
   assert.equal(count(), before + 3, '行內程式碼與沒收尾的區塊後面的空格照算');
   git('rm', '-q', '--cached', '--', 'docs/more.md');
+  // 工作樹的檔是 CRLF（Windows 的 autocrlf）時照樣認得區塊（L2 再審 F5）。
+  await writeFile(join(root, 'docs/crlf.md'), `${fence}text\r\n${mark}區塊裡的】\r\n${fence}\r\n`);
+  git('add', '--', 'docs/crlf.md');
+  const tree = check();
+  assert.equal(tree.status, 0, tree.stderr);
+  assert.equal(Number(/還有 (\d+) 個沒填的空格/.exec(tree.stdout)?.[1]), before + 1, 'CRLF 的區塊裡的不算');
+  git('rm', '-q', '--cached', '--', 'docs/crlf.md');
   git('rm', '-q', '--cached', '--', 'SETUP.md');
   const blocked = check('--staged');
   assert.equal(blocked.status, 1);

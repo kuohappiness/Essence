@@ -80,7 +80,8 @@ function changedPaths() {
 /**
  * Markdown 裡的程式碼不算：```、~~~ 區塊整段換成空行，`行內程式碼` 換成空白，行號不變。
  * 寧可少略過：數空格時略過太多等於放行。所以照 CommonMark 收窄：``` 開頭那一行後面不能再有反引號（那是行內程式碼）；
- * 收尾那一行只能有記號與空白；到檔尾都沒收尾的區塊不略過。跨行的行內程式碼、HTML 註解與清單裡縮排的區塊不認得。
+ * 收尾那一行只能有記號與空白；到檔尾都沒收尾的區塊不略過。跨行的行內程式碼、HTML 註解與清單裡縮排的區塊不認得；
+ * 行中間有不成對的反引號、後面又有行內程式碼時，中間的字會被當成程式碼（機率極低，模板自己的空格數有測試守著）。
  */
 function stripCode(text) {
   const lines = text.split('\n');
@@ -96,7 +97,7 @@ function stripCode(text) {
       }
       return;
     }
-    const mark = /^\s{0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    const mark = /^\s{0,3}(`{3,}|~{3,})(.*)/.exec(line);
     if (mark && !(mark[1][0] === '`' && mark[2].includes('`'))) {
       open = index;
       fence = mark[1];
