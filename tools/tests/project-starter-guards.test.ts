@@ -14,6 +14,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile, execFileSync, spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { chmod, cp, mkdir, mkdtemp, readFile, rename, rm, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
@@ -202,14 +203,30 @@ void test('模板：擋危險 git 指令的 hook 和 Essence 那支的判斷一�
     'git reset --hard', 'git clean -fd', 'git checkout -- .', 'git restore .', 'git stash', 'git commit --no-verify -m x', 'git commit -nm x',
     'git -c core.hooksPath=/dev/null commit -m x', 'GIT.EXE add -A', 'git -C x add --all',
     'git add -- a.md', 'git status', 'git stash list', 'git push -u origin x', 'git commit -m "add -A later"', 'git reset --soft HEAD~1', 'echo hi',
+    // iStock 回報的繞法與誤擋（docs/tasks/guard-hardening.md）：兩支要一起修好。
+    'git commit --no-verif -m x', 'git config core.hooksPath /dev/null', 'git config --unset core.hooksPath', 'git push origin +main', 'bash -c "git stash"',
+    'git config core.hooksPath .githooks', 'git commit -m "skip -n"', "cat <<'EOF'\ngit push --force\nEOF", 'gh api -X PUT repos/o/r/contents/a -f content=x',
   ];
-  const code = (hook: string, command: string) => spawnSync(process.execPath, [hook], { input: JSON.stringify({ tool_input: { command } }), encoding: 'utf8' }).status;
+  const code = (hook: string, input: string) => spawnSync(process.execPath, [hook], { input, encoding: 'utf8' }).status;
+  const inputs = [
+    ...commands.flatMap(command => ['Bash', 'PowerShell'].map(tool => JSON.stringify({ tool_name: tool, tool_input: { command } }))),
+    JSON.stringify({ tool_name: 'mcp__github__push_files', tool_input: {} }), 'not json',
+  ];
   const ours = join(FILES, 'dot-claude/hooks/block-dangerous-git.mjs');
   const theirs = join(REPO, '.claude/hooks/block-dangerous-git.mjs');
-  const differ = commands.filter(command => code(ours, command) !== code(theirs, command));
+  const differ = inputs.filter(input => code(ours, input) !== code(theirs, input));
   assert.deepEqual(differ, []);
-  assert.equal(code(ours, 'git push --force'), 2);
-  assert.equal(code(ours, 'git status'), 0);
+  const bash = (command: string) => code(ours, JSON.stringify({ tool_name: 'Bash', tool_input: { command } }));
+  assert.equal(bash('git push --force'), 2);
+  assert.equal(bash('git commit --no-verif -m x'), 2);
+  assert.equal(bash('git commit -m "skip -n"'), 0);
+  assert.equal(bash('git status'), 0);
+  // 兩支只差開頭的說明與 pre-commit 那句提醒：規則一字不差，修一邊時另一邊照抄。
+  const body = (text: string) => text.split('\n').filter(line => !line.startsWith('// Claude Code PreToolUse hook') && !line.startsWith('// 同一個資料夾可能有好幾個') && !line.startsWith('const hooks = '));
+  assert.deepEqual(body(readFileSync(ours, 'utf8')), body(readFileSync(theirs, 'utf8')));
+  // 設定的 matcher 一樣：GitHub 的寫檔工具也接。
+  const matcher = (file: string) => (JSON.parse(readFileSync(file, 'utf8')) as { hooks: { PreToolUse: { matcher: string }[] } }).hooks.PreToolUse[0].matcher;
+  assert.equal(matcher(join(FILES, 'dot-claude/settings.json')), matcher(join(REPO, '.claude/settings.json')));
 });
 
 void test('模板：雲端開場只在雲端跑；--setup-script 把 hook 接到使用者設定，重跑結果一樣；出錯照樣結束在 0', async t => {
