@@ -264,7 +264,18 @@ void test('A5 CI 逐個 commit 掃這次 push 帶來的（範圍和 plan 一樣�
   const clean = await r.commit('docs', { 'a.md': '# A\n' });
   const ok = await ci(clean, 'refs/heads/main');
   assert.equal(ok.status, 0, ok.out);
-  assert.match(ok.out, /逐個 commit 掃 1 個（push 到 main，沒有上一次的 SHA，只掃這次的 commit）/);
+  assert.match(ok.out, /逐個 commit 掃 2 個（push 到 main，沒有上一次的 SHA，從這次的 commit 起、還不在其他遠端分支上的都算）/);
+  // push tag 讀不到範圍：tag 指向一串還沒公開的 commit 時，前面先加後刪的也擋（PR #147 審查）；已經在遠端分支上的不算。
+  await r.git('checkout', '-q', '-b', 'tagged');
+  await r.commit('add', { 't.md': `${SECRET}\n` });
+  const tagged = await r.commit('remove', { 't.md': null });
+  const tag = await ci(tagged, 'refs/tags/v1');
+  assert.equal(tag.status, 1, tag.out);
+  assert.match(tag.out, /逐個 commit 掃 3 個（push tag 一律跑全部，從這次的 commit 起、還不在其他遠端分支上的都算）/);
+  assert.match(tag.out, /:t\.md:1:1 .*secretlint-rule-github/);
+  await r.git('push', '-q', '--no-verify', 'origin', 'main');
+  await r.git('fetch', '-q', 'origin');
+  assert.match((await ci(tagged, 'refs/tags/v1')).out, /逐個 commit 掃 2 個/);
 });
 
 void test('A1 本機路徑檢查也讀 UTF-16 的檔', async t => {

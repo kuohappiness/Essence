@@ -2,7 +2,8 @@
 // 用法：
 //   node tools/ci-gate.ts plan   依 GitHub 的事件決定比較的端點，跑分派表的 CI 跑法；寫 job 的輸出（GITHUB_OUTPUT）與摘要。
 //   node tools/ci-gate.ts gate   讀 plan 的輸出與各 job 的結果（環境變數 NEEDS＝toJSON(needs)）；每個 job 都要符合 plan 才過。
-//   node tools/ci-gate.ts commits  逐個 commit 掃這次 push 帶來的內容與訊息（金鑰、本機路徑；docs/tasks/guard-hardening.md A5），範圍和 plan 一樣。
+//   node tools/ci-gate.ts commits  逐個 commit 掃這次 push 帶來的內容與訊息（金鑰、本機路徑；docs/tasks/guard-hardening.md A5），範圍和 plan 一樣
+//                                  （plan 跑全部時：這次的 commit 起、還不在其他遠端分支上的）。
 // 不用 npm 套件：plan 與 gate 不必先安裝。比較的端點不用 checkout 出來的 HEAD：PR 預設 checkout 的是 GitHub 的試合併結果。
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync } from 'node:fs';
@@ -57,11 +58,19 @@ export function endpoints(event: Event, git: Git): Endpoints {
 
 /**
  * 這次 push 帶來的 commit（A5）：和分派一樣的比較範圍（分支是和 origin/main 的合併基點起，main 是上一次起）。範圍讀不到時
- * （push tag、main 沒有上一次）只算這次的 commit：最後的檔案樹由共用檢查掃。
+ * （push tag、main 沒有上一次）算這次的 commit 起、還不在其他遠端分支上的：tag 指向一整串還沒公開的 commit 時，前面先加後刪的
+ * 也掃得到。push 到分支時，這個分支自己的遠端追蹤分支（與指向它的 origin/HEAD）已經是這次 push 的結果，不算。
  */
 export function pushedRange(event: Event, git: Git): { commits: string[]; why: string } | { error: string } {
   const ends = endpoints(event, git);
-  if (ends.kind === 'all') return { commits: event.sha ? [event.sha] : [], why: `${ends.why}，只掃這次的 commit` };
+  if (ends.kind === 'all') {
+    if (!event.sha) return { commits: [], why: `${ends.why}，沒有這次的 commit` };
+    const branch = event.ref.startsWith('refs/heads/') ? event.ref.slice('refs/heads/'.length) : undefined;
+    const own = branch ? [`--exclude=origin/${branch}`, '--exclude=origin/HEAD'] : [];
+    const list = git(['rev-list', event.sha, '--not', ...own, '--remotes']);
+    if (list === undefined) return { error: `列不出 ${event.sha} 起還不在其他遠端分支上的 commit` };
+    return { commits: list.split('\n').filter(Boolean), why: `${ends.why}，從這次的 commit 起、還不在其他遠端分支上的都算` };
+  }
   const list = git(['rev-list', `${ends.base}..${ends.head}`]);
   if (list === undefined) return { error: `列不出 ${ends.base}..${ends.head} 的 commit` };
   return { commits: list.split('\n').filter(Boolean), why: ends.why };
