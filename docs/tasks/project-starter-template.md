@@ -265,7 +265,7 @@ iStock（公開的 repo）照使用說明複製模板、照 `SETUP.md` 做完八
 - **第 3 項（防線在雲端真的有跑）**：新討論串的開場訊息有「雲端環境設定：core.hooksPath 已設為 .githooks」；`git push --force` 被擋，指令沒有送出；有壞連結的 commit 被提交前的檢查擋下，訊息有檔名與行號。
 - **第 4 項（`main` 的保護規則）**：故意讓檢查失敗的 PR，`gate` 紅燈、合併不了；直接推 `main` 被 GitHub 拒絕（`GH013`，Required status check "gate" is expected）；只改文件的 PR 在檢查還在跑時就開了自動合併，`gate` 綠燈後 2 秒 GitHub 自己合併。
 - **收尾**：iStock 已刪掉 `SETUP.md`，空格都填了。
-- **同時回報的 20 項改進**：寫成第二輪的任務說明，14 項現在修，6 項等 iStock 自己修好、驗過再搬回模板。
+- **同時回報的 20 項改進**：寫成第二輪的任務說明，14 項現在修，6 項等 iStock 自己修好、驗過再搬回模板。同一天使用者改定：Essence 不再維護 iStock，這 6 項不等 iStock，見第二輪 §3。
 
 → [第二輪：照 iStock 第一次使用的回報修](project-starter-fixes.md)（2026-11-29）
 
