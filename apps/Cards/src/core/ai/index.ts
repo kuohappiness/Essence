@@ -15,7 +15,7 @@ export { planSources, SOURCE_WHY } from './existing-sources.ts';
 export type { SourceOwner as SourceProps } from './existing-sources.ts';
 export { buildPrompt, existingTargets, learnedWords, PURPOSES, sha256Hex, sha256OfBytes, stamp, studentOf, taskSection, unitCode } from './prompt.ts';
 export type { CardForm, ExistingTarget, Purpose } from './prompt.ts';
-export { checkPiece, groupHints, issueText, normalizeReply, pieceText } from './reply.ts';
+export { checkPiece, FENCE_OPEN, groupHints, issueText, normalizeReply, pieceText } from './reply.ts';
 export { activationCounts, freeName, inspectReply, planDraft, rawPath, SNAPSHOT_FOLDER, UNENDED_HINT, withCode } from './draft.ts';
 export type { ExistingNow, Inspection } from './draft.ts';
 export { directJob, isJob, readJobs, reservedIds } from './job.ts';
