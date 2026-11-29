@@ -17,7 +17,7 @@ v1 開發中（2026-10-20 開始寫程式）。開工只讀這一節；還沒開
 | 家長的手機也能製卡與啟用 | 實作中 | 第一步（手機製卡、存成草稿）L2 四輪審完（[報告](<Claude Codex Discussion/2026-11-24-phone-cards-l2.md>)），使用者同意第四輪的 P1 記成限制並合併；開關文字使用者 2026-11-25 同意（「在這台裝置製卡」）；iPhone 實機測試在提早試用之後；第二步（手機啟用）另開；格式查核已做（[回報](<Claude Codex Discussion/2026-11-24-phone-cards-format-review.md>)，第二步開工前再查一次 §3） | 使用者 | [任務說明](tasks/phone-cards.md) |
 | 驗證卡片評估機制（先確定 AI 評審判得出好卡片，才比規則） | 實作中 | U3 比較的第一部分做完（§8-7：使用者評等兩組打平，v1 驗證沒過）；詳解的五條使用者同意，和版面第 1、3、4 條一起寫成三層 v0.6（現行贏的話搬進英文預設）；下週段考考卷核對評分表（第 1 層）後評整份卡組、地圖與加深，照 §8-6 判定（D-251：現行明顯更好才留，否則英文改用三層）；11-30 Codex 週額度重置後補跑 Codex | 使用者、Claude | [討論稿](<Claude Codex Discussion/2026-11-27-validate-evaluation.md>) |
 | 優化三層製卡架構（找出問題、升版） | 討論中 | §5-6 第 2 步（評推理 low 的品質）等 12/1 第二次段考的考卷核對評分表 | 使用者 | [討論稿](<Claude Codex Discussion/2026-11-28-three-layer-optimize.md>) |
-| 北極星的評估工具（什麼才能判斷製卡系統對準北極星） | 討論中 | Claude 數會考單題對得上 U3 的有幾題（D-254 第 3 點）；§5 的卡片指標表當評測標準 v2 的草稿，U3 抽測後對照 | Claude | [討論稿](<Claude Codex Discussion/2026-11-29-north-star-evaluation.md>) |
+| 北極星的評估工具（什麼才能判斷製卡系統對準北極星） | 討論中 | 12-21 起使用者把手機給孩子做一次 U3 抽測（§6，手機頁已做好，01-04 前）；做完 Claude 讀結果，和 U3 的紀錄與 §5 的指標表對照 | 使用者 | [討論稿](<Claude Codex Discussion/2026-11-29-north-star-evaluation.md>) |
 | 預覽畫面的單張卡回饋（D-246：家長或開發者在預覽留可以用／要改／不要這張與一句話） | 待實機 | 程式已合併（PR #122，2026-11-29，`e69027c1`）；iPhone 實機併進下一次 iPhone 實機測試（技術債「補測：預覽回饋的 iPhone 實機」） | 實機 | [任務說明](tasks/card-feedback.md) |
 | 製卡規則重整的比較測試 | 實作中 | 使用者決定國小社會換不換（〈結果〉門檻 3）；外掛施工寫在[另一份任務說明](tasks/rule-restructure-plugin.md)；英文照 §7 維持現行，下一版照 §9 與[三層架構檢討](<Claude Codex Discussion/2026-11-25-three-layer-review.md>)測試 1 改，用[比較測試工具](tasks/rule-test-tool.md)跑 | 使用者 | [任務說明](tasks/rule-restructure-test.md) |
 | 使用說明書 | 討論中 | 使用者看〈自己寫卡組〉的內容；其他部分已定案，正文等 v1 的功能都合併才寫 | 使用者 | [規畫](plans/manual.md) |
