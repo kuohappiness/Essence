@@ -31,7 +31,7 @@
 
 ## 用前先看是不是最新
 
-這包不持續維護（D-216）。整理自 Essence 的 commit 65448dc5（2026-11-28）。它對應這些流程文件：
+這包不持續維護（D-216）。整理自 Essence 的 commit d0f9fc0d（2026-11-29）。它對應這些流程文件：
 
 `AGENTS.md`、`docs/agents/workflow.md`、`docs/agents/quality.md`、`.claude/`、`.githooks/`、`tools/in-flight.ts`、`.github/workflows/check.yml`
 
@@ -40,7 +40,7 @@
 用前在 Essence 跑一次，看整理之後這些檔有沒有改過：
 
 ```sh
-git log 65448dc5.. -- AGENTS.md docs/agents/workflow.md docs/agents/quality.md .claude .githooks tools/in-flight.ts .github/workflows/check.yml
+git log d0f9fc0d.. -- AGENTS.md docs/agents/workflow.md docs/agents/quality.md .claude .githooks tools/in-flight.ts .github/workflows/check.yml
 ```
 
 有改，而且改的是新專案也用得到的做法，先更新這包再複製。

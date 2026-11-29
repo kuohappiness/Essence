@@ -1,6 +1,6 @@
 # 新專案的初始架構第二輪：照 iStock 第一次使用的回報修（給 Claude，雲端執行）
 
-狀態：實作中｜下一步：第 1 批的 PR 等使用者同意合併；合併後狀態行改等觸發點、更新出處行｜等誰：使用者
+狀態：等觸發點｜下一步：「流程效能優化3」串把 Essence 自己同樣的幾處修好、驗過後（或有新專案要用模板時），做第 2 批｜等誰：—
 
 來自：[新專案的初始架構〈結果〉](project-starter-template.md#結果)
 
@@ -51,7 +51,7 @@ iStock 2026-11-29 照模板做完第一次設定，兩項驗收都通過。它�
 
 | # | 檔 | 問題 | 怎麼改 |
 |---|---|---|---|
-| A7 | `files/.github/workflows/check.yml` | 沒寫 `permissions`，CI 拿到的是 repo 的預設權限；預設可寫的 repo 等於給 CI 寫入權 | 最上面寫 `permissions: contents: read`。Essence 自己的 `.github/workflows/check.yml` 也沒寫：先確認每個 job 用到哪些權限，再一起加 |
+| A7 | `files/.github/workflows/check.yml` | 沒寫 `permissions`，CI 拿到的是 repo 的預設權限；預設可寫的 repo 等於給 CI 寫入權 | 最上面寫 `permissions: contents: read`。Essence 自己的 `.github/workflows/check.yml` 也沒寫：先確認每個 job 用到哪些權限，再一起加。Essence 的這一行是例外：使用者 2026-11-29 指定 Essence 自己的修正在「流程效能優化3」串做之前，已經做進第 1 批的 PR，所以留在第 1 批 |
 | A2（`.gitignore` 的部分） | `files/.gitignore` | 憑證檔（`.pfx`、`.p12`）是二進位檔，金鑰檢查掃不到；Linux 上 `.gitignore` 分大小寫，大寫的副檔名會漏 | 加 `*.[pP][fF][xX]`、`*.[pP]12`（iStock 已加、已驗）。`check.mjs` 直接擋這類副檔名的那一半在第 2 批 |
 
 ## 3. 第 2 批：跟著 Essence 自己修好的版本改（6 項）
@@ -126,7 +126,7 @@ iStock 2026-11-29 照模板做完第一次設定，兩項驗收都通過。它�
 | 3 | 通過：測試從 `quality.md` 取出範例，在資料夾名是 `iStock` 與 `istock` 時各跑一次（旁邊另放一個沒有這支程式的資料夾），兩次都設好 `core.hooksPath`、把 hook 接到使用者設定。 |
 | 4 | 通過：`SETUP.md` 附 GitHub 官方文件的 rulesets、自動合併、自動刪除分支三頁網址，寫「2026-11-29 查」。雲端連不到 docs.github.com（代理擋下），改讀同一份文件的原始檔（GitHub 的 `github/docs` repo，main 6dd875c2）：rulesets 與分支保護只在公開 repo 用免費方案時有，私人 repo 要 Pro、Team 以上；自動合併同樣；自動刪除分支每種方案都有。 |
 | 5 | 通過：另開一個只讀新 `SETUP.md` 的 session 問四題，四題都答得出來並引得出那一行。它另外指出三處要猜（核對結果與刪 `SETUP.md` 是哪個 PR、沒有保護規則時第 4 件怎麼記、遠端分支是誰刪），都已補上一句。 |
-| 6 | 合併後做：出處行要寫這一批合併的 commit，合併前還不知道；合併後和狀態行一起改（只改文件）。 |
+| 6 | 通過：第 1 批合併（PR #139，main d0f9fc0d，2026-11-29）後，`README.md` 與 `files/docs/workflow.md` 的出處行改成這個 commit 與日期，和狀態行同一個只改文件的 PR。 |
 | 7 | 第 2 批，還沒做。 |
 
 審查（使用者 2026-11-29 選 Fable 5.2 high 在雲端審，L2）：在 383b6716 審完，沒有擋合併的；四項都修了。
