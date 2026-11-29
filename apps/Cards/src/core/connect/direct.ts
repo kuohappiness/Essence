@@ -242,7 +242,15 @@ const MAX_CONTINUATIONS = 2;
 const fenceLine = (line: string): RegExpExecArray | null => FENCE_OPEN.exec(line.trimEnd());
 /** 一定是開頭的那一種（帶 markdown）：結尾不能帶說明文字，所以不會把關掉程式碼區塊的那一行當成它。 */
 const FENCE_OPENER = /^ {0,3}(`{3,}|~{3,})[ \t]*(?:markdown|md)$/i;
-const fenceOpener = (line: string): boolean => FENCE_OPENER.test(line.trimEnd());
+/**
+ * 接著要的那一段又開了一次外層的程式碼區塊：上一段沒有外層的，帶 markdown 的開頭都算；有外層的，要同一種符號、至少一樣長。
+ * 比外層短、或換了一種符號的是卡的內容裡的程式碼區塊（在教 Markdown），照留：拿掉開頭會留下沒配對的結尾，後面的卡跟著被吞掉（PR #129 審查 P1）。
+ */
+function reopensOuter(outer: string | undefined, line: string): boolean {
+  const fence = FENCE_OPENER.exec(line.trimEnd())?.[1];
+  if (fence === undefined) return false;
+  return outer === undefined || (fence[0] === outer[0] && fence.length >= outer.length);
+}
 
 /** 收到的文字裡確定完整的部分：最後一個換行以前（含換行）。最後一行可能只寫了一半，拿掉，讓 AI 從那一行重寫。 */
 const completeLines = (text: string): string => text.slice(0, text.lastIndexOf('\n') + 1);
@@ -280,12 +288,13 @@ function restarted(kept: string, rest: readonly string[]): boolean {
 }
 
 /**
- * 接上接著要的那一段：AI 又開了一次程式碼區塊（前面最多兩行開場白）就拿掉到那一行；開頭重寫了上一段最後幾行（多少行都比，要有字，只有空行不算）也拿掉。
+ * 接上接著要的那一段：AI 又開了一次外層的程式碼區塊（reopensOuter，前面最多兩行開場白）就拿掉到那一行；開頭重寫了上一段最後幾行（多少行都比，要有字，只有空行不算）也拿掉。
  * 拿掉之後還是從頭重寫的（restarted）接不起來，交回 null（使用者 2026-11-28 選擋下，L2 第一輪 R1）；其他照原樣接在後面，交給原本的檢查。
  */
 function joinParts(kept: string, next: string): string | null {
   let lines = next.split('\n');
-  const opener = lines.findIndex(fenceOpener);
+  const outer = fenceLine(kept.split('\n').find(line => line.trim() !== '') ?? '')?.[1];
+  const opener = lines.findIndex(line => reopensOuter(outer, line));
   if (opener >= 0 && lines.slice(0, opener).filter(line => line.trim() !== '').length <= 2) lines = lines.slice(opener + 1);
   const before = kept.split('\n').slice(0, -1);
   // 上一段最後 k 行和這一段開頭 k 行逐行相同（而且有字）：由長到短找，找到第一個就拿掉。

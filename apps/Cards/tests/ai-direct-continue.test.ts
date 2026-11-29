@@ -96,6 +96,28 @@ void test('接的地方：AI 又開了一次外層的程式碼區塊（前面可
   assert.equal(sentBlank.result.text, HEAD.slice(0, HEAD.lastIndexOf('\n', HEAD.length - 2) + 1) + '\n\n' + TAIL);
 });
 
+void test('接的地方：外層是 ````markdown，接著要的那一段開頭是卡的內容裡比外層短的 ```markdown（在教 Markdown）照留；外層一樣長或更長的才是又開了一次，拿掉（PR #129 審查 P1）', async () => {
+  const inner = ['```markdown', '# 標題', '```', ''].join('\n');
+  const kept = send([gemini(HEAD, 'MAX_TOKENS'), gemini(inner + TAIL, 'STOP')]);
+  const sentKept = await kept.result;
+  assert.ok(sentKept.ok, JSON.stringify(sentKept).slice(0, 200));
+  assert.equal(sentKept.result.text, HEAD + inner + TAIL);
+  const tilde = send([gemini(HEAD, 'MAX_TOKENS'), gemini('~~~~markdown\n' + TAIL, 'STOP')]);
+  const sentTilde = await tilde.result;
+  assert.ok(sentTilde.ok);
+  assert.equal(sentTilde.result.text, HEAD + '~~~~markdown\n' + TAIL);
+  const longer = send([gemini(HEAD, 'MAX_TOKENS'), gemini('`````markdown\n' + TAIL, 'STOP')]);
+  const sentLonger = await longer.result;
+  assert.ok(sentLonger.ok);
+  assert.equal(sentLonger.result.text, WHOLE);
+  // 上一段沒有外層的程式碼區塊：接著要的那一段又開了一個，照舊當成 AI 包了外框，拿掉。
+  const bare = HEAD.slice('````markdown\n'.length);
+  const wrapped = send([gemini(bare, 'MAX_TOKENS'), gemini('```markdown\n' + TAIL, 'STOP')]);
+  const sentWrapped = await wrapped.result;
+  assert.ok(sentWrapped.ok);
+  assert.equal(sentWrapped.result.text, bare + TAIL);
+});
+
 void test('接著要的那一段從前面重寫：一字不差的拿掉照樣接好（多長都拿）；從頭重寫又寫得不一樣的擋下來，請家長重送（使用者 2026-11-28 選，L2 第一輪 R1、第二輪 R9）', async () => {
   // 30 張卡、每張 3 行（出處那一行每張都一樣），接縫在第 20 張以前：前面 60 行，超過原本最多比 40 行。
   const card = (i: number, meaning = `字${String(i)}`): string => `- word${String(i)} 英翻中\n    - word${String(i)} :: ${meaning}\n    - 出處 :: L3\n`;
