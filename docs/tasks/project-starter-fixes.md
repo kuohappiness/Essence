@@ -1,6 +1,6 @@
 # 新專案的初始架構第二輪：照 iStock 第一次使用的回報修（給 Claude，雲端執行）
 
-狀態：實作中｜下一步：另開一串做第 1 批（步驟、說明與兩個一行的修正，共 14 項）｜等誰：Claude
+狀態：等觸發點｜下一步：「流程效能優化3」串把 Essence 自己同樣的幾處修好、驗過後（或有新專案要用模板時），做第 2 批｜等誰：—
 
 來自：[新專案的初始架構〈結果〉](project-starter-template.md#結果)
 
@@ -51,7 +51,7 @@ iStock 2026-11-29 照模板做完第一次設定，兩項驗收都通過。它�
 
 | # | 檔 | 問題 | 怎麼改 |
 |---|---|---|---|
-| A7 | `files/.github/workflows/check.yml` | 沒寫 `permissions`，CI 拿到的是 repo 的預設權限；預設可寫的 repo 等於給 CI 寫入權 | 最上面寫 `permissions: contents: read`。Essence 自己的 `.github/workflows/check.yml` 也沒寫：先確認每個 job 用到哪些權限，再一起加 |
+| A7 | `files/.github/workflows/check.yml` | 沒寫 `permissions`，CI 拿到的是 repo 的預設權限；預設可寫的 repo 等於給 CI 寫入權 | 最上面寫 `permissions: contents: read`。Essence 自己的 `.github/workflows/check.yml` 也沒寫：先確認每個 job 用到哪些權限，再一起加。Essence 的這一行是例外：使用者 2026-11-29 指定 Essence 自己的修正在「流程效能優化3」串做之前，已經做進第 1 批的 PR，所以留在第 1 批 |
 | A2（`.gitignore` 的部分） | `files/.gitignore` | 憑證檔（`.pfx`、`.p12`）是二進位檔，金鑰檢查掃不到；Linux 上 `.gitignore` 分大小寫，大寫的副檔名會漏 | 加 `*.[pP][fF][xX]`、`*.[pP]12`（iStock 已加、已驗）。`check.mjs` 直接擋這類副檔名的那一半在第 2 批 |
 
 ## 3. 第 2 批：跟著 Essence 自己修好的版本改（6 項）
@@ -107,6 +107,43 @@ iStock 2026-11-29 照模板做完第一次設定，兩項驗收都通過。它�
 
 ## 結果
 
-（實作後填：每一批做了什麼、驗收每一項的結果、和這份不同的地方。）
+### 第 1 批（2026-11-29，分支 `claude/project-thread-eh3ynz`）
+
+做了什麼（§2 的 14 項都做了）：
+
+- **B1～B7**（`files/SETUP.md`）：「公開還是私人」移到第 2 題、底線變第 3 題（別的檔沒有提到題號，只改這份）；私人 repo 用免費方案少了什麼寫在第 2 題，第 2 步改成確定的說法；第 2、3 步前面加一段：雲端改不了 repo 的設定、要在做事的那個對話點名同意（附範例句）；第 3 步加開「合併後自動刪除分支」，附 `gh api` 指令與讀回確認；〈核對與收尾〉寫明紅燈 PR 的做法（`check` job 加 `- run: exit 1`）、沒合併的測試分支由使用者到 Branches 頁刪；setup script 的範例改成 `for d in */` 找帶著 `cloud-setup.mjs` 的資料夾。
+- **C1、C2**（`README.md`）：degit 的那一行是正常的；流程文件的清單是 Essence 裡的路徑。
+- **C3**（`files/tools/check.mjs`）：數空格時，Markdown 檔用連結檢查同一個 `stripCode` 略過行內程式碼與程式碼區塊；別的檔照舊整份數。
+- **C4**：setup script 的範例搬到 `files/docs/agents/quality.md`〈本機或雲端〉，`SETUP.md` 第 1 步與 `cloud-setup.mjs` 的註解都指過去。
+- **C5**（`files/AGENTS.md`）：〈目的〉加一行可以刪的「完整的功能與架構」連結，附公開 repo 的提醒；第 1 題順帶問。
+- **A7**：模板與 Essence 的 `check.yml` 都在最上面寫 `permissions: contents: read`。Essence 的每個 job 只做 checkout、`npm ci` 與檢查，`tools/ci-gate.ts` 只讀事件檔、寫 job 的輸出，沒有用到 `GITHUB_TOKEN`；`progress-board.yml` 本來就寫了權限，不動。
+- **A2 的 `.gitignore` 部分**：加 `*.[pP][fF][xX]`、`*.[pP]12`。
+
+驗收：
+
+| # | 結果 |
+|---|---|
+| 1 | 通過：`tools/tests/project-starter*.test.ts` 全過（新加 4 個，共 20 個）；`tools` 的 `npm run check`、型別與 lint 都過。 |
+| 2 | 通過：新測試涵蓋行內程式碼與程式碼區塊裡的不算、真的空格照算、刪掉 `SETUP.md` 後只指真的那一格、其他檔都填完時不再報空格（iStock 的情況）。改之前的 `check.mjs` 跑這個測試會失敗。原有「`SETUP.md` 還在只報數字、刪掉後擋」的測試照舊通過。 |
+| 3 | 通過：測試從 `quality.md` 取出範例，在資料夾名是 `iStock` 與 `istock` 時各跑一次（旁邊另放一個沒有這支程式的資料夾），兩次都設好 `core.hooksPath`、把 hook 接到使用者設定。 |
+| 4 | 通過：`SETUP.md` 附 GitHub 官方文件的 rulesets、自動合併、自動刪除分支三頁網址，寫「2026-11-29 查」。雲端連不到 docs.github.com（代理擋下），改讀同一份文件的原始檔（GitHub 的 `github/docs` repo，main 6dd875c2）：rulesets 與分支保護只在公開 repo 用免費方案時有，私人 repo 要 Pro、Team 以上；自動合併同樣；自動刪除分支每種方案都有。 |
+| 5 | 通過：另開一個只讀新 `SETUP.md` 的 session 問四題，四題都答得出來並引得出那一行。它另外指出三處要猜（核對結果與刪 `SETUP.md` 是哪個 PR、沒有保護規則時第 4 件怎麼記、遠端分支是誰刪），都已補上一句。 |
+| 6 | 通過：第 1 批合併（PR #139，main d0f9fc0d，2026-11-29）後，`README.md` 與 `files/docs/workflow.md` 的出處行改成這個 commit 與日期，和狀態行同一個只改文件的 PR。 |
+| 7 | 第 2 批，還沒做。 |
+
+審查（使用者 2026-11-29 選 Fable 5.2 high 在雲端審，L2）：在 383b6716 審完，沒有擋合併的；四項都修了。
+
+- **F1（小）**：數空格借用的 `stripCode` 會把真的空格當程式碼略過（行首三個反引號的行內程式碼、區塊裡的 ```` ```sh ```` 行被當成收尾、沒收尾的區塊吞到檔尾）。照 CommonMark 收窄：開頭行後面不能再有反引號、收尾行只能有記號與空白、沒收尾的區塊不略過。跨行的行內程式碼、HTML 註解、清單裡縮排的收尾仍不認得，寫在程式的註解裡；要同時有沒填的空格和這種寫法，機率極低。
+- **F2（應修）**：測試加一個絕對值：出貨的模板，`SETUP.md` 以外每個記號都要數到（現在 18 個）。
+- **F3（小）**：測試的乾淨環境另設 `USERPROFILE`，Windows 上不會寫到真的使用者設定。
+- **F4（小）**：〈核對與收尾〉第 4 件寫明用 `gh pr view --json mergeStateStatus` 看到 `BLOCKED` 就算通過、不要真的試合併；寫〈核對結果〉的 PR 自己就是驗自動合併的那一個。
+- 修正的那段再審一次（2bdc8280）：沒有擋合併的。**F5**：CRLF 的工作樹認不出區塊（退步，多擋不放行），開頭行的正規式不再要求行尾；**F6、F8**：雲端用不了 `gh pr view`（走 GraphQL，回 403），改成 REST 的 `mergeable_state`，並寫明要等 `gate` 失敗後再查；**F7**：測試補上各自驗到兩條收窄規則的區塊與 CRLF 的例子；**F9**：行中間不成對的反引號仍可能吞字，寫進程式的註解（機率極低，空格總數有測試守著）。
+- GitHub 上 Codex 的 P2（私人 repo 用免費方案時讀回是 `[false,true]`）也改了。
+
+和這份不同的地方：
+
+- `quality.md`〈本機或雲端〉另加一行「雲端改不了 repo 的設定、刪不了遠端的分支」：`SETUP.md` 最後會刪掉，這件以後還用得到。
+- 私人 repo 用免費方案時，第 3 步不是整步跳過，而是只開「合併後自動刪除分支」（這個每種方案都有）；`SETUP.md` 第 2 步原本寫第 3 步也跳過，一起改了。
+- B7 的「兩種大小寫各試一次」用自動測試做，不在真的雲端環境試：範例裡沒有名字，大小寫只影響 `for d in */` 會不會找到，測試已經涵蓋。
 
 延後的測試：（收尾時填）

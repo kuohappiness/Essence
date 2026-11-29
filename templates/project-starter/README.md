@@ -31,14 +31,16 @@
 
 ## 用前先看是不是最新
 
-這包不持續維護（D-216）。整理自 Essence 的 commit 65448dc5（2026-11-28）。它對應這些流程文件：
+這包不持續維護（D-216）。整理自 Essence 的 commit d0f9fc0d（2026-11-29）。它對應這些流程文件：
 
 `AGENTS.md`、`docs/agents/workflow.md`、`docs/agents/quality.md`、`.claude/`、`.githooks/`、`tools/in-flight.ts`、`.github/workflows/check.yml`
+
+這些是 Essence 裡的路徑，不是模板裡的：模板裡對應的檔名不一定一樣（例如 `tools/in-flight.ts` 在模板裡是 `files/tools/in-flight.mjs`）。
 
 用前在 Essence 跑一次，看整理之後這些檔有沒有改過：
 
 ```sh
-git log 65448dc5.. -- AGENTS.md docs/agents/workflow.md docs/agents/quality.md .claude .githooks tools/in-flight.ts .github/workflows/check.yml
+git log d0f9fc0d.. -- AGENTS.md docs/agents/workflow.md docs/agents/quality.md .claude .githooks tools/in-flight.ts .github/workflows/check.yml
 ```
 
 有改，而且改的是新專案也用得到的做法，先更新這包再複製。
@@ -51,6 +53,8 @@ git log 65448dc5.. -- AGENTS.md docs/agents/workflow.md docs/agents/quality.md .
 # 方法 A：degit（要能跑 npx）。--force 是因為資料夾裡已經有 .git
 npx -y degit kuohappiness/Essence/templates/project-starter/files . --force
 ```
+
+在雲端跑可能先印一行 `tar snapshot download or extraction failed; falling back to git clone`：這是正常的，degit 改用 git clone，最後照樣複製成功。
 
 ```sh
 # 方法 B：只取模板那個資料夾（不用 npx）。在新 repo 的上一層跑，<新 repo> 換成資料夾名

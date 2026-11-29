@@ -19,7 +19,6 @@
 |---|---|---|---|---|
 | 入口網站與網頁版的 Cards | 討論中 | 請 Codex 回答第 7 節（D-215），雙方一致後把第 2 節談定的寫成 D-ID；同時和使用者談第 6 節 | Codex、使用者 | [入口網站討論稿](<../apps/Portal/docs/Claude Codex Discussion/2026-11-20-portal.md>) |
 | AI 連線模組（外掛直接呼叫 AI，可換廠商的共用套件） | 實作中 | 第一、二步做完（〈結果〉）；第三步照 [Cards 直接呼叫 AI](../apps/Cards/docs/tasks/ai-direct.md) 做（Cards 不切頁，切頁與轉錄放 Capture，使用者 2026-11-27），第 1 批（設定頁與測試連線）已合併（PR #78），接著做第 2 批的直接製作 | Claude | [任務說明](tasks/ai-client.md) |
-| 新專案的初始架構第二輪（照 iStock 第一次使用的回報修模板） | 實作中 | 另開一串做第 1 批（步驟、說明與兩個一行的修正，共 14 項） | Claude | [任務說明](tasks/project-starter-fixes.md) |
 | 補強 Essence 自己的防線（擋危險指令的 hook、金鑰掃描、私人字詞） | 實作中 | 第 1 個 PR（擋危險指令的 hook）等使用者同意合併；接著做第 2 個（金鑰掃描）、第 3 個（私人字詞） | 使用者 | [任務說明](tasks/guard-hardening.md) |
 
 ## 等觸發點
@@ -28,6 +27,7 @@
 
 | 工作 | 觸發點 | 入口 |
 |---|---|---|
+| 新專案的初始架構第二輪（照 iStock 第一次使用的回報修模板） | 「流程效能優化3」串把 Essence 自己同樣的幾處修好、驗過後（或有新專案要用模板時），做第 2 批 | [任務說明](tasks/project-starter-fixes.md) |
 
 ## 路線圖
 
