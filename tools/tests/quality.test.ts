@@ -11,6 +11,10 @@ import { CARDS } from '../dispatch.ts';
 /** 暫存 repo 裡 Cards 的路徑前綴，照真的分派表放（D-208 第二步 §A6）。 */
 const C = CARDS === '.' ? '' : CARDS + '/';
 
+// 暫存 repo 不帶這台的私人字詞設定（A6）：雲端沒設清單時本機路徑檢查會多印一行提醒，有設時會拿真的清單掃測試的內容。
+delete process.env.ESSENCE_PRIVATE_WORDS;
+delete process.env.CLAUDE_CODE_REMOTE;
+
 void test('安裝 hook 時恢復 LF：Git Bash 可執行，缺相依時程式與文件的 commit 都擋', async t => {
   const root = await mkdtemp(join(tmpdir(), 'essence-hooks-'));
   t.after(() => rm(root, { recursive: true, force: true }));
@@ -71,7 +75,7 @@ void test('D-141 每次 commit 都跑文件檢查且讀暫存區：只改文件�
   await writeFile(join(root, '.secretlintrc.json'), await readFile(new URL('../../.secretlintrc.json', import.meta.url), 'utf8'));
   // hook 的邏輯在 tools/hooks.ts，分派表與外掛之間的 import 檢查照真的複製（文件檢查讀決策紀錄、狀態行與切連結的模組也是）；
   // 兩份 skill 與 roadmap 的檢查換成替身（這裡沒有）。
-  for (const name of ['check-local-paths.ts', 'hooks.ts', 'deps-state.ts', 'git-state.ts', 'dispatch.ts', 'apps.ts', 'check-app-imports.ts', 'decisions.ts', 'fences.ts', 'status-line.ts', 'link-target.ts']) {
+  for (const name of ['check-local-paths.ts', 'scan-input.ts', 'hooks.ts', 'deps-state.ts', 'git-state.ts', 'dispatch.ts', 'apps.ts', 'check-app-imports.ts', 'decisions.ts', 'fences.ts', 'status-line.ts', 'link-target.ts']) {
     await writeFile(join(root, 'tools', name), await readFile(new URL('../' + name, import.meta.url), 'utf8'));
   }
   for (const name of ['check-skill-mirror.ts', 'roadmap-board.ts', 'roadmap-sync.ts']) await writeFile(join(root, 'tools', name), 'export {};\n');
@@ -148,23 +152,18 @@ void test('D-141 每次 commit 都跑文件檢查且讀暫存區：只改文件�
   await assert.rejects(access(join(root, 'smudge-ran')), { code: 'ENOENT' });
   await rm(join(root, '.gitattributes'));
   await run('git', ['rm', '-q', '--cached', '--', 'e.md'], isolated);
-  // 只差大小寫的兩個路徑（檔名或資料夾名）：不分大小寫的檔案系統會寫成同一個檔，撞到就擋；區分大小寫的照常兩份都掃
-  // （L2 R8，R7 修正引入；同一類的第 3 代，列舉整類）。物件直接寫進索引：Windows 的 git add 加不進來，合併在區分大小寫的
-  // 系統上做的分支就會帶進來。索引照位元組排序，大寫的先寫出，金鑰放在先寫的那份。
-  // 預期照掃描器的副本所在（系統暫存資料夾）實際分不分大小寫，不照作業系統猜（L2 R9）：Windows 的資料夾可以設成區分大小寫。
-  const probe = await mkdtemp(join(tmpdir(), 'essence-case-'));
-  await writeFile(join(probe, 'Case'), '', { flag: 'wx' });
-  const sameFile = await writeFile(join(probe, 'case'), '', { flag: 'wx' }).then(() => false, (error: NodeJS.ErrnoException) => {
-    if (error.code !== 'EEXIST') throw error;
-    return true;
-  });
-  await rm(probe, { recursive: true, force: true });
+  // 只差大小寫的兩個路徑（檔名或資料夾名）：不分大小寫的檔案系統上寫進同一個資料夾會變成同一個檔，只掃到其中一份
+  // （L2 R8，R7 修正引入；同一類的第 3 代，列舉整類）。掃描器把每個檔各寫進自己的子資料夾，兩份都掃
+  // （docs/tasks/guard-hardening.md 第 2 個 PR）：金鑰放在哪一份都擋，不管暫存資料夾分不分大小寫。
+  // 物件直接寫進索引：Windows 的 git add 加不進來，合併在區分大小寫的系統上做的分支就會帶進來。
   const clean = await object('# C\n');
   const leaked = await object(secret);
   for (const [first, second] of [['docs/Case.md', 'docs/case.md'], ['Docs/case.md', 'docs/case.md']]) {
-    await run('git', ['update-index', '--add', '--cacheinfo', `100644,${leaked},${first}`, '--cacheinfo', `100644,${clean},${second}`], isolated);
-    await assert.rejects(run('git', commit, isolated), sameFile ? /同一個檔/ : /secretlint-rule-github/, first);
-    await run('git', ['update-index', '--force-remove', '--', first, second], isolated);
+    for (const [a, b] of [[leaked, clean], [clean, leaked]]) {
+      await run('git', ['update-index', '--add', '--cacheinfo', `100644,${a},${first}`, '--cacheinfo', `100644,${b},${second}`], isolated);
+      await assert.rejects(run('git', commit, isolated), /secretlint-rule-github/, `${first}（金鑰在${a === leaked ? '前' : '後'}一份）`);
+      await run('git', ['update-index', '--force-remove', '--', first, second], isolated);
+    }
   }
   await rm(join(root, 'e.md'));
   // 本機路徑也每次都掃，檔案內容與 commit 訊息都擋（第二次里程碑檢查 R5）。帳號名是自編的，拆開寫本檔才不會被掃到。
@@ -253,7 +252,7 @@ void test('R2 合併進 main 前查同一個 head 的 push run：綠燈才放行
   await chmod(hook, 0o755);
   const checker = await readFile(new URL('../check-docs.ts', import.meta.url), 'utf8');
   await writeFile(join(repo, 'tools/check-docs.ts'), checker.replace(/^export const EXCEPTIONS: Exception\[\] = \[[\s\S]*?^\];\r?$/m, 'export const EXCEPTIONS: Exception[] = [];'));
-  for (const path of ['tools/hooks.ts', 'tools/deps-state.ts', 'tools/git-state.ts', 'tools/dispatch.ts', 'tools/apps.ts', 'tools/secretlint.mjs', 'tools/check-local-paths.ts', 'tools/check-app-imports.ts',
+  for (const path of ['tools/hooks.ts', 'tools/deps-state.ts', 'tools/git-state.ts', 'tools/dispatch.ts', 'tools/apps.ts', 'tools/secretlint.mjs', 'tools/check-local-paths.ts', 'tools/scan-input.ts', 'tools/check-app-imports.ts',
     'tools/decisions.ts', 'tools/fences.ts', 'tools/status-line.ts', 'tools/link-target.ts', '.secretlintrc.json']) {
     await writeFile(join(repo, path), await readFile(new URL('../../' + path, import.meta.url), 'utf8'));
   }
@@ -304,8 +303,8 @@ void test('R2 合併進 main 前查同一個 head 的 push run：綠燈才放行
   await blocked('broken', '', /broken\.md:3 {2}missing\.md {2}找不到檔案/);
 });
 
-void test('兩個 hook 都只確認 tools/ 裝過再呼叫 tools/hooks.ts（分派表只有一份，不在 hook 裡各寫一份路徑）', async () => {
-  for (const name of ['pre-commit', 'pre-merge-commit']) {
+void test('三個 hook 都只確認 tools/ 裝過再呼叫 tools/hooks.ts（分派表只有一份，不在 hook 裡各寫一份路徑）', async () => {
+  for (const name of ['pre-commit', 'pre-merge-commit', 'pre-push']) {
     const text = await readFile(new URL('../../.githooks/' + name, import.meta.url), 'utf8');
     assert.match(text, new RegExp(`^exec node tools/hooks\\.ts ${name}$`, 'm'), name);
     assert.doesNotMatch(text, /grep -E/, name);
@@ -328,7 +327,7 @@ void test('Q2 改到程式時 hook 跑 npm run check：測試只印點、保留�
   // hook 只看 tools/ 與 Cards 資料夾的 node_modules 在不在；邏輯（tools/hooks.ts）與分派表照真的複製，共用檢查換成什麼都不做的替身，不 stage。
   await mkdir(join(root, C, 'node_modules'), { recursive: true });
   await mkdir(join(root, 'tools/node_modules'), { recursive: true });
-  for (const name of ['hooks.ts', 'deps-state.ts', 'git-state.ts', 'dispatch.ts', 'apps.ts']) {
+  for (const name of ['hooks.ts', 'deps-state.ts', 'git-state.ts', 'dispatch.ts', 'apps.ts', 'scan-input.ts']) {
     await writeFile(join(root, 'tools', name), await readFile(new URL('../' + name, import.meta.url), 'utf8'));
   }
   for (const name of ['check-docs.ts', 'secretlint.mjs', 'check-local-paths.ts', 'check-skill-mirror.ts', 'check-app-imports.ts', 'roadmap-sync.ts', 'roadmap-board.ts']) {
