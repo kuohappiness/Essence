@@ -41,3 +41,11 @@ for (const [provider, key] of Object.entries(KEYS)) {
 void test('金鑰掃描不擋只寫前綴的說明', async () => {
   assert.equal(await flagged('Google 的金鑰以 `AI' + 'za` 開頭，OpenRouter 的以 `sk-' + 'or-v1-` 開頭。\n'), false);
 });
+
+void test('私鑰的開頭那一行就擋（docs/tasks/guard-hardening.md A1）：短的 ed25519 私鑰，secretlint 的私鑰規則認不到', async () => {
+  for (const kind of ['', 'RSA ', 'EC ', 'OPENSSH ', 'ENCRYPTED ']) {
+    assert.equal(await flagged('-----BEGIN ' + kind + 'PRIVATE ' + 'KEY-----\nb3BlbnNzaC1rZXktdjEAAAAA\n'), true, kind || 'PKCS#8');
+  }
+  assert.equal(await flagged('-----BEGIN PGP ' + 'PRIVATE KEY ' + 'BLOCK-----\n'), true, 'PGP');
+  assert.equal(await flagged('私鑰檔以 BEGIN OPENSSH PRIVATE KEY 那一行開頭；公鑰是 -----BEGIN PUBLIC KEY-----。\n'), false);
+});

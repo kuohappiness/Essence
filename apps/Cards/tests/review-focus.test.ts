@@ -97,3 +97,60 @@ void test('回看：用方向鍵在做過的翻面卡與打字卡之間換，聚
   assert.ok(rate(host, 'good') === button, '回到打字卡：同一顆按鈕');
   assert.ok(document.activeElement === button, '回到打字卡：焦點還在');
 });
+
+void test('預覽的回饋：點了回饋列的按鈕，焦點回到畫面，接著按 Space 是翻面、不是再按一次那顆（L2 第一輪 L2-1）', async t => {
+  const saved: unknown[] = [];
+  const session = createPreview({ path: PATH, deck: parseDeck(text), reveal: false, feedback: { save: (_card, entry) => { saved.push(entry); return Promise.resolve('saved'); } } });
+  assert.ok(session);
+  const host = await render(t, session);
+  const button = host.querySelector<HTMLElement>('.ec-fb[data-rate="fix"]');
+  assert.ok(button, '沒有回饋列');
+  // 電腦版點按鈕會把焦點留在那顆按鈕上：先聚焦再點，和 Electron 一樣。
+  button.focus();
+  await act(async () => { button.click(); await Promise.resolve(); });
+  await settle();
+  assert.ok(document.activeElement === host.querySelector('.ec-app'), '焦點回到 .ec-app');
+  assert.equal((await press(' ')).defaultPrevented, true, 'Space 由畫面處理');
+  const view = session.view();
+  assert.equal(view.kind === 'card' && view.card.revealed, true, '翻面了');
+  assert.equal(saved.length, 1, '只寫了一次');
+});
+
+void test('預覽的回饋：焦點不在回饋列時（打字卡的輸入框）點回饋列，焦點不動，輸入框不失焦（L2 第二輪 R2-1）', async t => {
+  const typedFirst = ['---', '年級學期: 國二上', '科目: 英文', '單元: L1', '---', '- go 中翻英 ^typed', '    - I ＿＿ home. :: went', ''].join('\n');
+  const session = createPreview({ path: PATH, deck: parseDeck(typedFirst), reveal: false, feedback: { save: () => Promise.resolve('saved') } });
+  assert.ok(session);
+  const host = await render(t, session);
+  const input = host.querySelector('input');
+  assert.ok(input, '沒有輸入框');
+  input.focus();
+  const seen: string[] = [];
+  input.addEventListener('blur', () => { seen.push('blur'); });
+  const button = host.querySelector<HTMLElement>('.ec-fb[data-rate="fix"]');
+  assert.ok(button, '沒有回饋列');
+  // iPhone 點按鈕不會把焦點移到按鈕上：不先聚焦，直接點。
+  await act(async () => { button.click(); await Promise.resolve(); });
+  await settle();
+  assert.deepEqual(seen, [], '輸入框沒有失焦');
+  assert.ok(document.activeElement === input, '焦點還在輸入框');
+});
+
+void test('寫一句：按在框外的暗處不把焦點移走（瀏覽器的預設擋掉），按在輸入框照常（L2 第二輪 R2-2）', async t => {
+  const session = createPreview({ path: PATH, deck: parseDeck(text), reveal: true, feedback: { save: () => Promise.resolve('saved') } });
+  assert.ok(session);
+  const host = await render(t, session);
+  const open = host.querySelector<HTMLElement>('.ec-fb-note');
+  assert.ok(open, '沒有寫一句');
+  await act(async () => { open.click(); await Promise.resolve(); });
+  await settle();
+  const backdrop = host.querySelector('.ec-note');
+  const input = host.querySelector('.ec-note-input');
+  assert.ok(backdrop && input, '框沒打開');
+  const down = (target: Element): boolean => {
+    const event = new window.MouseEvent('mousedown', { bubbles: true, cancelable: true }) as unknown as MouseEvent;
+    target.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  assert.equal(down(backdrop), true, '暗處：擋掉預設，焦點留在輸入框');
+  assert.equal(down(input), false, '輸入框：照常');
+});

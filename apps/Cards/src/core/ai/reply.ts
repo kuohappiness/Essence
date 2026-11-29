@@ -24,7 +24,8 @@ export function groupHints(hints: readonly ReplyIssue[]): { text: string; lines:
 /** 整理後的回覆：lines 是每一行（不含換行），raw[i] 是第 i 行在原文的行號（從 1 算）。 */
 export interface Normalized { lines: string[]; raw: number[] }
 
-const FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})[ \t]*(?:markdown|md)?[ \t]*$/i;
+/** 最外層圍欄的開頭（三個以上的反引號或波浪號，可以帶 markdown）。直接製作接著要時認程式碼區塊的開頭也用這一個（connect/direct.ts）。 */
+export const FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})[ \t]*(?:markdown|md)?[ \t]*$/i;
 /** Gemini 的引用標記：`[cite_start]`、`[cite: 1, 2]`。 */
 const CITE = /\[cite(?:_start|_end)?(?::[^\]\n]*)?\]/g;
 /** `<<<完>>>` 後面可以略過的一行：空白、引用標記、程式碼區塊的結尾符號，或結尾符號接著引用標記。 */

@@ -1,4 +1,4 @@
-import { expandTabs, frontmatterLines, headingKey, linesOf, listTree, markNeed, nameIds, needsOf, parseDeck } from '../deck/index.ts';
+import { expandTabs, frontmatterLines, GROUP_DERIVED_KEYS, headingKey, linesOf, listTree, markNeed, nameIds, needsOf, parseDeck } from '../deck/index.ts';
 import type { Deck, Line } from '../deck/index.ts';
 import { canRead, PICK_NEEDS } from '../version/index.ts';
 import { findItem, introBoxes } from './intro.ts';
@@ -74,7 +74,8 @@ function unboxed(item: BoxItem, rootIndent: number, tabs: boolean): { lines: str
 }
 
 /** 比完整內容用：拿掉行號（搬動後會變的）。 */
-const content = (value: unknown, drop: readonly string[] = []): string => JSON.stringify(value, (key, each: unknown) => key === 'line' || key === 'targetLine' || drop.includes(key) ? undefined : each);
+/** 寫前核對比的內容：行號不算；整組算出來的鍵（GROUP_DERIVED_KEYS）也不算，搬進來讓同一組跟著變是預期的（L2 第一輪 R1）。 */
+const content = (value: unknown, drop: readonly string[] = []): string => JSON.stringify(value, (key, each: unknown) => key === 'line' || key === 'targetLine' || GROUP_DERIVED_KEYS.includes(key) || drop.includes(key) ? undefined : each);
 const needsMark = (deck: Deck): boolean => needsOf(deck).length > 0;
 
 /**

@@ -4,7 +4,8 @@
 //   node tools/check.mjs --staged   只看暫存區（這次 commit 的內容；.githooks/pre-commit 用）
 // 查四件事，擋下時寫出哪個檔、哪一行、怎麼修，以 exit code 1 結束：
 //   1. 金鑰：常見的金鑰樣式與 .env 檔。--staged 只掃這次 commit 新增或改到的檔。
-//   2. 還沒填的空格：數「待填」記號的個數。SETUP.md 還在時只報數字、不擋；SETUP.md 刪掉之後還有空格就擋。
+//   2. 還沒填的空格：數「待填」記號的個數；Markdown 的程式碼（行內與區塊）裡的不算，文件才能說明這個記號本身。
+//      SETUP.md 還在時只報數字、不擋；SETUP.md 刪掉之後還有空格就擋。
 //   3. 連到不存在的檔：Markdown 的相對連結，目標檔或資料夾要在；錨點不查。
 //   4. git hook 的執行權限：.githooks/ 底下每一支在 git 裡都要是可執行的模式（100755）。
 import { execFileSync } from 'node:child_process';
@@ -76,21 +77,34 @@ function changedPaths() {
   return new Set(git(['diff', '--cached', '--name-only', '-z', '--diff-filter=ACMRT']).toString('utf8').split('\0').filter(Boolean));
 }
 
-/** Markdown 裡的程式碼不算：```、~~~ 區塊整段換成空行，`行內程式碼` 換成空白，行號不變。 */
+/**
+ * Markdown 裡的程式碼不算：```、~~~ 區塊整段換成空行，`行內程式碼` 換成空白，行號不變。
+ * 寧可少略過：數空格時略過太多等於放行。所以照 CommonMark 收窄：``` 開頭那一行後面不能再有反引號（那是行內程式碼）；
+ * 收尾那一行只能有記號與空白；到檔尾都沒收尾的區塊不略過。跨行的行內程式碼、HTML 註解與清單裡縮排的區塊不認得；
+ * 行中間有不成對的反引號、後面又有行內程式碼時，中間的字會被當成程式碼（機率極低，模板自己的空格數有測試守著）。
+ */
 function stripCode(text) {
+  const lines = text.split('\n');
+  const code = lines.map(() => false);
+  let open = -1;
   let fence = '';
-  return text.split('\n').map((line) => {
-    const mark = /^\s{0,3}(`{3,}|~{3,})/.exec(line)?.[1];
-    if (fence) {
-      if (mark && mark[0] === fence[0] && mark.length >= fence.length) fence = '';
-      return '';
+  lines.forEach((line, index) => {
+    if (open >= 0) {
+      const close = /^\s{0,3}(`{3,}|~{3,})\s*$/.exec(line)?.[1];
+      if (close && close[0] === fence[0] && close.length >= fence.length) {
+        code.fill(true, open, index + 1);
+        open = -1;
+      }
+      return;
     }
-    if (mark) {
-      fence = mark;
-      return '';
+    const mark = /^\s{0,3}(`{3,}|~{3,})(.*)/.exec(line);
+    if (mark && !(mark[1][0] === '`' && mark[2].includes('`'))) {
+      open = index;
+      fence = mark[1];
     }
-    return line.replace(/(`+)[^`]*?\1/g, (match) => ' '.repeat(match.length));
   });
+  // 到檔尾都沒收尾的區塊（open 還在）不略過，它之後的行都當一般的文字。
+  return lines.map((line, index) => (code[index] ? '' : line.replace(/(`+)[^`]*?\1/g, (match) => ' '.repeat(match.length))));
 }
 
 /** 一行裡的連結目標：[文字](目標)、![圖](目標)、[文字](<有空白的目標>)，與參考式的 [名稱]: 目標。目標裡可以有成對的括號（guide(v1).md）。 */
@@ -129,7 +143,8 @@ let blanks = 0;
 const blankAt = [];
 for (const file of files) {
   if (file.text === undefined) continue;
-  file.text.split('\n').forEach((line, index) => {
+  const lines = file.path.toLowerCase().endsWith('.md') ? stripCode(file.text) : file.text.split('\n');
+  lines.forEach((line, index) => {
     const count = line.split(PLACEHOLDER).length - 1;
     if (!count) return;
     blanks += count;
