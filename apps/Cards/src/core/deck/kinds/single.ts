@@ -57,7 +57,8 @@ function readOptions(text: string): string[] | string {
   // 粗體的名稱（`**出處**：`）也算（L2 第一輪 R7）：比對鍵不分粗體，名稱的檢查也一樣。
   if (options.some(option => LABEL_START.test(foldWidth(option).replace(/\*\*/g, '').trim()))) return '選項不能以「出處：」「記憶錨點：」這類名稱加冒號開頭';
   // 頭尾的分號看比對鍵（tasks/matching-many.md §2，粗體包住的也算）：`A;;;B` 才只有一種切法，干擾項 `A;` 不會被答案的 ;; 吃掉。
-  if (options.some(option => /^;|;$/.test(pickKey(option)))) return '選項的頭尾不能是分號';
+  // 比對鍵中間連著的分號也不認（L2 第一輪 R2）：`A;**;**B` 的鍵是 `a;;b`，答案 `A;;B` 會被切成 A、B 兩個。
+  if (options.some(option => /^;|;$|;;/.test(pickKey(option)))) return '選項的頭尾不能是分號，中間也不能有連著的分號';
   if (options.length < 3) return '選項至少要 3 個';
   return options;
 }
