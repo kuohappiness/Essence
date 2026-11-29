@@ -1,6 +1,6 @@
 # 新專案的初始架構第二輪：照 iStock 第一次使用的回報修（給 Claude，雲端執行）
 
-狀態：等觸發點｜下一步：「流程效能優化3」串把 Essence 自己同樣的幾處修好、驗過後（或有新專案要用模板時），做第 2 批｜等誰：—
+狀態：實作中｜下一步：另開一串做第 2 批剩下的四項（§3〈觸發點到了〉：模板自己的金鑰掃描、commit-msg 與 pre-push、私人字詞的說明）｜等誰：Claude
 
 來自：[新專案的初始架構〈結果〉](project-starter-template.md#結果)
 
@@ -81,6 +81,29 @@ iStock 2026-11-29 照模板做完第一次設定，兩項驗收都通過。它�
 
 → [補強 Essence 自己的防線](guard-hardening.md)（2026-11-29）
 
+### 觸發點到了（2026-11-29）：剩下的四項
+
+「流程效能優化3」串同一天把 Essence 自己的修完、驗過（PR #145、#147）。這一批照下面做；上表留著當紀錄，「iStock 建議的修法」那一欄和這裡不同的地方，以這裡為準。
+
+**已經做完、不用再動**：A3、C6、A4。模板的 `files/dot-claude/hooks/block-dangerous-git.mjs` 與 `files/dot-claude/settings.json` 隨 Essence 的 PR #145 一起改好，`tools/tests/project-starter-guards.test.ts` 檢查兩邊的判斷與規則一字不差。
+
+**開工前先讀**：[補強 Essence 自己的防線 §2](guard-hardening.md#2-核對的結果2026-11-29)（核對結果）、[§3](guard-hardening.md#3-修法)（修法）與[〈結果〉](guard-hardening.md#結果)第 2、3 個 PR 那幾段（做了什麼、還抓不到什麼）。Essence 驗過的程式在 `tools/scan-input.ts`、`tools/check-local-paths.ts`、`tools/ci-gate.ts`、`.githooks/`，測試在 `tools/tests/scan-input.test.ts`、`tools/tests/local-paths.test.ts`。
+
+**兩個前提**（第一輪定的，這一批不變）：
+
+- 起步包複製過去就能用：`files/tools/check.mjs` 照舊只用 Node 內建的模組，不裝套件。Essence 用 secretlint，模板搬的是「擋哪些、怎麼判斷」和測試的案例，不是那個套件。
+- 模板裡不提 Essence（只有出處那一行），也不放 Essence 的產品內容與私人字詞；測試的假金鑰與假字詞都用自編的。
+
+| # | 檔（都在 `templates/project-starter/` 底下） | 要做到 |
+|---|---|---|
+| A1、A2 | `files/tools/check.mjs`、`files/.gitignore` | ① 有 NUL 的檔不再整個跳過；UTF-16 的檔（有 BOM、沒有 BOM 的兩種位元組順序）轉碼後再掃。② 檔名也掃金鑰樣式。③ 照檔名直接擋、大小寫都算：`.env`、`.envrc`、`*.env`，憑證與金鑰的副檔名（`.pfx`、`.p12`、`.p8`、`.jks`、`.keystore`、`.pem`、`.key`），SSH 私鑰的檔名（`id_rsa`、`id_ed25519` 這類）；`.env.example`、`.env.sample`、`.env.template` 可以進 repo，但內容照掃。④ 私鑰只要有開頭那一行（`-----BEGIN … PRIVATE KEY-----`）就擋。⑤ `.gitignore` 補上 ③ 的幾類。⑥ 還抓不到的寫在程式開頭與 `files/docs/agents/quality.md`〈檢查指令〉：沒有前綴、又不在 `.env` 這類檔裡的金鑰 |
+| A5 | `files/.githooks/`、`files/tools/check.mjs`、`files/.github/workflows/check.yml` | ① 加 `commit-msg`：掃 commit 訊息裡的金鑰。② 加 `pre-push`：掃要推出去的每個 commit 的內容與訊息（cherry-pick、rebase、merge 做出來的也算；合併 commit 要看得到合併時才寫進去的內容）；已經在遠端的不重掃，刪分支放行。③ CI 也逐個 commit 掃這次 push 帶來的內容，不只最後的檔案樹；讀不到範圍時（新分支的第一次 push、push tag）從這次的 commit 往回，掃還不在其他遠端分支上的整串，不能只掃最後一個（checkout 要取完整歷史）。④ 逐個 commit 掃的只有金鑰；待填的空格、連結照舊只看最後的檔案樹。⑤ 新的 hook 檔要有執行權限，現有「git hook 的執行權限」那一項要涵蓋到 |
+| A6 | `growth/private-words.md` | 照 Essence 驗過的做法重寫這份說明（使用者 2026-11-29 在「流程效能優化3」串選「放進雲端環境、存雜湊」）：清單做成 HMAC 雜湊的一行設定，金鑰每次隨機產生，雲端放雲端環境的變數、使用者的電腦放 `.local/` 的本機檔，兩個都有就都用，都不進 repo；字從 stdin 傳給產生的指令，不寫進檔案或指令列；內容、檔名、commit 訊息都掃（pre-commit、commit-msg、pre-push）；找到只報位置、不印字詞；設了卻讀不懂就擋；沒設時不擋，在雲端 session 多印一行提醒；CI 沒有這個變數，寫明只有雲端與使用者的電腦擋得到。比對的範圍（拉丁字母整個字、不分大小寫、camelCase 與分隔符號切開的每一段；漢字找子字串）寫清楚。這裡和 iStock 建議的「公開的 repo 缺清單就擋」不同：照 Essence 驗過的版本，沒設只提醒 |
+
+**A6 的範圍**：成長包的小工具維持三支（[D-247](../decisions.md#d-247-新專案的初始架構分起步包與成長包防線第-0-天就帶) 第 4 點），不加第四支。說明裡要不要附可以直接貼進 `check.mjs` 的程式，由實作的人判斷；附的話要有測試，照第 1 批 B7 的做法從文件取出來跑。
+
+**一個提醒**（「流程效能優化3」串給的）：私人字詞的設定放在環境變數時，在暫存 repo 裡跑檢查的測試要先清掉這個變數和雲端的旗標，不然測試會吃到真的清單，或多印一行提醒。
+
 ## 4. 驗收
 
 | # | 驗收 | 怎麼判斷 |
@@ -91,13 +114,13 @@ iStock 2026-11-29 照模板做完第一次設定，兩項驗收都通過。它�
 | 4 | B2 | 私人 repo 的說法附 GitHub 官方文件的出處與查的日期 |
 | 5 | 冷讀 | 開一個全新的 session，只給它新的 `SETUP.md`，問四題：私人 repo 會少什麼、保護規則誰建在哪裡建、紅燈的 PR 怎麼做、測試分支誰刪。四題都答得出來，不用試了才知道 |
 | 6 | 出處 | 使用說明與 `files/docs/workflow.md` 的出處行更新成這一批合併時的日期與 commit |
-| 7 | 第 2 批 | 每一種繞法一個測試；模板和 Essence 一字不差的檔跑同一組測試；誤擋的兩個例子（C6）不再被擋 |
+| 7 | 第 2 批 | A3、C6、A4 已隨 Essence 的 PR #145 驗過。剩下的在 `tools/tests/project-starter*.test.ts`：A1 每一種漏法各一個假金鑰（UTF-16 三種寫法、有 NUL 的檔、檔名、照檔名擋的每一類、只有開頭那一行的私鑰、範例檔的內容）；commit-msg 擋訊息裡的金鑰；pre-push 擋先加後刪、只在訊息裡、照檔名、合併時寫進去的四種，已經在遠端的不重掃、刪分支放行；CI 的逐個 commit 掃含讀不到範圍的情況；A6 附程式的話有測試。把模板複製到暫存 repo 實際 commit、push 一次，上面幾種都擋得下；既有的測試照舊通過 |
 
 ## 5. 分批與合併
 
 - **第 1 批**一個 PR。裡面有程式、hook 與 workflow，合併前先問使用者（[D-239](../decisions.md#d-239-只改文件的-prci-綠燈就合併)）。開工前跑 `node tools/in-flight.ts templates .github docs/tasks`。
 - 第 1 批合併後，這份的狀態行改成 `狀態：等觸發點｜下一步：「流程效能優化3」串把 Essence 自己同樣的幾處修好、驗過後（或有新專案要用模板時），做第 2 批｜等誰：—`，跑 `node tools/roadmap-sync.ts`。
-- **第 2 批**觸發點到了才開工，一個 PR，合併前先問使用者。收尾時狀態行改成已合併。backlog〈技術債〉記的那一列是 Essence 自己的，由「流程效能優化3」串修好時刪。
+- **第 2 批**觸發點到了才開工（2026-11-29 到了），一個 PR，合併前先問使用者；做 L1。開工前跑 `node tools/in-flight.ts templates .github docs/tasks tools/tests`。收尾時狀態行改成已合併，出處行照驗收第 6 項更新。backlog〈技術債〉記的那一列是 Essence 自己的，「流程效能優化3」串已經刪了。
 
 ## 6. 不做的事
 
