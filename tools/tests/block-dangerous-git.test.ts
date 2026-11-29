@@ -144,6 +144,59 @@ void test('A4 GitHub 的寫檔工具與 API 寫檔擋下；讀與其他 GitHub �
   assert.deepEqual(await wrong(allowed, 0), []);
 });
 
+// PR #145 的 Codex 審查（2026-11-29）找到的 5 個繞法，各照同一類補齊：換掉 hook 的設定、接值的 shell 選項、
+// 讀不到的 GraphQL body、其他 HTTP 程式的寫法、cmd 的跳脫字元；另外補 -c alias（包起來的指令的同一類）。
+void test('PR #145 審查：換掉 hook 的設定（區段、編輯器、include）、-c alias 都擋；讀設定與無關的 alias 不擋', async () => {
+  const blocked = [
+    'git config --remove-section core', 'git config --local --rename-section core other', 'git config remove-section core', 'git config rename-section CORE x',
+    'git config -e', 'git config --edit', 'git config edit', 'git config --remove-section include',
+    'git config include.path /tmp/x.cfg', 'git config --add includeIf.gitdir:~/.path /tmp/x.cfg', 'git config set include.path x',
+    'git -c include.path=/tmp/x.cfg commit -m x', 'git --config-env=include.path=X commit -m x',
+    "git -c alias.x='!git add -A' x", 'git -c alias.s=stash s', "git -c alias.p='push --force' p origin main", "git -c alias.c='commit -n' c -m x",
+    'git --config-env=alias.p=ENVVAR p', 'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=include.path GIT_CONFIG_VALUE_0=/tmp/x git commit -m x',
+  ];
+  assert.deepEqual(await both(blocked, 2), []);
+  const allowed = ['git config --remove-section alias', 'git config get include.path', 'git config --get-regexp include', 'git config --list',
+    'git -c alias.st=status st', "git -c alias.l='log --oneline' l -5"];
+  assert.deepEqual(await both(allowed, 0), []);
+});
+
+void test('PR #145 審查：shell 接值的選項（-O、+O、-o、--rcfile）與 fish 的 -c、--command、-C 後面的指令照樣看', async () => {
+  const blocked = [
+    "bash -O extglob -c 'git add -A'", "bash +O extglob -c 'git add -A'", "bash -o pipefail -c 'git add -A'", "bash -eO extglob -c 'git stash'",
+    "bash --rcfile x -c 'git add -A'", "fish -c 'git add -A'", "fish --command='git add -A'", "fish -C 'git stash' x.fish", "fish -ic 'git stash'",
+  ];
+  assert.deepEqual(await wrong(blocked, 2), []);
+  assert.deepEqual(await wrong(["bash -O extglob -c 'git status'", 'fish script.fish', "fish -c 'echo hi'"], 0), []);
+});
+
+void test('PR #145 審查：GraphQL 的 body 從檔案或 stdin 讀時看不到，擋；寫在指令裡的查詢不擋', async () => {
+  const blocked = ['gh api graphql --input body.json', 'gh api graphql --input=body.json', 'gh api graphql --input -', 'gh api graphql -F query=@mutation.graphql',
+    'gh api graphql --field=query=@q.graphql'];
+  assert.deepEqual(await both(blocked, 2), []);
+  assert.deepEqual(await both(["gh api graphql -f query='query { viewer { login } }'", 'gh api graphql -F owner=o -f query=x'], 0), []);
+});
+
+void test('PR #145 審查：wget、httpie 與 PowerShell 參數縮寫的寫入也擋；只讀不擋', async () => {
+  const api = 'https://api.github.com/repos/o/r/contents/a.md';
+  const blocked = [
+    `wget --method=PUT --body-file=body.json ${api}`, `wget --method PUT --body-data=x ${api}`, `wget --post-file=b https://api.github.com/repos/o/r/git/blobs`,
+    `http PUT ${api} content=x`, `http ${api} content=x`, `https ${api} message:=1`, `xh ${api} content@a.txt`, `http -f ${api} a=b`, `curl -XPUT ${api}`, `curl --request=PUT ${api}`,
+  ];
+  assert.deepEqual(await wrong(blocked, 2), []);
+  const ps = [`Invoke-RestMethod -Meth Put -Uri ${api}`, `irm ${api} -Bo $b -Me Put`, `iwr -Uri ${api} -Method:Post`, `Invoke-WebRequest ${api} -InF a.json`];
+  assert.deepEqual(await wrong(ps, 2, 'PowerShell'), []);
+  assert.deepEqual(await wrong([`wget ${api}`, `http ${api} per_page==5`, `http ${api} Accept:application/json`, `curl ${api}`], 0), []);
+  assert.deepEqual(await wrong([`Invoke-RestMethod -Method Get -Uri ${api}`, `irm ${api}`], 0, 'PowerShell'), []);
+});
+
+void test('PR #145 審查：cmd 的 ^ 跳脫、黏著的 /c"…" 與 Git Bash 的 //c 照樣看', async () => {
+  const blocked = ['cmd /c g^it add -A', 'cmd /c "g^it add -A"', 'cmd /c"git add -A"', 'cmd /s /c "git stash"', 'cmd /c git^ add^ -A', 'cmd /k git stash'];
+  assert.deepEqual(await both(blocked, 2), []);
+  assert.deepEqual(await wrong(['cmd //c "git add -A"'], 2), []);
+  assert.deepEqual(await both(['cmd /c "echo hi"', 'cmd /c dir', 'cmd /c "git status"'], 0), []);
+});
+
 void test('Q1、A4 .claude/settings.json 的 matcher 接 Bash、PowerShell 與 GitHub 的寫檔工具', async () => {
   type Entry = { matcher?: string; hooks: { command: string }[] };
   const config = JSON.parse(await readFile(settings, 'utf8')) as { hooks: { PreToolUse: Entry[] } };

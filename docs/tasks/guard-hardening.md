@@ -38,7 +38,7 @@ iStock 2026-11-29 第一次用新專案模板，回報防線有實測繞得過�
 - git 的選項照 git 自己的解析：接值的選項（`-m`、`-F`、`-o`…）後面那個字不是參數，短選項可以連寫（`-nm x` 是 `-n`，`-mn` 是訊息 n），長選項接受唯一的前綴（`--no-verif`、`--forc`，A3）。
 - 新擋的：改掉或取消 `core.hooksPath`（`git config`、`-c`、`--config-env`、`GIT_CONFIG_*`；設回 `.githooks` 與只讀不擋）、refspec 前面的 `+`、`git commit .`、`git add --no-ignore-removal`。輸入不是 JSON 就擋；指令讀不懂（引號沒收尾）又提到 git 就擋。
 - A4：`.claude/settings.json` 的 matcher 也接 GitHub 的寫檔工具（`create_or_update_file`、`push_files`、`delete_file`），hook 直接擋；`gh api` 與 `curl`、`Invoke-RestMethod` 寫 contents 或 git 物件也擋。
-- 還是看不到的（寫在 hook 開頭）：變數、alias、函式與腳本檔的內容。
+- 還是看不到的（寫在 hook 開頭）：變數、設定檔裡的 alias、函式與腳本檔的內容。
 - 模板的同名檔（`templates/project-starter/files/dot-claude/`）一起改：只差開頭的說明與 pre-commit 那句提醒，測試檢查兩支的判斷與規則一字不差。
 
 ### 第 2 個 PR：金鑰掃描（A1、A5）
@@ -78,5 +78,16 @@ iStock 2026-11-29 第一次用新專案模板，回報防線有實測繞得過�
 ## 結果
 
 **第 1 個 PR**（2026-11-29）：照 §3 做完。驗收 1～4 的測試全過；驗收 3：這個串用過的 333 個指令重跑，擋下 3 個（`git stash`、在 repo 裡的 `git add -A --dry-run`、暫存 repo 裡的 `git add -- .`），都是規則要擋的。驗收 5：在這個雲端 session 重跑 setup script 後，GitHub 的寫檔工具與 `git push --forc` 都被擋下（Claude Code 接受 matcher 裡的正規表示式）。模板的 hook 與設定在同一個 PR 改好。
+
+PR 上的 Codex 審查找到 5 個還繞得過的寫法，各照同一類補齊（每一類都有測試，原本的 hook 全部放行）：
+
+- 換掉 hook 的設定：`git config` 移除或改名 `core` 區段、用編輯器改（`-e`、`edit`）、設 `include.path`、`includeIf.<條件>.path`（`-c`、`--config-env`、環境變數也算）。
+- 接值的 shell 選項：`bash -O extglob -c …` 這類，`-O`、`+O` 後面那個字不是指令；fish 的 `-c`、`--command`、`-C` 也拆開看。
+- GraphQL 的 body 從檔案或 stdin 讀（`--input`、`-F query=@檔案`）時看不到內容，直接擋。
+- 其他 HTTP 程式：wget 的 `--method`、`--body-file`、`--post-file`，httpie 的資料寫法，PowerShell 參數的縮寫（`-Meth Put`、`-Bo`）。
+- cmd 的跳脫字元：`cmd /c g^it add -A`、黏著的 `/c"…"`、Git Bash 的 `//c`。
+- 另外補同一類的 `git -c alias.<名稱>=<值>`：子命令是這個名稱時，換成值再看。
+
+修好後這個串用過的 425 個指令重跑，擋下 7 個：6 個是規則要擋的，1 個是寫測試的 heredoc 裡同時寫到 `GIT_CONFIG_KEY_0` 與 `include.path`（環境變數那一條看整段文字，hook 裡寫了：這類文字用編輯檔案的工具寫）。
 
 延後的測試：（收尾時填）

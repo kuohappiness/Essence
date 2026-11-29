@@ -1,7 +1,7 @@
 // Claude Code PreToolUse hook：擋下會誤 commit 別人修改、毀掉工作或跳過檢查的 git 指令（D-053、D-117、AGENTS.md「底線」）。
 // 讀 stdin 的 JSON，命中時以 exit code 2 結束，stderr 的訊息會回給 Claude。接 Bash、PowerShell 與 GitHub 的寫檔工具（.claude/settings.json 的 matcher）。
 // 防的是 AI 自己的失誤，不是有心的人：把指令切成真的會執行的指令與參數再判斷（sh -c、eval、$(…)、pwsh -Command 等包起來的也拆開看），
-// 引號與 heredoc 裡提到的字不算；git 接受的縮寫（--no-verif）照全名算。不解析變數、alias、函式與腳本檔的內容。讀不懂輸入就擋。
+// 引號與 heredoc 裡提到的字不算；git 接受的縮寫（--no-verif）照全名算。不解析變數、設定檔裡的 alias、函式與腳本檔的內容（指令裡用 -c 定義的 alias 會換成值再看）。讀不懂輸入就擋。
 const shared = '。同一個資料夾可能有其他 AI session 正在工作';
 const hooks = '：pre-commit 沒通過就修到通過（D-117）';
 const REASONS = {
@@ -397,21 +397,34 @@ function unwrap(name, words, ps, found) {
   return words.slice(i);
 }
 
-/** sh、bash 的 -c 後面那段指令；沒有 -c 時回傳 undefined（執行的是腳本檔或 heredoc）。 */
-function shellCommand(args) {
+/**
+ * shell 要執行的指令文字：sh、bash 的 -c 後面那段；fish 的 -c、--command 與 -C、--init-command。沒有時回傳 undefined
+ * （執行的是腳本檔或 heredoc）。接值的選項（-o、+o 接選項名稱，-O、+O 接 shopt 的名稱，--rcfile 接檔名）後面那個字不是指令。
+ */
+function shellCommand(name, args) {
   let c = false;
+  const fish = [];
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
-    if (arg === '-o' || arg === '+o' || arg === '--rcfile' || arg === '--init-file') { i++; continue; }
+    if (name === 'fish') {
+      const [long, value] = arg.split(/=(.*)/s);
+      if (long === '--command' || long === '--init-command') fish.push(value ?? args[++i] ?? '');
+      else if (/^-[A-Za-z]+$/.test(arg) && /[cC]/.test(arg)) {
+        const k = arg.search(/[cC]/);
+        fish.push(k < arg.length - 1 ? arg.slice(k + 1) : args[++i] ?? '');
+      } else if (!arg.startsWith('-')) break;
+      continue;
+    }
+    if (arg === '--rcfile' || arg === '--init-file') { i++; continue; }
     if (/^[-+][A-Za-z]+$/.test(arg)) {
       if (arg.includes('c')) c = true;
-      if (arg.endsWith('o')) i++; // -euo pipefail：o 後面接選項名稱
+      i += (arg.match(/[oO]/g) ?? []).length; // -euo pipefail、-O extglob
       continue;
     }
     if (arg.startsWith('--')) continue;
-    return c ? arg : undefined;
+    return c ? [arg] : undefined;
   }
-  return undefined;
+  return fish.length ? fish : undefined;
 }
 
 /** pwsh、powershell 要執行的指令文字（-Command、-EncodedCommand，或 Windows PowerShell 預設把位置參數當指令）。 */
@@ -448,6 +461,8 @@ const WHOLE = /^(?::\/|:\(top\))?(?:\.{1,2}\/?)?\*?$/i;
 const isWhole = path => path !== '' && WHOLE.test(path);
 const isOwnHooks = value => /^(?:\.\/)?\.githooks\/?$/.test(value);
 const hooksKey = key => key.toLowerCase() === 'core.hookspath';
+/** 換得掉 hook 的設定：core.hooksPath（設回 .githooks 不擋），與引進別的設定檔的 include.path、includeIf.<條件>.path。 */
+const guardedKey = key => hooksKey(key) || /^include(?:if\..*)?\.path$/is.test(key);
 
 /** 子命令的選項：要接值的短選項字母與長選項（接值的那個字不是參數）。 */
 const SPECS = {
@@ -495,37 +510,55 @@ function options(args, spec = { values: '', long: [] }) {
 
 function config(args) {
   const { shorts, longs, positionals, long } = options(args, SPECS.config);
-  const at = positionals.findIndex(hooksKey);
+  const [first] = positionals;
+  // 整個區段移除或改名：core 沒了 core.hooksPath 也沒了。用編輯器改設定檔：看不到改了什麼。
+  const section = ['rename-section', 'remove-section'].includes(first) ? positionals[1]
+    : long('rename-section', 3) || long('remove-section', 3) ? positionals[0] : undefined;
+  if (section !== undefined && /^(?:core|include|includeif\..*)$/is.test(section)) return REASONS.hooksPath;
+  if (first === 'edit' || shorts.has('e') || long('edit', 2)) return REASONS.hooksPath;
+  const at = positionals.findIndex(guardedKey);
   if (at < 0) return undefined;
   const read = ['get', 'get-all', 'get-regexp', 'get-urlmatch', 'list', 'show-origin', 'show-scope', 'name-only'];
   if (shorts.has('l') || longs.some(({ name }) => read.slice(0, 5).some(full => full.startsWith(name) && name.length >= 3))) return undefined;
-  const [first] = positionals;
   if (first === 'get' || first === 'list') return undefined;
   if (['unset', 'rename-section', 'remove-section', 'edit'].includes(first) || long('unset', 3) || long('unset-all', 3) || long('rename-section', 3) || long('remove-section', 3)) return REASONS.hooksPath;
   const value = positionals[at + 1] ?? longs.find(({ name }) => name === 'value')?.value;
   if (first === 'set' || long('add', 2) || long('replace-all', 3) || at === 0) {
     if (value === undefined && first !== 'set' && !long('add', 2) && !long('replace-all', 3)) return undefined; // git config core.hooksPath：只讀
-    return isOwnHooks(value ?? '') ? undefined : REASONS.hooksPath;
+    return hooksKey(positionals[at]) && isOwnHooks(value ?? '') ? undefined : REASONS.hooksPath;
   }
   return undefined;
 }
 
-function git(args) {
+const quote = arg => `'${arg.replaceAll("'", "'\\''")}'`;
+
+function git(args, depth) {
+  // -c alias.<名稱>=<值>：子命令是這個名稱時，換成值再看（! 開頭的值是 shell 指令）。值在環境變數裡（--config-env）時看不到。
+  const aliases = new Map();
   let i = 0;
   for (; i < args.length; i++) {
     const arg = args[i];
     if (arg === '-c') {
       const [key, value] = (args[++i] ?? '').split(/=(.*)/s);
-      if (hooksKey(key) && !isOwnHooks(value ?? '')) return REASONS.hooksPath;
+      if (guardedKey(key) && !(hooksKey(key) && isOwnHooks(value ?? ''))) return REASONS.hooksPath;
+      if (/^alias\./i.test(key)) aliases.set(key.slice(6).toLowerCase(), value ?? '');
     } else if (arg === '--config-env' || arg.startsWith('--config-env=')) {
       const pair = arg === '--config-env' ? args[++i] ?? '' : arg.slice('--config-env='.length);
-      if (hooksKey(pair.split('=')[0])) return REASONS.hooksPath;
+      const key = pair.split('=')[0];
+      if (guardedKey(key)) return REASONS.hooksPath;
+      if (/^alias\./i.test(key)) aliases.set(key.slice(6).toLowerCase(), undefined);
     } else if (['-C', '--git-dir', '--work-tree', '--namespace', '--super-prefix', '--attr-source'].includes(arg)) i++;
     else if (!arg.startsWith('-')) break;
   }
   const subcommand = (args[i] ?? '').toLowerCase();
   const rest = args.slice(i + 1);
   if (!subcommand) return undefined;
+  if (aliases.has(subcommand)) {
+    const value = aliases.get(subcommand);
+    if (value === undefined) throw new Unparsable();
+    const tail = rest.map(quote).join(' ');
+    return value.startsWith('!') ? scan(`${value.slice(1)} ${tail}`, false, depth + 1) : scan(`git ${value} ${tail}`, false, depth + 1);
+  }
   const { shorts, positionals, long } = options(rest, SPECS[subcommand]);
   if (long('no-verify', 4)) return REASONS.noVerify;
   switch (subcommand) {
@@ -564,6 +597,7 @@ function gh(args) {
   if ((args[0] ?? '').toLowerCase() !== 'api') return undefined;
   let method;
   let fields = false;
+  let unseen = false; // body 從檔案或 stdin 讀（--input、-F key=@檔案），看不到內容
   const values = [];
   const positionals = [];
   for (let i = 1; i < args.length; i++) {
@@ -572,8 +606,12 @@ function gh(args) {
     if (arg === '-X' || arg === '--method') method = args[++i];
     else if (arg.startsWith('-X') && arg.length > 2) method = arg.slice(2);
     else if (name === '--method') method = attached;
-    else if (['-f', '-F', '--field', '--raw-field', '--input'].includes(arg)) { fields = true; values.push(args[++i] ?? ''); }
-    else if (['--field', '--raw-field', '--input'].includes(name)) { fields = true; values.push(attached ?? ''); }
+    else if (['-f', '-F', '--field', '--raw-field', '--input'].includes(arg) || ['--field', '--raw-field', '--input'].includes(name)) {
+      const value = arg === name ? args[++i] ?? '' : attached ?? '';
+      fields = true;
+      values.push(value);
+      if (name === '--input' || (['-F', '--field'].includes(name) && /^[^=]*=@/s.test(value))) unseen = true;
+    }
     else if (['-H', '--header', '-q', '--jq', '-t', '--template', '--hostname', '--cache', '-p', '--preview'].includes(arg)) i++;
     else if (!arg.startsWith('-')) positionals.push(arg);
   }
@@ -581,15 +619,36 @@ function gh(args) {
   if (verb === 'GET' || verb === 'HEAD') return undefined;
   const endpoint = positionals[0] ?? '';
   if (WRITE_ENDPOINT.test(endpoint)) return REASONS.githubWrite;
-  if (endpoint.toLowerCase() === 'graphql' && values.some(value => /createCommitOnBranch/i.test(value))) return REASONS.githubWrite;
+  // GraphQL 一律是 POST：看得到的 body 有 createCommitOnBranch，或 body 看不到，都擋。
+  if (endpoint.toLowerCase() === 'graphql' && (unseen || values.some(value => /createCommitOnBranch/i.test(value)))) return REASONS.githubWrite;
   return undefined;
 }
 
-/** curl、Invoke-RestMethod 這類直接打 GitHub API 寫檔。 */
-function http(args) {
+const HTTP = new Set(['curl', 'wget', 'invoke-restmethod', 'irm', 'invoke-webrequest', 'iwr', 'http', 'https', 'xh', 'xhs']);
+const PS_HTTP = new Set(['invoke-restmethod', 'irm', 'invoke-webrequest', 'iwr']);
+const HTTPIE = new Set(['http', 'https', 'xh', 'xhs']);
+const WRITE_METHOD = /^(?:PUT|POST|PATCH|DELETE)$/i;
+
+/** curl、wget、Invoke-RestMethod、httpie 這類直接打 GitHub API 寫檔：指名寫入的方法，或帶著 body（各程式的寫法不同）。 */
+function http(name, args) {
   const url = args.find(arg => /api\.github\.com\//i.test(arg));
   if (!url || !WRITE_ENDPOINT.test(url.replace(/^.*?api\.github\.com\//i, ''))) return undefined;
-  const writes = args.some(arg => /^(?:PUT|POST|PATCH|DELETE)$/i.test(arg) || /^(?:-d|--data.*|-Body|-InFile|--upload-file|-T|-F|--form|--json)$/i.test(arg.split('=')[0]));
+  const writes = args.some((arg, i) => {
+    if (WRITE_METHOD.test(arg)) return true; // curl -X PUT、wget --method PUT、http PUT …、-Method Put
+    if (PS_HTTP.has(name)) {
+      // PowerShell 的參數不分大小寫、接受唯一的前綴（-Meth Put、-Bo $x）。
+      if (!arg.startsWith('-')) return false;
+      const [param, attached] = arg.slice(1).toLowerCase().split(/:(.*)/s);
+      if (param.length >= 2 && 'method'.startsWith(param)) return !/^(?:get|head)$/i.test(attached ?? args[i + 1] ?? '');
+      return param.length >= 2 && ['body', 'infile', 'form'].some(full => full.startsWith(param));
+    }
+    if (/^-X./.test(arg)) return WRITE_METHOD.test(arg.slice(2));
+    const [flag, value] = arg.split(/=(.*)/s);
+    if (['--request', '--method'].includes(flag) && value !== undefined) return WRITE_METHOD.test(value);
+    if (/^(?:-d|--data.*|-F|--form.*|--json|-T|--upload-file|--post-data|--post-file|--body-data|--body-file|--raw)$/i.test(flag)) return true;
+    // httpie 的資料（key=value、key:=json、key@檔案；key==value 是網址參數）：有資料就是 POST。
+    return HTTPIE.has(name) && (arg === '-f' || (!arg.startsWith('-') && arg !== url && /^[^=:@/]+(?::=|=|@)/s.test(arg) && !/^[^=]*==/s.test(arg)));
+  });
   return writes ? REASONS.githubWrite : undefined;
 }
 
@@ -613,8 +672,11 @@ function judge(command, ps, depth) {
   const args = words.slice(1);
   const nested = (text, inPs) => scan(text, inPs, depth + 1);
   if (SHELLS.has(name)) {
-    const text = shellCommand(args);
-    if (text !== undefined) return nested(text, false);
+    const texts = shellCommand(name, args);
+    if (texts) {
+      for (const text of texts) { const reason = nested(text, false); if (reason) return reason; }
+      return undefined;
+    }
     for (const body of command.bodies) { const reason = nested(body, false); if (reason) return reason; }
     return undefined;
   }
@@ -627,12 +689,15 @@ function judge(command, ps, depth) {
   if (name === 'eval') return nested(args.join(' '), false);
   if (name === 'invoke-expression' || name === 'iex') return nested(args.filter(arg => !/^-c(?:o(?:m(?:m(?:a(?:n(?:d)?)?)?)?)?)?$/i.test(arg)).join(' '), true);
   if (name === 'cmd') {
-    const at = args.findIndex(arg => /^\/[ck]$/i.test(arg));
-    return at < 0 ? undefined : nested(args.slice(at + 1).join(' '), true);
+    // /c 後面的指令可以直接黏著（/c"git …"），Git Bash 裡寫成 //c。cmd 的跳脫字元是 ^（g^it 就是 git）：拿掉再照 Bash 的規則切。
+    const at = args.findIndex(arg => /^\/\/?[ck]/i.test(arg));
+    if (at < 0) return undefined;
+    const text = [args[at].replace(/^\/\/?[ck]/i, ''), ...args.slice(at + 1)].join(' ').replace(/\^(.)/gs, '$1');
+    return nested(text, false);
   }
-  if (name === 'git') return git(args);
+  if (name === 'git') return git(args, depth);
   if (name === 'gh') return gh(args);
-  if (['curl', 'wget', 'invoke-restmethod', 'irm', 'invoke-webrequest', 'iwr'].includes(name)) return http(args);
+  if (HTTP.has(name)) return http(name, args);
   return undefined;
 }
 
@@ -655,8 +720,9 @@ function verdict(input) {
   const command = data.tool_input?.command;
   if (command === undefined || command === null) return undefined;
   if (typeof command !== 'string') return REASONS.unreadable;
-  // GIT_CONFIG_COUNT／GIT_CONFIG_KEY_<n> 這類環境變數也能換掉 core.hooksPath，指定的寫法太多（export、$env:），出現就擋。
-  if (/\bGIT_CONFIG_(?:KEY_\d+|PARAMETERS)\b/i.test(command) && /core\.hookspath/i.test(command)) return REASONS.hooksPath;
+  // GIT_CONFIG_COUNT／GIT_CONFIG_KEY_<n> 這類環境變數也能換掉 hook 的設定，指定的寫法太多（export、$env:），出現就擋。
+  // 這一條看整段文字，heredoc 裡寫到也算：要寫這類文字進檔案時用編輯檔案的工具。
+  if (/\bGIT_CONFIG_(?:KEY_\d+|PARAMETERS)\b/i.test(command) && /core\.hookspath|\binclude(?:if)?\.|\balias\./i.test(command)) return REASONS.hooksPath;
   try {
     return scan(command, tool === 'PowerShell');
   } catch (error) {
