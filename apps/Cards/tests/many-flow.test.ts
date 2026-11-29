@@ -79,6 +79,37 @@ void test('作答：沒印象清空、記成跳過、跳到下一個空的列；
   assert.equal(pick(s).cells[pick(s).cursor ?? -1].state, 'open');
 });
 
+void test('L2 第一輪 R3：沒有下一個空的列時按沒印象，游標留在原列、點字鍵就取消跳過；同一個字 0.3 秒內放進另一列照樣算', async t => {
+  {
+    // 一組一個目標的多選：只有一列。
+    const { h, s } = await open(t, ONE);
+    skip(h, s);
+    assert.deepEqual([cursorAt(s), state(s, 'mammal')], ['mammal', 'skipped']);
+    tap(h, s, '鯨魚');
+    assert.deepEqual([state(s, 'mammal'), chips(s, 'mammal')], ['filled', [['鯨魚', 'placed']]]);
+  }
+  {
+    // 好幾列：最後一個空的列按沒印象。
+    const { h, s } = await open(t);
+    put(h, s, 'lukang', ['A']);
+    put(h, s, 'dajia0', ['B']);
+    put(h, s, 'waipu0', []);
+    skip(h, s);
+    assert.deepEqual([cursorAt(s), state(s, 'waipu0')], ['waipu0', 'skipped']);
+    tap(h, s, 'C');
+    assert.deepEqual([state(s, 'waipu0'), chips(s, 'waipu0')], ['filled', [['C', 'placed']]]);
+  }
+  {
+    // 第一列放 D、換到另一列、0.3 秒內再按 D：兩列都有 D。同一列 0.3 秒內連點照舊不算。
+    const { h, s } = await open(t);
+    put(h, s, 'lukang', ['D']);
+    s.act({ kind: 'row', index: rowOf(s, 'waipu0') });
+    s.act({ kind: 'key', key: 'D' });
+    s.act({ kind: 'key', key: 'D' });
+    assert.deepEqual([chips(s, 'lukang'), chips(s, 'waipu0')], [[['D', 'placed']], [['D', 'placed']]]);
+  }
+});
+
 void test('判分：第一次全對是記住了，可以按太簡單；每一行的 pick 是清單（答案一個的列也是）', async t => {
   const { h, s } = await open(t);
   put(h, s, 'lukang', ['E', 'A', 'D']);

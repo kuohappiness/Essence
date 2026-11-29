@@ -33,7 +33,7 @@ export function createPickMany(card: Card, options: { now: () => number; reveale
   const shown = options.revealed === true;
   let stage: PickView['stage'] = shown ? 'result' : 'answer';
   let cursor: number | null = shown ? null : 0;
-  let lastKey = { key: '', at: -Infinity };
+  let lastKey: { key: string; row: number | null; at: number } = { key: '', row: null, at: -Infinity };
   let lastFill = -Infinity;
 
   /** 作答時沒放字、也沒記成跳過。 */
@@ -59,8 +59,9 @@ export function createPickMany(card: Card, options: { now: () => number; reveale
   function key(value: string): boolean {
     if (stage === 'result') return false;
     const at = options.now();
-    const repeated = value === lastKey.key && at - lastKey.at < SAME_KEY;
-    lastKey = { key: value, at };
+    // 連點只算同一列（L2 第一輪 R3）：這種卡同一個字本來就要放進好幾列，換了列再按不是連點。
+    const repeated = value === lastKey.key && cursor === lastKey.row && at - lastKey.at < SAME_KEY;
+    lastKey = { key: value, row: cursor, at };
     if (repeated || cursor === null || !keys.includes(value)) return false;
     const row = rows[cursor];
     if (!movable(row)) return false;
@@ -93,7 +94,8 @@ export function createPickMany(card: Card, options: { now: () => number; reveale
       row.placed = [];
       row.skipped = true;
       lastFill = options.now();
-      cursor = after(cursor, empty);
+      // 沒有下一個空的列就留在這一列（L2 第一輪 R3）：點字鍵照樣取消跳過，不會忽然沒反應。
+      cursor = after(cursor, empty) ?? cursor;
       return true;
     }
     // 再選時按沒印象：這一列定案；不對的列都定案了就直接到結果，還有放著字、沒定案的列等第二次對答案。
