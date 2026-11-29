@@ -316,17 +316,25 @@ void test('syntax §2-3 的比較卡範例：三個字都是比較卡，沒有�
     ['寒', members, '相似字', 2, true],
   ]);
 });
-// syntax §2-3 的單選與配對範例（tasks/matching-single-choice.md §9）：一樣經過這裡的 parseDeck，跟著進往返與冪等。
-void test('syntax §2-3 的單選與配對範例：兩個都是單選、同一組選項，沒有問題', () => {
+// syntax §2-3 的單選與配對範例（tasks/matching-single-choice.md §9）與答案好幾個的範例（tasks/matching-many.md §10）：一樣經過這裡的 parseDeck，跟著進往返與冪等。
+void test('syntax §2-3 的單選與配對範例：兩個都是單選、同一組選項，沒有問題；答案好幾個的範例整組一列好幾個', () => {
   const part = syntax.slice(syntax.indexOf('#### 單選與配對'), syntax.indexOf('### 2-4'));
-  const [text, ...rest] = indentedFences(part, 'markdown');
+  const [text, many, ...rest] = indentedFences(part, 'markdown');
   assert.deepEqual(rest, []);
-  const deck = parseDeck(text);
-  assert.deepEqual(deck.problems, []);
+  const read = (source: string) => {
+    const deck = parseDeck(source);
+    assert.deepEqual(deck.problems, []);
+    return deck.targets.map(t => [t.name, t.kind?.id === 'single' ? [t.kind.single.options, t.kind.single.answers, t.kind.single.many] : null, t.ok]);
+  };
   const options = ['岩岸', '沙岸', '斷層海岸', '珊瑚礁海岸'];
-  assert.deepEqual(deck.targets.map(t => [t.name, t.kind?.id === 'single' ? [t.kind.single.options, t.kind.single.answers] : null, t.ok]), [
-    ['能說出臺灣北部海岸的地形', [options, [0]], true],
-    ['能說出臺灣西部海岸的地形', [options, [1]], true],
+  assert.deepEqual(read(text), [
+    ['能說出臺灣北部海岸的地形', [options, [[0]], false], true],
+    ['能說出臺灣西部海岸的地形', [options, [[1]], false], true],
+  ]);
+  const products = ['三星蔥', '鴨賞', '鳳眼糕', '芋頭', '奶油酥餅'];
+  assert.deepEqual(read(many), [
+    ['能說出鹿港的名產', [products, [[2]], true], true],
+    ['能說出大甲的名產', [products, [[3, 4]], true], true],
   ]);
 });
 for (const [name, answer, typed, fingerprint, problems] of [

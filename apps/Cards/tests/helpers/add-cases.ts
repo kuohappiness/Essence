@@ -36,6 +36,8 @@ const EXISTING_INPUTS: readonly { original: string; text: string; unit: string }
   // 單選（tasks/matching-single-choice.md §6）：舊的翻面目標加選項行、已經是單選的目標加題。
   { original: [LINK, '    - 選項：質量除以體積;;體積除以質量;;質量乘以體積'].join('\n'), text: existingHead('2-1 密度') + [NAME, '    - 密度怎麼算？ :: 質量除以體積', ''].join('\n'), unit: '2-1 密度' },
   { original: [LINK, '    - 單位體積的質量怎麼算？ :: 質量除以體積'].join('\n'), text: existingHead('2-1 密度') + [NAME, '    - 密度怎麼算？ :: 質量除以體積', '    - 選項：質量除以體積;;體積除以質量;;質量乘以體積', ''].join('\n'), unit: '2-1 密度' },
+  // 一列好幾個（tasks/matching-many.md §7）：給一組的一個目標加答案好幾個的題，同一組的另一個目標跟著變成一列好幾個。
+  { original: [LINK, '    - 哪些和密度有關？ :: 質量;;體積'].join('\n'), text: existingHead('2-1 密度') + [NAME, '    - 密度和什麼有關？ :: 質量', '    - 選項：質量;;體積;;顏色', '- 能說出浮力 ^p7q2w8', '    - 浮力和什麼有關？ :: 體積', '    - 選項：質量;;體積;;顏色', ''].join('\n'), unit: '2-1 密度' },
 ];
 
 const one = (): string => box(cand('能乙', 'bbbbb2', 'Q :: B'));
@@ -57,6 +59,8 @@ const ADD_INPUTS: readonly string[] = [
   // 接句與全詩順序的詩名照插入處的小標題（L2 R6）：本文有目標、沒有目標。
   `---\n科目: 國語\n---\n### 自編四句\n\n- 自編 第 2 句 接句 ^bbbbb2\n    - 清風穿竹徑，==淺水映山光==。\n\n${box(['- 自編 第 1 句 接句 ^aaaaa2', '    - 理由：x', '    - ==清風穿竹徑==，淺水映山光。'], ['- 自編四句 排序 ^ccccc2', '    - 理由：x', '    - ==清風穿竹徑==，==淺水映山光==。'])}\n`,
   `---\n科目: 國語\n---\n### 自編四句\n\n${box(['- 自編 第 1 句 接句 ^aaaaa2', '    - 理由：x', '    - ==清風穿竹徑==，淺水映山光。'])}\n`,
+  // 一列好幾個（tasks/matching-many.md §7，L2 第一輪 R1）：本文的組一列一個，搬進答案好幾個的一項，整組跟著變。
+  `---\n科目: 社會\n---\n- 能說出鹿港的名產 ^aaaaa2\n    - 鹿港的名產有哪些？ :: A\n    - 選項：A;;B;;C;;D\n\n${box(cand('能說出大甲的名產', 'bbbbb2', '大甲的名產有哪些？ :: B;;C', '選項：A;;B;;C;;D'))}\n`,
 ];
 
 /**
