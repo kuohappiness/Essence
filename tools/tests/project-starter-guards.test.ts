@@ -27,7 +27,7 @@ const FILES = join(REPO, 'templates/project-starter/files');
 const TOP = ['AGENTS.md', 'CLAUDE.md', 'SETUP.md', 'docs', 'tools', '.claude', '.githooks', '.github', '.gitignore', '.gitattributes'];
 
 function cleanEnv(base: string): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = { ...process.env, GIT_CONFIG_GLOBAL: join(base, 'gitconfig'), GIT_CONFIG_NOSYSTEM: '1', HOME: join(base, 'home') };
+  const env: NodeJS.ProcessEnv = { ...process.env, GIT_CONFIG_GLOBAL: join(base, 'gitconfig'), GIT_CONFIG_NOSYSTEM: '1', HOME: join(base, 'home'), USERPROFILE: join(base, 'home') };
   for (const key of Object.keys(env)) if (key.toUpperCase().startsWith('GIT_') && !['GIT_CONFIG_GLOBAL', 'GIT_CONFIG_NOSYSTEM'].includes(key)) delete env[key];
   delete env.CLAUDE_CODE_REMOTE;
   delete env.CLAUDE_PROJECT_DIR;
@@ -105,13 +105,23 @@ void test('模板：Markdown 程式碼裡的待填記號不算空格，真的空
     return Number(/還有 (\d+) 個沒填的空格/.exec(result.stdout)?.[1] ?? 0);
   };
   const before = count();
-  await writeFile(join(root, 'docs/notes.md'), `說明記號：\`${mark}…】\`\n\n\`\`\`text\n${mark}區塊裡的】\n\`\`\`\n\n真的空格：${mark}這一格】\n`);
+  // 出貨的模板：SETUP.md 以外每個記號都是真的空格，一個都不能少數（L2 F2：程式碼的判斷寫錯時，真空格會被當成程式碼略過）。
+  let raw = 0;
+  for (const path of git('ls-files').split('\n').filter(path => path && path !== 'SETUP.md')) raw += (await readFile(join(root, path), 'utf8')).split(mark).length - 1;
+  assert.equal(before, raw, '模板裡的空格都數得到');
+  const fence = '`'.repeat(3);
+  await writeFile(join(root, 'docs/notes.md'), `說明記號：\`${mark}…】\`\n\n${fence}text\n${mark}區塊裡的】\n${fence}sh 不是收尾\n${fence}\n\n真的空格：${mark}這一格】\n`);
   git('add', '--', 'docs/notes.md');
   assert.equal(count(), before + 1, '只有程式碼外的那一格算');
+  // 不是程式碼區塊的寫法不能吞掉後面的真空格（L2 F1）：行首的三個反引號是行內程式碼；沒收尾的區塊不略過。
+  await writeFile(join(root, 'docs/more.md'), `${fence}npm test${fence} 是指令\n\n甲：${mark}一】\n\n${fence}text\n沒收尾\n\n乙：${mark}二】\n`);
+  git('add', '--', 'docs/more.md');
+  assert.equal(count(), before + 3, '行內程式碼與沒收尾的區塊後面的空格照算');
+  git('rm', '-q', '--cached', '--', 'docs/more.md');
   git('rm', '-q', '--cached', '--', 'SETUP.md');
   const blocked = check('--staged');
   assert.equal(blocked.status, 1);
-  assert.deepEqual(blocked.stderr.split('\n').filter(line => line.startsWith('docs/notes.md')).map(line => line.split('  ')[0]), ['docs/notes.md:7'], '擋下時只指真的那一格');
+  assert.deepEqual(blocked.stderr.split('\n').filter(line => line.startsWith('docs/notes.md')).map(line => line.split('  ')[0]), ['docs/notes.md:8'], '擋下時只指真的那一格');
   // iStock 遇到的情況：SETUP.md 還在、其他檔的空格都填了，不再報「1 個沒填的空格」。
   git('rm', '-q', '--cached', '--', 'docs/notes.md');
   git('add', '--', 'SETUP.md');
