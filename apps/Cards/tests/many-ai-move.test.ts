@@ -24,17 +24,21 @@ const item = (where: Where, name: string, id: string, question: string): string[
 ];
 const boxed = (where: Where, ...items: string[][]): string => '\n' + [TITLE[where], ...items.flat()].join('\n') + '\n';
 const dajia = (where: Where, answer: string): string[] => item(where, '能說出大甲的名產', 'dajab2', `大甲的名產有哪些？ :: ${answer}`);
-const add = (text: string) => moveItems(text, introBoxes(text).flatMap(each => each.items.map(refOf)), { elsewhere: () => false });
-/** 搬得進去、答案那一行逐字不變、同一組的 many 都是 want、再按一次不改任何字。 */
+const refsOf = (text: string) => introBoxes(text).flatMap(each => each.items.map(refOf));
+const add = (text: string, refs = refsOf(text)) => moveItems(text, refs, { elsewhere: () => false });
+/** 搬得進去、答案那一行逐字不變、同一組的 many 都是 want、拿搬之前的那幾項再按一次不改任何字（L2 第二輪 R6：框已經拿掉，重新找框一定是空的）。 */
 function movesIn(text: string, answers: readonly string[], want: boolean, label: string): void {
-  const plan = add(text);
+  const refs = refsOf(text);
+  assert.ok(refs.length > 0, label);
+  const plan = add(text, refs);
   assert.deepEqual(plan.left, [], label);
   assert.ok(plan.text !== null, label);
   for (const answer of answers) assert.ok(plan.text.includes(` :: ${answer}\n`), `${label}｜${answer}`);
   const singles = parseDeck(plan.text).targets.flatMap(target => { const single = kindSingle(target); return single ? [single.many] : []; });
   assert.ok(singles.length >= 2 || label.includes('none'), label);
   assert.ok(singles.every(many => many === want), `${label}｜${JSON.stringify(singles)}`);
-  assert.equal(add(plan.text).text, null, label);
+  const again = add(plan.text, refs);
+  assert.deepEqual([again.text, again.left.length], [null, refs.length], label);
 }
 
 void test('R1 整類：本文那一組 × 搬的那一項答案一個或好幾個 × 候選或加深，都搬得進去，整組的 many 照搬完的答案', () => {
