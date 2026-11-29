@@ -17,6 +17,7 @@
 | [english.md](english.md) | 科目模組：國中英文 | 選了英文；`<!-- 以下只在加深時送 -->` 以下不送 |
 | [elementary-social.md](elementary-social.md) | 科目模組：國小社會 | 選了國小社會 |
 | [science.md](science.md) | 科目模組：國中自然 | 選了自然；`<!-- 以下只在錯題分析時送 -->` 以下不送 |
+| [elementary-chinese.md](elementary-chinese.md) | 科目模組：國小國語 | 選了國小國語；`<!-- 以下只在加深時送 -->` 以下不送 |
 | [lean/](lean/core.md) | 精簡組的同四份 | 精簡組，組法同上 |
 
 每份只送 `<!-- 以下送給 AI -->` 以下、到第一個 `<!-- 以下只在…送 -->` 為止。候選組的整份提示照順序接：核心、製作、科目模組、任務段，中間空一行。
