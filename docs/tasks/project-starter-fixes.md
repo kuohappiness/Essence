@@ -1,0 +1,102 @@
+# 新專案的初始架構第二輪：照 iStock 第一次使用的回報修（給 Claude，雲端執行）
+
+狀態：實作中｜下一步：另開一串做第 1 批（步驟、說明與兩個一行的修正，共 14 項）｜等誰：Claude
+
+來自：[新專案的初始架構〈結果〉](project-starter-template.md#結果)
+
+遵守 repo 根目錄的 `AGENTS.md`。建議模型與推理等級：**Opus、高**。雲端做得了（[quality.md〈本機或雲端〉](../agents/quality.md#本機或雲端)）。第 1 批改的是模板資料夾裡的文件與小程式，做 L1；第 2 批會改到 Essence 自己擋危險 git 指令的 hook 與 CI，那一部分照 [quality.md〈高風險範圍〉](../agents/quality.md#高風險範圍要做-l2)判斷要不要 L2。
+
+依據：[D-247](../decisions.md#d-247-新專案的初始架構分起步包與成長包防線第-0-天就帶)（第 7 點：第一個用的專案是 iStock）、[第一輪的任務說明](project-starter-template.md)（規格與每一批的結果）。iStock 的回報是 Claude Doc「iStock 第一次設定回報：Essence 模板」（2026-11-29，使用者帶回「新專案初始化模板」串）；要用的內容都抄進這份了，不必回頭讀它。iStock 的核對紀錄是公開的：[iStock D-001〈核對結果〉](https://github.com/kuohappiness/iStock/blob/main/docs/decisions/D-001.md#核對結果)。
+
+## 0. 一段話
+
+iStock 2026-11-29 照模板做完第一次設定，兩項驗收都通過。它同時回報 20 項可以改的地方。這份把 20 項分成兩批：
+
+- **第 1 批（14 項，現在修）**：步驟寫錯或少寫的 7 項、看不懂或容易誤會的 5 項，加上兩個只要一兩行的防線修正。
+- **第 2 批（6 項，等觸發點）**：防線繞得過去或會靜靜放行的地方。iStock 會先在自己那邊修、驗過，修好再搬回模板；Essence 自己同樣的幾處一起改。
+
+## 1. 和「不做」比較（D-153、D-177）
+
+- **不做會怎樣**：下一個用模板的專案會走 iStock 走過的冤枉路：在雲端代做設定被擋一次、換到使用者的電腦又被擋一次、紅燈的測試 PR 做不出來、八題填完還報「1 個沒填的空格」。防線有實測繞得過的地方，而公開的 repo 只要推上分支就已經公開。
+- **做的代價**：第 1 批多半是改 `SETUP.md` 與使用說明的句子；程式只動兩處小的，CI 一行，`.gitignore` 兩行。第 2 批改的是防線本身，每一種繞法都要有測試。
+- **更小的做法**：只記進 backlog、不修。不採用：第 1 批很便宜，下一個專案馬上用得到。
+
+## 2. 第 1 批：現在修（14 項）
+
+編號照 iStock 的回報。「檔」那一欄的路徑都在 `templates/project-starter/` 底下。
+
+### 步驟寫錯或少寫的
+
+| # | 檔 | iStock 遇到什麼 | 怎麼改 |
+|---|---|---|---|
+| B1 | `files/SETUP.md` | 「公開還是私人」排在「絕對不能做的事」後面，但公開與否決定底線怎麼寫（個人資訊能不能進 repo）；iStock 談底線時才回頭想要不要改私人 | 「公開還是私人」移到第 2 題，「絕對不能做的事」變第 3 題；使用說明與測試裡提到題號的地方一起改 |
+| B2 | `files/SETUP.md` | 寫「私人 repo 要看 GitHub 的方案支不支援（還沒實測）」。iStock 查到 GitHub 的文件寫明：免費方案的私人 repo 沒有保護規則（rulesets），也沒有自動合併，Pro、Team 以上才有 | 在「公開還是私人」那一題就講清楚這個代價；第 2 步的私人 repo 那一段改成確定的說法。寫之前對一次 GitHub 的官方文件（方案會變），並寫上查的日期 |
+| B3 | `files/SETUP.md` 第 2、3 步 | 雲端的 session 改不了 repo 的設定：`gh api` 的 PATCH、POST 都回 403（Repository settings writes are not permitted through this proxy） | 寫明建保護規則、開自動合併這類 repo 設定，只能在使用者的電腦或 GitHub 網頁做，不要在雲端先試 |
+| B4 | `files/SETUP.md` 第 2、3 步 | 使用者早就在專案討論串同意，使用者電腦上的 session 仍被安全檢查擋下 | 寫明要在「做這件事的那個對話」裡同意，而且要點名做什麼；直接給一句範例：「同意用 gh 建 main 的保護規則、打開自動合併與合併後自動刪分支」 |
+| B5 | `files/SETUP.md` 第 3 步、〈核對與收尾〉 | 雲端也刪不了遠端的分支（`git push --delete` 回 403），核對用的與已合併的分支都留在 GitHub | 第 3 步加開「合併後自動刪除分支」；〈核對與收尾〉寫明沒合併的測試分支由使用者刪（或在使用者的電腦刪），並說到哪一頁刪 |
+| B6 | `files/SETUP.md`〈核對與收尾〉 | 想靠「刪掉被連結的檔」做出紅燈的 PR，結果提交前的檢查先擋下，根本提交不了 | 直接寫做法：在測試分支把 `check.yml` 的 check 那個 job 加一行 `exit 1`；PR 驗完就關掉，不合併 |
+| B7 | `files/SETUP.md` 第 1 步 | setup script 的範例要填 repo 的資料夾名；GitHub 上叫 iStock，雲端 clone 出來是小寫的 istock | 範例不填名字，改成找有 `.claude/hooks/cloud-setup.mjs` 的資料夾（例如 `for d in */`）；兩種大小寫的資料夾各試一次 |
+
+### 看不懂或容易誤會的
+
+| # | 檔 | iStock 遇到什麼 | 怎麼改 |
+|---|---|---|---|
+| C1 | `README.md`〈怎麼複製〉方法 A | degit 在雲端印「tar snapshot download or extraction failed; falling back to git clone」，最後照樣複製成功 | 註明這一行是正常的 |
+| C2 | `README.md`〈用前先看是不是最新〉 | 列的是 `tools/in-flight.ts`，模板裡是 `tools/in-flight.mjs`，讀的人以為漏了檔 | 加一句：這些是 Essence 裡的路徑，不是模板裡的 |
+| C3 | `files/tools/check.mjs` | `SETUP.md` 說明空格記號的那一行也被算成一個空格：八題填完還報「1 個沒填的空格」 | 數空格時略過行內程式碼與程式碼區塊（文件要能說明這個記號本身）；加測試：說明記號的那一行不算，真的空格照算 |
+| C4 | `files/dot-claude/hooks/cloud-setup.mjs` 的註解 | 註解寫「寫法見 SETUP.md」，設定做完那份檔就刪了；不是連結，檢查擋不到 | 把 setup script 的範例搬到會留下來的 `files/docs/agents/quality.md`〈本機或雲端〉，`SETUP.md` 第 1 步與這行註解都指過去 |
+| C5 | `files/AGENTS.md`〈目的〉 | 沒有地方寫「完整的功能與規格在哪」，iStock 自己加了一行 | 加一行可以不填的「完整的功能與架構」連結（沒有就刪掉那一行），並提醒公開的 repo 不要連到有個人資訊的文件 |
+
+### 兩個一兩行的防線修正
+
+| # | 檔 | 問題 | 怎麼改 |
+|---|---|---|---|
+| A7 | `files/.github/workflows/check.yml` | 沒寫 `permissions`，CI 拿到的是 repo 的預設權限；預設可寫的 repo 等於給 CI 寫入權 | 最上面寫 `permissions: contents: read`。Essence 自己的 `.github/workflows/check.yml` 也沒寫：先確認每個 job 用到哪些權限，再一起加 |
+| A2（`.gitignore` 的部分） | `files/.gitignore` | 憑證檔（`.pfx`、`.p12`）是二進位檔，金鑰檢查掃不到；Linux 上 `.gitignore` 分大小寫，大寫的副檔名會漏 | 加 `*.[pP][fF][xX]`、`*.[pP]12`（iStock 已加、已驗）。`check.mjs` 直接擋這類副檔名的那一半在第 2 批 |
+
+## 3. 第 2 批：等 iStock 修好再搬（6 項）
+
+**觸發點**：iStock 的「資訊外流防範措施」（iStock 的 D-002）修好、驗過。到時候從 iStock 的 repo 把修好的檔與測試搬回模板，不在 Essence 這邊另寫一份：同一個修法只做一次，而且搬回來的是驗過的版本。
+
+這幾道防線防的是 AI 自己的失誤，不是防有心的人；`main` 另有保護規則與 CI 擋著。但公開的 repo 推上分支就公開了，等到合併前才擋太晚。
+
+| # | 檔（模板裡） | 繞得過或靜靜放行的地方 | iStock 建議的修法 | Essence 自己 |
+|---|---|---|---|---|
+| A1 | `tools/check.mjs` | 開頭 8000 位元組裡有 NUL 就整個檔不掃，UTF-16 與二進位檔全跳過；不掃檔名；`.env` 的判斷漏了 `.envrc`、`prod.env`；`.env.example` 的內容不查；金鑰樣式只認帶前綴的 | UTF-16 先轉碼再掃；二進位檔改用副檔名的黑名單直接擋（A2 的另一半：憑證的副檔名）；檔名也掃；`.env` 涵蓋 `.envrc` 與 `*.env`；example 檔也查內容 | 用的是另一套金鑰掃描：核對同樣的幾種情況有沒有漏 |
+| A3 | `.claude/hooks/block-dangerous-git.mjs` | `--no-verif` 這類縮寫繞得過（git 接受唯一的前綴）；`git config core.hooksPath` 改到別處或取消，檢查就關了；`git push origin +main`（加號等於強制）沒擋；讀不懂輸入的 JSON 時放行 | 參數用前綴比對；擋改寫或取消 `core.hooksPath`；擋 `+` 開頭的 refspec；讀不懂就擋 | 有：同名檔的規則和模板一字不差 |
+| C6 | 同上 | 比對整串指令的文字而誤擋：commit 訊息裡有「 -n 」被當成跳過檢查；heredoc 的內容提到 `git push --force` 也被擋 | 只解析真正的 git 指令與參數，不看引號與 heredoc 裡的文字；和 A3 一起修 | 有：同上 |
+| A4 | `.claude/settings.json` | 擋指令的 hook 只接 Bash 與 PowerShell；GitHub 的寫檔工具（`create_or_update_file`、`push_files`）與 `gh api` 寫 contents 直接在 GitHub 上建 commit，所有 git hook 都不經過 | hook 也接 GitHub 的寫檔工具並擋下；`gh api` 寫 contents 也擋；規則寫明檔案只經 git 提交 | 有：也只接 Bash 與 PowerShell |
+| A5 | `.githooks/` | 只有 pre-commit：commit 訊息不查；沒有 pre-push；merge、cherry-pick 不跑 pre-commit；CI 只看最後的檔案樹，先加後刪的內容留在歷史裡 | 加 commit-msg 與 pre-push（掃要推出去的每個 commit 的內容與訊息）；CI 也逐個 commit 掃 | 有 commit-msg 與 pre-merge-commit，沒有 pre-push；核對 CI 是不是也只看最後的檔案樹 |
+| A6 | `growth/private-words.md` | 「清單不在時略過、不擋」在公開的 repo 會靜靜放行；「合併前由使用者的電腦再跑一次」太晚，推上分支就公開了 | 公開的 repo 缺清單就擋（本機放一份空檔代表確認沒有）；雲端的清單放雲端環境的變數，存雜湊（HMAC）；雜湊不進 repo（短的字詞會被暴力反推） | 核對 Essence 的私人字詞檢查是不是同樣「清單不在就略過」 |
+
+「Essence 自己」那一欄有同樣問題的，和模板同一個 PR 改；開工前先讀 [backlog〈技術債〉](../backlog.md#技術債)記的那一列。
+
+## 4. 驗收
+
+| # | 驗收 | 怎麼判斷 |
+|---|---|---|
+| 1 | 既有的測試照舊通過 | 模板的測試（複製過去就能用、不帶 Essence 的東西、四支程式與三支工具各自的測試）全過 |
+| 2 | C3 | 測試：說明空格記號的那一行不算；程式碼區塊裡的不算；真的空格照算；`SETUP.md` 還在時只報數字、刪掉後還有空格就擋，這兩件不變 |
+| 3 | B7 | 新的 setup script 範例，在資料夾名是 `iStock` 與 `istock` 兩種情況都找得到、跑得起來 |
+| 4 | B2 | 私人 repo 的說法附 GitHub 官方文件的出處與查的日期 |
+| 5 | 冷讀 | 開一個全新的 session，只給它新的 `SETUP.md`，問四題：私人 repo 會少什麼、保護規則誰建在哪裡建、紅燈的 PR 怎麼做、測試分支誰刪。四題都答得出來，不用試了才知道 |
+| 6 | 出處 | 使用說明與 `files/docs/workflow.md` 的出處行更新成這一批合併時的日期與 commit |
+| 7 | 第 2 批 | 每一種繞法一個測試（從 iStock 連測試一起搬）；Essence 的同名檔跑同一組測試；誤擋的兩個例子（C6）不再被擋 |
+
+## 5. 分批與合併
+
+- **第 1 批**一個 PR。裡面有程式、hook 與 workflow，合併前先問使用者（[D-239](../decisions.md#d-239-只改文件的-prci-綠燈就合併)）。開工前跑 `node tools/in-flight.ts templates .github docs/tasks`。
+- 第 1 批合併後，這份的狀態行改成 `狀態：等觸發點｜下一步：iStock 的資訊外流防範措施修好、驗過後，把第 2 批搬回模板，Essence 同樣的地方一起改｜等誰：—`，跑 `node tools/roadmap-sync.ts`。
+- **第 2 批**觸發點到了才開工，一個 PR，合併前先問使用者。收尾時狀態行改成已合併，並刪掉 backlog〈技術債〉記的那一列。
+
+## 6. 不做的事
+
+- 不替 iStock 修：iStock 的修正在它自己的專案做。
+- 不回頭改已經用模板開好的專案；各專案拿到後自己改（D-216）。
+- 第 2 批不在 Essence 這邊搶先另寫一份修法。
+
+## 結果
+
+（實作後填：每一批做了什麼、驗收每一項的結果、和這份不同的地方。）
+
+延後的測試：（收尾時填）
