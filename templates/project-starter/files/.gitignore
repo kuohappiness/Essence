@@ -5,6 +5,9 @@ node_modules/
 .env*
 !.env.example
 .claude/settings.local.json
+# 憑證檔是二進位檔，金鑰檢查掃不到；Linux 上 .gitignore 分大小寫，大寫的副檔名也要列
+*.[pP][fF][xX]
+*.[pP]12
 
 # 只放在使用者電腦上的紀錄與清單
 .local/
