@@ -11,6 +11,10 @@ import { CARDS } from '../dispatch.ts';
 /** 暫存 repo 裡 Cards 的路徑前綴，照真的分派表放（D-208 第二步 §A6）。 */
 const C = CARDS === '.' ? '' : CARDS + '/';
 
+// 暫存 repo 不帶這台的私人字詞設定（A6）：雲端沒設清單時本機路徑檢查會多印一行提醒，有設時會拿真的清單掃測試的內容。
+delete process.env.ESSENCE_PRIVATE_WORDS;
+delete process.env.CLAUDE_CODE_REMOTE;
+
 void test('安裝 hook 時恢復 LF：Git Bash 可執行，缺相依時程式與文件的 commit 都擋', async t => {
   const root = await mkdtemp(join(tmpdir(), 'essence-hooks-'));
   t.after(() => rm(root, { recursive: true, force: true }));

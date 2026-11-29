@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { commitChanges, forbiddenName, gitAt, messageText, pushedCommits, utf16 } from '../scan-input.ts';
+import { hashPrivateWords } from '../check-local-paths.ts';
 
 const run = promisify(execFile);
 const SECRET = 'gh' + 'p_' + 'x7Kq2'.repeat(7) + 'Z';
@@ -33,7 +34,8 @@ async function repo(t: test.TestContext, hooks: string[] = []): Promise<Repo> {
     await unlink(modules).catch(() => undefined);
     await rm(base, { recursive: true, force: true });
   });
-  const env = { ...process.env };
+  // 這台的私人字詞清單不帶進暫存 repo：測試自己給清單（雲端環境設了它，「沒有設定」那一段才測得到）。
+  const env: NodeJS.ProcessEnv = { ...process.env, ESSENCE_PRIVATE_WORDS: undefined };
   for (const key of Object.keys(env)) if (key.toUpperCase().startsWith('GIT_')) delete env[key];
   delete env.NODE_TEST_CONTEXT;
   const git = (...args: string[]) => run('git', ['-c', 'user.name=ScanTest', '-c', 'user.email=test@example.invalid', ...args], { cwd: dir, env, maxBuffer: 1 << 26 });
@@ -272,4 +274,39 @@ void test('A1 本機路徑檢查也讀 UTF-16 的檔', async t => {
   const result = await r.node(['tools/check-local-paths.ts', '--staged']);
   assert.equal(result.status, 1, result.out);
   assert.match(result.out, /u\.txt:2:1 {2}Windows 使用者資料夾/);
+});
+
+void test('A6 私人字詞：雲端沒有 Obsidian 也擋得到，內容、檔名、commit 訊息與推送前都算；只報位置、不印字詞；設了卻讀不懂就擋', async t => {
+  const r = await repo(t);
+  // 自編的字，不是任何人的名字。
+  const value = hashPrivateWords(['Zorbleck']);
+  const env = { ESSENCE_PRIVATE_WORDS: value, CLAUDE_CODE_REMOTE: 'true' };
+  await writeFile(join(r.dir, 'a.md'), '# A\n\n給 Zorbleck 的卡組\n');
+  await mkdir(join(r.dir, 'decks'));
+  await writeFile(join(r.dir, 'decks/zorbleck-english.md'), '# 英文\n');
+  await r.git('add', '--', 'a.md', 'decks/zorbleck-english.md');
+  const staged = await r.node(['tools/check-local-paths.ts', '--staged'], undefined, env);
+  assert.equal(staged.status, 1, staged.out);
+  assert.match(staged.out, /a\.md:3:3 {2}私人字詞/);
+  assert.match(staged.out, /檔名 decks\/\*{8}-english\.md {2}私人字詞/);
+  assert.doesNotMatch(staged.out, /zorbleck/i);
+  // 沒有設定：照舊只有其他規則；在雲端時提醒一行。
+  const unset = await r.node(['tools/check-local-paths.ts', '--staged'], undefined, { CLAUDE_CODE_REMOTE: 'true' });
+  assert.equal(unset.status, 0, unset.out);
+  assert.match(unset.out, /警告：這個雲端環境沒有設 ESSENCE_PRIVATE_WORDS/);
+  assert.equal((await r.node(['tools/check-local-paths.ts', '--staged'], undefined, { ESSENCE_PRIVATE_WORDS: 'v1:壞掉' })).status, 1);
+  // 使用者的電腦：主資料夾的 .local/private-words.txt。
+  await mkdir(join(r.dir, '.local'));
+  await writeFile(join(r.dir, '.local/private-words.txt'), value + '\n');
+  assert.match((await r.node(['tools/check-local-paths.ts', '--staged'])).out, /a\.md:3:3 {2}私人字詞/);
+  await rm(join(r.dir, '.local'), { recursive: true });
+  // commit 訊息與推送前逐個 commit。
+  await writeFile(join(r.dir, 'm.txt'), 'notes for zorbleck\n');
+  assert.match((await r.node(['tools/check-local-paths.ts', '--message', 'm.txt'], undefined, env)).out, /commit 訊息:1:11 {2}私人字詞/);
+  const added = await r.commit('add', {});
+  await r.commit('remove', { 'a.md': null, 'decks/zorbleck-english.md': null });
+  const commits = await r.node(['tools/check-local-paths.ts', '--commits'], `${added}\n`, env);
+  assert.match(commits.out, new RegExp(`${added.slice(0, 12)}:a\\.md:3:3 {2}私人字詞`));
+  assert.match(commits.out, new RegExp(`檔名 ${added.slice(0, 12)}:decks/\\*{8}-english\\.md`));
+  assert.doesNotMatch(commits.out, /zorbleck/i);
 });
