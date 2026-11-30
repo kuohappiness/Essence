@@ -4,6 +4,9 @@ name: Check
 # 被新的 push 取代的 run 照樣跑完、不取消：取消時 gate 會把它算成紅燈（被取消的證明不了是綠的），
 # 讓 gate 在取消時跳過又會讓手動取消的 run 算通過（D-245 第 1 點）。
 on: [push]
+# 每個 job 只讀 repo（checkout、npm ci 與檢查；setup-node 的快取不用 GITHUB_TOKEN）：明寫唯讀，不吃 repo 的預設權限（docs/tasks/project-starter-fixes.md A7）。
+permissions:
+  contents: read
 # 分派（D-208 第 5 點，tasks/one-repo-step-1.md §4；第二步 §A4 加共用工具；docs/tasks/ai-client.md〈8〉加套件）：plan 照分派表的 CI 跑法決定共用工具、哪幾個外掛與套件要跑；共用檢查每次都跑；
 # gate 確認每個 job 都照 plan（要跑的成功、不跑的跳過），合併條件看 gate。
 jobs:
@@ -33,6 +36,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # 逐個 commit 掃這次 push 帶來的內容（下面最後一步），要完整的歷史。
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -43,6 +49,9 @@ jobs:
         working-directory: tools
       - run: npm run check
         working-directory: tools
+      # 上面只看最後的檔案樹：先加後刪的金鑰留在歷史裡，沒經過 pre-commit 的 commit（GitHub 上直接改的、cherry-pick、rebase）
+      # 也只有這裡看得到。範圍和 plan 一樣，每個 commit 帶進來的檔與訊息都掃（docs/tasks/guard-hardening.md A5）。
+      - run: node tools/ci-gate.ts commits
 
   # 共用工具自己的完整檢查（第二步 §A2）：型別、lint、knip 與 tools/tests/ 的測試。
   tools:

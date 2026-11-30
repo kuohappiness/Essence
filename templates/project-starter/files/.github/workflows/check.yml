@@ -4,6 +4,9 @@ name: Check
 # main 的保護規則（.github/ruleset-main.json）要求 gate 通過：gate 一定會跑、不能設成只在某些檔改動時才跑，
 # 不然有些 PR 永遠等不到它。之後加 job 時，把它加進 gate 的 needs。
 on: [push]
+# 檢查只讀 repo：明寫唯讀，不吃 repo 的預設權限（預設可寫的 repo 等於給 CI 寫入權）。之後加的 job 要寫入時，只在那個 job 開。
+permissions:
+  contents: read
 
 jobs:
   check:

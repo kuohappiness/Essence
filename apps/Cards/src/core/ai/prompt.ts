@@ -172,7 +172,7 @@ export function wordsLine(words: readonly string[] | null): string[] {
 
 /**
  * 點選填空的規則（D-210 第 1 點、tasks/ai-cards-materials.md §3）：製卡與加深共用，寫在「另外」底下。
- * 社會的配對與單選（tasks/matching-single-choice.md §7）第 1 段先不送：§7 再試一次停損成立，規則改好、再試過才加回這裡。
+ * 社會的配對與單選先不送：第 1 段（tasks/matching-single-choice.md §7）與第 2 段（tasks/matching-many.md §8，規則全文在 commit c4dbc093）的試作停損都成立，規則改好、再試過才加回這裡。
  */
 export function pickRules(pick: boolean | undefined): string[] {
   if (pick !== true) {
