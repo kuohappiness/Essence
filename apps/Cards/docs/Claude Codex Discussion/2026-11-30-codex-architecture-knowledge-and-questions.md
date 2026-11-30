@@ -8,7 +8,7 @@
 
 ## 1. 範圍與讀法
 
-- **原文**：使用者分享的 ChatGPT 對話（使用者叫它 Codex）第 102 則（AI 教學憲章）、105 則（Knowledge Construction Skill，知識建構）、110 則（Cognitive Question Design Skill，認知出題）、116 則（Question Quality Skill，題目品質）。全文存在專案檔案 `Codex架構建議/原文/`，不進 repo。原文的互動圖沒有存下來，110 §九 的 V1～V5 變式只知道 V1 是「語句變式」。
+- **原文**：使用者分享的 ChatGPT 對話（使用者叫它 Codex）第 102 則（AI 教學憲章）、105 則（Knowledge Construction Skill，知識建構）、110 則（Cognitive Question Design Skill，認知出題）、116 則（Question Quality Skill，題目品質）。原文存在 [research/2026-11-29-chatgpt-architecture](../research/2026-11-29-chatgpt-architecture/README.md)（[102](../research/2026-11-29-chatgpt-architecture/102-回答.md)、[105](../research/2026-11-29-chatgpt-architecture/105-回答.md)、[110](../research/2026-11-29-chatgpt-architecture/110-回答.md)、[116](../research/2026-11-29-chatgpt-architecture/116-回答.md)）。原文的互動圖沒有存下來，110 §九 的 V1～V5 變式只知道 V1 是「語句變式」。
 - **前提不同**：ChatGPT 以為使用者是高中生物老師、要做教師班級平台、學生自由打字由 AI 評分；使用者在那邊的「決定」多半是按下預選的選項。Essence 已經談定的（D-ID、專案記憶）優先。
 - **D-254 還沒合併**：換問法抽測寫成 D-254，在分支 `claude/project-thread-9g8j7b` 的 `docs/decisions.md`（7c897ae0，PR #152）；本文提到的 D-254 都指那一版，合併前不算正式決定，依賴它的第 5 點跟著等。
 - **做法**：每一項和 Essence 現況比，判斷只用四種（§2）；要做與待定裡重要的三題，照 [D-215](../../../../docs/decisions.md#d-215-狀態留在-repo獨立的第一輪決定的門檻只讀需要的那一段) 第 4 點先各自獨立回答（§3～§5），再交叉（§6）。這件事由 Fable 5.2 high 代替 Codex 的討論角色（使用者 2026-11-30 在總覽串授權）。
