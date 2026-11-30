@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import ts from 'typescript';
-import { compareKey, plainOr, stripEmphasis, visibleText } from '../src/core/deck/index.ts';
+import { compareKey, plainOr, stripEmphasis, visibleText, withoutComments } from '../src/core/deck/index.ts';
 
 // 去格式一處（tasks/question-type-modules.md §3-5）：src/core/deck/visible.ts 開頭的兩張規格表，每一格至少一個例子；
 // 預期值照規格表手寫，是合併前各處的寫法（§3-3 的差分量過新舊逐字相同）。
@@ -90,6 +90,25 @@ void test('compareKey：成對的記號、全半形、空白、大小寫；unpai
   assert.equal(compareKey('＊＊粗＊＊'), '**粗**');
 });
 
+// C 的 L2 第一輪 F1：改壞其中一行、其他測試照樣全過的地方，各釘一個字面的例子（預期值是審查者分別載入現在與改壞的版本算的）。
+void test('compareKey 的邊界：先拿 ** 再拿 ==、** 裡可以有單一的 *、不換行空白與換行都算空白', () => {
+  assert.equal(compareKey('**==**a=='), 'a');
+  assert.equal(compareKey('**a*b**'), 'a*b');
+  assert.equal(compareKey('ice\u00a0cream'), 'ice cream');
+  assert.equal(compareKey('ice\ncream'), 'ice cream');
+});
+
+void test('其他用法的邊界：整個字的粗體只看頭尾、註解與嵌入跨不跨行、詞塊與補充只收純文字', () => {
+  assert.equal(stripEmphasis('塞**外**', 'wrapped'), '塞**外**');
+  assert.equal(withoutComments('甲%%註\n解%%乙'), '甲乙');
+  assert.equal(plainOr('2*3', 'block'), null);
+  assert.equal(plainOr('1_st_ x', 'block'), null);
+  assert.equal(visibleText('![[＿\n＿]]', 'blanks'), '![[＿\n＿]]', '嵌入不跨行：兩格照算');
+  assert.equal(visibleText('%%＿\n%%', 'blanks'), '', '註解跨行：沒有格');
+  assert.equal(visibleText('![[a\nb]] go', 'speech'), '  go');
+  assert.equal(plainOr('**She left. **', 'extras'), null, '結尾是空白的不是成對的粗體');
+});
+
 void test('回歸：多音字 L2 四輪的例子（多音字句只收純文字、同一句的鍵）', () => {
   // 第一輪 1：粗體的字照樣是多音字句；第一輪 3、第二輪：註解、連結、HTML 不收。第三輪：斜體、HTML 屬性、連結不收。
   assert.equal(plainOr('他**長**（＿＿）得比哥哥高。', 'sentence'), '他長（＿＿）得比哥哥高。');
@@ -132,6 +151,8 @@ void test('回歸：英文打字與排序 L2 R6 的例子（詞塊只收純文�
 
 // 拿掉 Markdown 記號的 regex 只在 visible.ts（§3-5，code-quality 原則 1）：掃 src/ 裡每一個 .replace、.replaceAll，
 // 第一個參數（regex、字串，或同一檔裡的 regex 常數）含強調、註解、連結、程式碼的記號，就要在下面的允許清單裡。
+// 已知看不到的寫法（C 的 L2 第一輪 F2，記成限制）：字元類別（`[*_]`）、量詞（`={2}`）、單一底線的成對、單一字元的字串、樣板字串、
+// split().join()、new RegExp、物件裡或別檔匯入的 regex；允許清單照檔名加 pattern 裡的一段字比，同一檔再寫一個同樣的 pattern 也會過。
 const MARKUP = /\\\*|==|__|%%|\\\[|~~|`|^\*\*$/;
 const ALLOWED: readonly { file: string; has: string; why: string }[] = [
   { file: 'core/ai/check.ts', has: '`[^`]*`|\\$\\$', why: '遮住程式碼與公式、長度不變（找粗體與填空的位置）' },

@@ -68,6 +68,7 @@ const linkText = (_match: string, target: string, alias?: string): string => ali
  * - blanks：數空格（比較卡、多音字、文法）。建在 maskInline 上：程式碼、公式、嵌入、圖片、HTML 標籤換成 \0，連結留顯示的字、前後隔開，
  *   註解拿掉；強調記號留著當隔開（`＿**＿**` 算兩格），字元參照照原樣（數空格時才當成 `＿`）。
  * - starts：句子排序判斷句首、題目前面的英文（L2 第二輪）：連結與嵌入換成顯示的字，`**`、`==`、`__`、反引號拿掉。
+ *   判斷句首時另外在 kinds/order.ts 的 sentenceCells 拿掉第一格前面結尾的空白、開頭的括號與引號、`*`、`_`（`他說：*==where==*`，C 的 L2 第一輪 F2）。
  * - speech：英文朗讀：嵌入換成空白、`[[連結]]` 換成顯示的字，`**`、`==`、`__`、`*`、反引號拿掉。
  */
 export function visibleText(text: string, use: 'blanks' | 'starts' | 'speech'): string {
