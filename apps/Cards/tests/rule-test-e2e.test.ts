@@ -123,7 +123,8 @@ void test('端到端：init 到 unblind，一課三組各兩份；交三段的�
 加深: { 生成器: [claude] }
 對照: [{ 名稱: 三段的效果, 甲: 乙, 乙: 丙 }]
 `, { 甲: '組甲\n\n{{任務段}}', 乙: '組乙，交三段 <<<卡組>>>\n\n{{任務段}}', 丙: '組丙\n\n{{任務段}}' });
-  await freezeFolder(folder, { root, log: () => {} });
+  // 範本（評分說明）的例子用了 borrow、字義，和這些測試的評分表撞到；例子比對另有測試（rule-test-examples.test.ts），這裡接受。
+  await freezeFolder(folder, { root, log: () => {}, acceptExamples: true });
   assert.ok(Object.keys(readLock(folder)!.files).includes('凍結/評估規格.md'));
   assert.match(readFileSync(join(folder.root, '凍結', '評估規格.md'), 'utf8'), /\| 乙 \| 交 \| 跑 \|/);
 
@@ -166,7 +167,8 @@ async function twoGroups(harm: Record<string, number>, more?: (result: JudgeResu
 評審: [{ 評審: codex, 模型: gpt-6.2-sol }, { 評審: claude, 模型: claude-fable-5-2 }]
 門檻: { 基準: 甲, 候選: [乙], 生成器: [claude], 收益: [{ 指標: 判錯, 至少: 20% }], 打平較省: 只報告 }
 ${extra}`, { 甲: '組甲\n\n{{任務段}}', 乙: '組乙\n\n{{任務段}}' });
-  await freezeFolder(folder, { log: () => {} });
+  // 範本（評分說明）的例子用了 borrow、字義，和這些測試的評分表撞到；例子比對另有測試（rule-test-examples.test.ts），這裡接受。
+  await freezeFolder(folder, { log: () => {}, acceptExamples: true });
   return { folder, report: await through(folder, () => taggedJudge(harm, more)) };
 }
 
