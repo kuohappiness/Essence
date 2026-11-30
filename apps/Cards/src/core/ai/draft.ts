@@ -2,7 +2,7 @@ import { stringify } from 'yaml';
 import { needsOf, parseDeck, splitUnit, TRAILING_ID } from '../deck/index.ts';
 import { laterRelease } from '../version/index.ts';
 import { sha256Hex, titlePrefix } from './prompt.ts';
-import type { CardForm, ExistingTarget } from './prompt.ts';
+import type { CardForm, ExistingTarget, PromptSubject } from './prompt.ts';
 import { checkPiece, nameLineIds, normalizeReply, pieceText, quoteLine, safeFileName, segmentReply, splitReply } from './reply.ts';
 import type { Normalized, Piece, ReplyIssue } from './reply.ts';
 import type { RuleSubject } from './rules.ts';
@@ -60,7 +60,7 @@ export const UNENDED_HINT = '最後一行不是 <<<完>>>：AI 可能還沒寫�
  * 檢查貼回的回覆（§4）：整理、分段、拆篇，每一篇用 parseDeck 讀、再跑草稿的檢查。sent 是這次送出的已有學習目標，now 問 state 現在的樣子。
  * 沒有錯誤時 pieces 每一篇都可以存；有錯誤時 pieces 照樣列出（畫面寫原因用），不能存。
  */
-export function inspectReply(reply: string, form: CardForm, subject: Pick<RuleSubject, 'subject' | 'r3'>, sent: readonly ExistingTarget[], now: (id: string) => ExistingNow): Inspection {
+export function inspectReply(reply: string, form: CardForm, subject: PromptSubject, sent: readonly ExistingTarget[], now: (id: string) => ExistingNow): Inspection {
   const normalized = normalizeReply(reply);
   const segments = segmentReply(normalized, subject.r3);
   const errors = [...segments.errors], hints: ReplyIssue[] = [];
@@ -166,7 +166,7 @@ export interface PlannedDraft {
 }
 
 /** 屬性用 YAML 序列化寫（§5）：`L3 Sports: Week 1` 這種值才會加引號。 */
-function properties(form: CardForm, subject: Pick<RuleSubject, 'subject' | 'r3'>, need: string | null): string {
+function properties(form: CardForm, subject: PromptSubject, need: string | null): string {
   const unit = form.unit.trim().replace(/[ \t　]+/g, ' ');
   const props: Record<string, string> = subject.subject === null ? { 狀態: '草稿' } : { 年級學期: form.term.trim(), 科目: subject.subject, 單元: unit, 狀態: '草稿' };
   if (need !== null) props['需要版本'] = need;
@@ -194,7 +194,7 @@ export const withCode = (name: string, code: string | null): string => code === 
  * 存草稿的第 1 步（§5）：定好每一篇的目的地、配好 ID、做出每一篇卡組與快照本文的全文。next() 給一個新的 ID（state 配的，已經避開所有占用）；
  * taken 是整個 vault 現在的檔名（小寫、不含 .md），用掉的會加進去。date 是快照檔名的日期（YYYY-MM-DD）。code：手機建的檔名加上的識別碼（withCode），電腦是 null。
  */
-export function planDraft(inspection: Inspection, form: CardForm, subject: Pick<RuleSubject, 'subject' | 'r3'>, sent: readonly ExistingTarget[], now: (id: string) => ExistingNow,
+export function planDraft(inspection: Inspection, form: CardForm, subject: PromptSubject, sent: readonly ExistingTarget[], now: (id: string) => ExistingNow,
   next: () => string, taken: Set<string>, date: string, code: string | null = null): PlannedDraft {
   if (inspection.errors.length) throw Error('還有擋住的錯誤，不能存草稿');
   const { lines, raw } = inspection.normalized;

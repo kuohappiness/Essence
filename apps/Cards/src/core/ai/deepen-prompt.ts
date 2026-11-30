@@ -2,8 +2,8 @@ import type { Mastery } from '../study/index.ts';
 import type { Deck } from '../deck/index.ts';
 import { codeKey, termKey } from '../deck/index.ts';
 import { firstLine, optionsOf, optionsRule, optionsSuffix, pickLine, pickRules, sha256Hex, studentOf, wordsLine } from './prompt.ts';
-import type { CardForm, Prompt, SentPart } from './prompt.ts';
-import type { EmbeddedRule, RuleSubject } from './rules.ts';
+import type { CardForm, Prompt, PromptSubject, SentPart } from './prompt.ts';
+import type { EmbeddedRule } from './rules.ts';
 
 // 加深的任務段（tasks/ai-cards-deepen.md §2-2）：版號 `加深 v2`（第 3 批加點選填空與英文單字，D-210），和製卡的 `提示 v3` 分開記。規則組照這一篇的科目送（同最小版）。
 
@@ -15,7 +15,7 @@ interface DeepenTarget { id: string; name: string; mastery: Mastery; first?: str
 
 export interface DeepenInput {
   form: Pick<CardForm, 'term' | 'unit' | 'purpose' | 'adjust' | 'material' | 'pick'>;
-  subject: Pick<RuleSubject, 'subject' | 'r3'>;
+  subject: PromptSubject;
   targets: readonly DeepenTarget[];
   /** 同單元的其他篇的目標（D-190 第 4 點）：只用來去重。 */
   siblings: readonly { id: string; name: string }[];

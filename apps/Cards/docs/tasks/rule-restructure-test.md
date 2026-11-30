@@ -1,6 +1,6 @@
 # 製卡規則重整的比較測試（D-228、D-229，給 Claude）
 
-狀態：實作中｜下一步：國小社會改用三層（[D-259](../../../../docs/decisions.md#d-259-國小社會改用三層優化好後重做五上後半)），等優化三層的回歸與外掛施工；外掛施工寫在[另一份任務說明](rule-restructure-plugin.md)；英文照 §7 維持現行，下一版照 §9 與[三層架構檢討](<../Claude Codex Discussion/2026-11-25-three-layer-review.md>)測試 1 改，用[比較測試工具](rule-test-tool.md)跑｜等誰：Claude
+狀態：實作中｜下一步：國小社會改用三層（[D-259](../../../../docs/decisions.md#d-259-國小社會改用三層優化好後重做五上後半)），優化三層的社會回歸 2026-11-30 過了，外掛施工（[另一份任務說明](rule-restructure-plugin.md) §5）在 PR #183 等審查與合併；英文照 §7 維持現行，下一版照 §9 與[三層架構檢討](<../Claude Codex Discussion/2026-11-25-three-layer-review.md>)測試 1 改，用[比較測試工具](rule-test-tool.md)跑｜等誰：Claude
 
 來自：[D-228](../../../../docs/decisions.md#d-228-製卡規則重整成核心任務模組科目模組先用比較測試判斷)
 

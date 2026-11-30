@@ -10,6 +10,8 @@ import type { EmbeddedRule, RuleSubject } from './rules.ts';
 
 /** §3 的任務段與附加說明的版號：改字就加一（§1〈提示模板的版本〉）。 */
 const PROMPT_VERSION = '提示 v6'; // v6：已有目標帶選項（tasks/matching-single-choice.md §6）
+/** 用三層共用核心的科目的任務段（D-259，tasks/rule-restructure-plugin.md §5-2）：不送點選填空與比對的說明、已有目標寫精簡清單。其他科照舊是 PROMPT_VERSION。 */
+const CORE_PROMPT_VERSION = '提示 v7';
 export const PURPOSES = ['準備段考', '準備小考', '平常複習'] as const;
 export type Purpose = (typeof PURPOSES)[number];
 
@@ -34,9 +36,10 @@ export interface CardForm {
 /**
  * 學生已有的一個學習目標（§2）：送出時在哪一篇（之後轉成連結時核對，§5）。first 是送出的第一題（tasks/ai-cards-add.md §5 第 1 點，`提示 v3`）；
  * 沒有題目、或 `提示 v3` 之前存的工作沒有這一欄。options 是單選目標的選項，用 `;;` 接（tasks/matching-single-choice.md §6，`提示 v6`）；
- * 不是單選、或 `提示 v6` 之前存的工作沒有這一欄。
+ * 不是單選、或 `提示 v6` 之前存的工作沒有這一欄。unit 是目標所在卡組的年級學期與單元編號（精簡清單用，`提示 v7`）；之前存的工作沒有這一欄，
+ * 只用來算提示，貼回用不到。
  */
-export interface ExistingTarget { id: string; name: string; source: string; path: string; first?: string; options?: string }
+export interface ExistingTarget { id: string; name: string; source: string; path: string; first?: string; options?: string; unit?: string }
 
 /** 第一題的一行：問答寫 `題目 :: 答案`、填空整行；多行答案用「／」接；圖寫「［圖］」。 */
 export function firstLine(prompt: DeckPrompt): string {
@@ -92,9 +95,10 @@ export function titlePrefix(form: Pick<CardForm, 'term' | 'unit'>, subject: Pick
  */
 export function existingTargets(decks: readonly { path: string; deck: Deck }[], subject: string | null, term: string, skip: ReadonlySet<string> = new Set()): ExistingTarget[] {
   return existingDecks(decks, subject, term).flatMap(({ path, deck: { props, targets } }) => usable(targets, skip).map(t => {
-    const where = [props.term, props.unit?.code, t.fields.sources.join('、')].filter(Boolean).join(' ');
+    const unit = [props.term, props.unit?.code].filter(Boolean).join(' ');
+    const where = [unit, t.fields.sources.join('、')].filter(Boolean).join(' ');
     const first = t.prompts.at(0), options = optionsOf(t);
-    return { id: t.id!, name: t.name, source: where, path, ...first ? { first: firstLine(first) } : {}, ...options === undefined ? {} : { options } };
+    return { id: t.id!, name: t.name, source: where, path, ...first ? { first: firstLine(first) } : {}, ...options === undefined ? {} : { options }, unit };
   }));
 }
 
@@ -161,6 +165,44 @@ function existingRules(r3: boolean): string[] {
   ];
 }
 
+/** 用三層共用核心的科目，已有目標的說明只有這一行（next/README〈精簡清單組〉，字以那份為準）；怎麼比對寫在核心與製作模組。 */
+export const LEAN_LINE = '- 「學生已有的學習目標」英文單字一個字一行：`字｜方向或變化 ID、…｜英翻中的答案｜所在的單元`（沒有英翻中的字寫第一題）；其他每一項 `ID 名稱｜所在的單元｜第一題`。怎麼比對照規則〈和學生已有的目標比對〉。';
+const WORD_NAME = /^(.*) (英翻中|中翻英|過去式|過去分詞|複數|比較級|最高級)$/;
+
+/**
+ * 精簡清單（D-229，next/README〈精簡清單組〉；比較測試工具的精簡組也用這一份）：名稱結尾是方向或變化的，同一個字（去掉結尾那一段）一行，欄位是
+ * `字｜方向 ID、…｜英翻中第一題的答案｜所在的單元`；英翻中沒有或讀不出答案時寫這一行第一個目標的第一題，都沒有就空著。單元取這一行第一個目標的。
+ * 其他一個目標一行 `ID 名稱｜所在的單元｜第一題`，沒有題目不寫第三欄；單選的選項照一般清單接在最後。
+ * 所在的單元是 unit；沒有這一欄的（比較測試凍結的快照）取出處開頭的兩段。
+ */
+export function leanList(targets: readonly ExistingTarget[]): string[] {
+  const unitOf = (target: ExistingTarget): string => target.unit ?? target.source.split(' ').slice(0, 2).join(' ');
+  const answer = (first: string | undefined): string | null => {
+    const at = first?.indexOf(' :: ') ?? -1;
+    return first === undefined || at < 0 ? null : first.slice(at + 4);
+  };
+  type Row = { word: string; unit: string; items: { kind: string; id: string; first: string | undefined }[] } | { other: string };
+  const rows: Row[] = [], byWord = new Map<string, Extract<Row, { word: string }>>();
+  for (const target of targets) {
+    // 有選項的目標（單選）不併進變化的那一行，選項才不丟（L2 第一輪 R8：英文手寫的 `能分辨形容詞的 比較級` 帶選項行也是單選）。
+    const match = target.options === undefined ? WORD_NAME.exec(target.name) : null;
+    if (!match) {
+      rows.push({ other: `  - ${target.id} ${target.name}｜${unitOf(target)}${target.first ? `｜${target.first}` : ''}${optionsSuffix(target.options)}` });
+      continue;
+    }
+    let row = byWord.get(match[1]);
+    if (!row) { row = { word: match[1], unit: unitOf(target), items: [] }; byWord.set(match[1], row); rows.push(row); }
+    row.items.push({ kind: match[2], id: target.id, first: target.first });
+  }
+  return rows.map(row => {
+    if ('other' in row) return row.other;
+    const meaning = row.items.find(item => item.kind === '英翻中');
+    const shown = meaning ? answer(meaning.first) : null;
+    const third = shown ?? (row.items[0].first ? `第一題：${row.items[0].first}` : '');
+    return `  - ${row.word}｜${row.items.map(item => `${item.kind} ${item.id}`).join('、')}｜${third}｜${row.unit}`;
+  });
+}
+
 /** 任務資料裡點選填空那一行（D-210 第 1 點）：沒有這一欄當成沒勾。 */
 export const pickLine = (pick: boolean | undefined): string => `- 點選填空：${pick === true ? '要' : '不要'}`;
 
@@ -190,9 +232,16 @@ export function pickRules(pick: boolean | undefined): string[] {
   ];
 }
 
-/** 任務段（§3）：`## 這一次的任務`、任務資料、附加說明。words：英文的已有單字（learnedWords），其他科是 null。 */
-export function taskSection(form: CardForm, subject: Pick<RuleSubject, 'subject' | 'r3'>, existing: readonly ExistingTarget[], words: readonly string[] | null = null): string {
-  const prefix = titlePrefix(form, subject);
+/** 組提示要知道的科目欄位；core 沒有（舊的工作存的）當成不用三層核心。 */
+export type PromptSubject = Pick<RuleSubject, 'subject' | 'r3'> & Partial<Pick<RuleSubject, 'core'>>;
+
+/**
+ * 任務段（§3）：`## 這一次的任務`、任務資料、附加說明。words：英文的已有單字（learnedWords），其他科是 null。
+ * 用三層核心的科目照 next/README〈任務段〉改兩處：不送點選填空的說明（核心〈比較與點選填空〉〈配對（選項行）〉已有，送了會有兩份說法），
+ * 已有目標寫精簡清單、比對說明只留 LEAN_LINE 一行（§5-2）；清單上有選項的目標怎麼加題（optionsRule）核心沒寫，照送。
+ */
+export function taskSection(form: CardForm, subject: PromptSubject, existing: readonly ExistingTarget[], words: readonly string[] | null = null): string {
+  const prefix = titlePrefix(form, subject), core = subject.core === true;
   const lines = [
     '## 這一次的任務',
     '',
@@ -205,15 +254,15 @@ export function taskSection(form: CardForm, subject: Pick<RuleSubject, 'subject'
     `- 家長調整：${form.adjust.trim() || '無'}`,
     `- 教材：${form.material.trim() ? `附件（${form.material.trim()}）` : '附件的課本頁面'}`,
     existing.length ? '- 學生已有的學習目標：' : '- 學生已有的學習目標：無',
-    ...existing.map(each => `  - ${each.id} ${each.name}｜${each.source}${each.first === undefined ? '' : `｜第一題：${each.first}`}${optionsSuffix(each.options)}`),
+    ...core ? leanList(existing) : existing.map(each => `  - ${each.id} ${each.name}｜${each.source}${each.first === undefined ? '' : `｜第一題：${each.first}`}${optionsSuffix(each.options)}`),
     ...wordsLine(words),
     '',
     '另外：',
     '',
     '- 教材在附件。附件沒有圖檔可以連，**不要寫 `![[…]]`**；要提到課本的圖，在出處寫圖號（例如 `p.42、圖 2`）。',
-    ...pickRules(form.pick),
+    ...core ? [] : pickRules(form.pick),
     ...optionsRule(existing.some(each => each.options !== undefined)),
-    ...existing.length ? existingRules(subject.r3) : [],
+    ...!existing.length ? [] : core ? [LEAN_LINE] : existingRules(subject.r3),
     ...prefix === null ? [] : [`- 一課分成幾篇時，篇名照 \`${prefix} <篇名>\` 寫${subject.subject === '英文' ? `，例如 \`${prefix} 單字\`` : ''}，單獨一行、前面不加 \`#\`。`],
     '- 不要寫學習目標 ID 與屬性區，程式會加。',
     ...subject.r3 ? ['- 照規則交三段，標記照抄（`<<<全貌>>>`、`<<<架構>>>`、`<<<卡組>>>`）。'] : [],
@@ -225,11 +274,11 @@ export function taskSection(form: CardForm, subject: Pick<RuleSubject, 'subject'
 }
 
 /** 整份提示：規則組照順序，最後是任務段；部分之間空一行。 */
-export function buildPrompt(form: CardForm, subject: Pick<RuleSubject, 'subject' | 'r3'>, rules: readonly EmbeddedRule[], existing: readonly ExistingTarget[], words: readonly string[] | null = null): Prompt {
+export function buildPrompt(form: CardForm, subject: PromptSubject, rules: readonly EmbeddedRule[], existing: readonly ExistingTarget[], words: readonly string[] | null = null): Prompt {
   const task = taskSection(form, subject, existing, words);
   const parts: SentPart[] = [
     ...rules.map(rule => ({ name: rule.name, version: rule.version, text: rule.text, sha256: rule.sha256 })),
-    { name: '任務段', version: PROMPT_VERSION, text: task, sha256: sha256Hex(task) },
+    { name: '任務段', version: subject.core === true ? CORE_PROMPT_VERSION : PROMPT_VERSION, text: task, sha256: sha256Hex(task) },
   ];
   const text = parts.map(part => part.text).join('\n\n');
   return { parts, text, sha256: sha256Hex(text) };

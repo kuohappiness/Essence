@@ -373,6 +373,8 @@ export interface CheckOptions {
   unit?: string | null;
   /** 轉錄稿：有時才檢查出處的錨點、圖與小標題。 */
   transcript?: string | null;
+  /** 用三層共用核心的科目（D-259）：一個目標的題數上限照核心〈判準列了好幾項〉是 6 題；其他照通用規則 6 是 3 題。 */
+  core?: boolean;
 }
 export interface CheckResult {
   targets: CheckedTarget[];
@@ -387,6 +389,13 @@ export interface CheckResult {
 /** 檢查一篇草稿。issues 照行號排；line 從 1 算，算的是 text 的行（開頭的 BOM 不算一行）。 */
 export function check(text: string, options: CheckOptions = {}): CheckResult {
   const subject = options.subject ?? '自然', unit = options.unit ?? null, transcript = options.transcript ?? null;
+  const most = options.core === true
+    ? { count: 6, why: '最多 6 題（共用核心〈題目池〉：判準列了好幾項時每一項一題）' }
+    : { count: 3, why: '初次製卡基本題之外最多 2 題（通用規則 6）' };
+  // 給家長的備註：共用核心不寫「建議另外練習」，多了「課文和圖不一致」（「不一致」本來就認得；核心前提 5 寫的是「對不上」，也認，L2 F2）。
+  const noteRule = options.core === true
+    ? { kinds: [NOTE_KINDS[0], /對不上/, NOTE_KINDS[2]], why: '給家長的備註只寫三種事：課本和一般說法不一致、課本可能印錯、課文和圖不一致（共用核心〈卡組的寫法〉）' }
+    : { kinds: NOTE_KINDS, why: '給家長的備註只寫三種事：說法不一致、建議另外練習的計算題、課本可能印錯（§2-9）' };
   const issues: CheckIssue[] = [];
   const issue: Report = (line, level, code, msg) => { issues.push({ line, level, code, msg }); };
   const all: Line[] = text.replace(/^﻿/, '').split(/\r?\n/).map((raw, i) => ({ no: i + 1, raw }));
@@ -554,7 +563,7 @@ export function check(text: string, options: CheckOptions = {}): CheckResult {
       const read = readOptionLines(children.filter(child => OPTIONS_LINE.test(child.text)).map((child, at) => ({ at, line: child.line, text: child.text, solid: !child.children.length && !child.cont.length })));
       if (!('reason' in read) && allOrNone(read.options)) issue(node.line, '錯誤', 'options-all-none', ALL_NONE_WHY);
     }
-    if (where !== 'existing' && target.questions.length > 3 && !choiceLines.has(node.line)) issue(node.line, '不符', 'too-many-questions', `${String(target.questions.length)} 題；初次製卡基本題之外最多 2 題（通用規則 6）`);
+    if (where !== 'existing' && target.questions.length > most.count && !choiceLines.has(node.line)) issue(node.line, '不符', 'too-many-questions', `${String(target.questions.length)} 題；${most.why}`);
     if (where !== 'existing' && !target.data['出處']) issue(node.line, '不符', 'no-source', '沒有出處（通用規則 13）');
     if (UNDERSTANDING.includes(target.data['類型'])) for (const q of target.questions.filter(each => each.kind === 'qa')) {
       // 只有一個詞的短答案（例如「飽和溶液」）整個就是重點，不要求粗體。
@@ -588,8 +597,10 @@ export function check(text: string, options: CheckOptions = {}): CheckResult {
         if (head?.folded) issue(block.line, '不符', 'note-folded', '給家長的備註不摺起');
         for (const item of roots) {
           notes.push(item.text);
-          if (!NOTE_KINDS.some(k => k.test(item.text))) issue(item.line, '不符', 'note-kind', `給家長的備註只寫三種事：說法不一致、建議另外練習的計算題、課本可能印錯（§2-9）：${item.text.slice(0, 40)}`);
-          if (item.text.includes('圖') && /附|放/.test(item.text)) issue(item.line, '不符', 'note-image', '能直接做好的事（附圖）不寫進備註');
+          if (!noteRule.kinds.some(k => k.test(item.text))) issue(item.line, '不符', 'note-kind', `${noteRule.why}：${item.text.slice(0, 40)}`);
+          // 課文和圖不一致的備註本來就提到圖，「附、放」常是課文的字（開放、放在）：三層核心的科目這種備註不算附圖（L2 F3）。
+          const pictureMismatch = options.core === true && /不一致|對不上/.test(item.text);
+          if (item.text.includes('圖') && /附|放/.test(item.text) && !pictureMismatch) issue(item.line, '不符', 'note-image', '能直接做好的事（附圖）不寫進備註');
         }
         if (!roots.length) issue(block.line, '不符', 'note-empty', '沒有備註時整段省略');
       } else if (title === '加進已有的學習目標') {

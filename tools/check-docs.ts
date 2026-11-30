@@ -72,8 +72,12 @@ export const EXCEPTIONS: Exception[] = [
   { file: 'docs/tasks/docs-architecture.md', target: '../../tasks/objective-architecture-r2-connection.md', reason: '要貼進 experiments/t4/README.md 的原文' },
   { file: 'docs/tasks/docs-architecture.md', target: 'decisions.md#d-141-文件架構入口只放狀態同一類資訊只維護一份', reason: 'roadmap 已完成那一列的範例，以 docs/ 為基準' },
   {
-    file: 'apps/Cards/docs/card-rules/elementary-social.md', target: '../../Claude Codex Discussion/2026-11-02-elementary-social-trial-fixes.md',
-    reason: '送給 AI 的部分不改（FROZEN_RULES），這份討論稿第二步 B 搬到 apps/Cards/docs/，搬家前的位置也找不到；下次改版時改連結',
+    file: 'apps/Cards/docs/card-rules/core.md', target: '../../../../../docs/decisions.md#d-253-北極星理解知識全貌更輕鬆地學會不貼近每一份考卷',
+    reason: '送給 AI 的部分和 next/core.md 逐字相同（D-259，外掛測試釘住雜湊），連結照 next/ 的位置寫；next/ 改成不用相對連結或下次複製時一起改',
+  },
+  {
+    file: 'apps/Cards/docs/card-rules/elementary-social-v0.9.md', target: '../../Claude Codex Discussion/2026-11-02-elementary-social-trial-fixes.md',
+    reason: '送給 AI 的部分不改（FROZEN_RULES），這份討論稿第二步 B 搬到 apps/Cards/docs/，搬家前的位置也找不到；v0.9 只給加深用（D-259），加深換掉時一起拿掉',
   },
 ];
 
@@ -86,7 +90,7 @@ export const FROZEN_RULES = {
   before: 'docs/card-rules/',
   marker: '<!-- 以下送給 AI -->',
   links: {
-    'apps/Cards/docs/card-rules/elementary-social.md': ['../../experiments/t4/arch/短規則.md', '../../experiments/t4/arch/第二輪/判斷邊界.md', '../../experiments/t4/arch/第二輪/五步.md', '../../experiments/t4/arch/第二輪/格式.md', '../decisions.md'],
+    'apps/Cards/docs/card-rules/elementary-social-v0.9.md': ['../../experiments/t4/arch/短規則.md', '../../experiments/t4/arch/第二輪/判斷邊界.md', '../../experiments/t4/arch/第二輪/五步.md', '../../experiments/t4/arch/第二輪/格式.md', '../decisions.md'],
     'apps/Cards/docs/card-rules/english.md': ['../decisions.md'],
   } as Record<string, string[]>,
 };

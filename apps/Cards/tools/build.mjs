@@ -5,7 +5,7 @@ import { realpathSync } from 'node:fs';
 import { mkdir, readFile, writeFile, readdir, rm } from 'node:fs/promises';
 import { dirname, join, resolve, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { RULE_SUBJECTS, ruleText } from '../src/core/ai/index.ts';
+import { RULE_SUBJECTS, ruleSets, ruleText } from '../src/core/ai/index.ts';
 
 const defaultRoot = fileURLToPath(new URL('../', import.meta.url));
 /**
@@ -74,7 +74,7 @@ export async function buildVersion(root = defaultRoot) {
 
 /** AI 製卡的規則檔（tasks/ai-cards-mvp.md §1）：表上每一份，repo 根目錄算的路徑，不重複。測試的暫存專案要一起複製。 */
 export function ruleFiles() {
-  return [...new Set(RULE_SUBJECTS.flatMap(subject => subject.files.map(file => file.path)))];
+  return [...new Set(RULE_SUBJECTS.flatMap(subject => ruleSets(subject).flatMap(set => set.files.map(file => file.path))))];
 }
 
 /**
@@ -84,13 +84,14 @@ export function ruleFiles() {
  */
 export async function embedRules(rulesRoot = resolve(defaultRoot, RULES_FROM_ROOT)) {
   const rules = {};
-  for (const subject of RULE_SUBJECTS) {
-    rules[subject.key] = [];
-    for (const file of subject.files) {
+  // 加深另寫規則的科目多一組，鍵是 key 接 DEEPEN_KEY（rules.ts 的 deepenRulesOf 照這個讀）。
+  for (const { key, files } of RULE_SUBJECTS.flatMap(ruleSets)) {
+    rules[key] = [];
+    for (const file of files) {
       let raw;
       try { raw = await readFile(resolve(rulesRoot, file.path), 'utf8'); } catch (error) { throw Error(`AI 製卡的規則檔讀不到：${file.path}`, { cause: error }); }
       const text = ruleText(raw, file);
-      rules[subject.key].push({ name: file.name, version: file.version, text, sha256: createHash('sha256').update(text, 'utf8').digest('hex') });
+      rules[key].push({ name: file.name, version: file.version, text, sha256: createHash('sha256').update(text, 'utf8').digest('hex') });
     }
   }
   return rules;

@@ -36,8 +36,8 @@ const part = (rule: EmbeddedRule): PromptPart => ({ name: rule.name, version: ru
 const embed = (name: string, version: string, text: string): EmbeddedRule => ({ name, version, text, sha256: sha256Hex(text) });
 
 /** 外掛來源的規則：工作樹的規則檔（凍結時另外確認這些檔沒有沒 commit 的修改）。 */
-function pluginRules(subject: RuleSubject, root = REPO_ROOT): EmbeddedRule[] {
-  return subject.files.map(file => embed(file.name, file.version, ruleText(readFileSync(join(root, file.path), 'utf8'), file)));
+function pluginRules(subject: RuleSubject, root = REPO_ROOT, files = subject.files): EmbeddedRule[] {
+  return files.map(file => embed(file.name, file.version, ruleText(readFileSync(join(root, file.path), 'utf8'), file)));
 }
 
 /** 只送 `<!-- 以下送給 AI -->` 以下、到第一個 `<!-- 以下只在…送 -->` 為止（候選規則 README〈檔案與組法〉）。 */
@@ -83,7 +83,9 @@ export function deepenRulesFor(group: Pick<Group, 'name' | 'steps' | 'deepenRule
   }
   const source = group.steps.find(step => step.deck)?.rules;
   if (source?.kind !== 'plugin') throw Error(`組「${group.name}」沒有加深規則`);
-  return pluginRules(subjectOf(source.subject), root);
+  // 加深另寫規則的科目（三層的社會加深照舊，D-259）送加深那一組，和外掛相同。
+  const subject = subjectOf(source.subject);
+  return pluginRules(subject, root, subject.deepen ?? subject.files);
 }
 
 /** 規則加任務段，和外掛同樣的接法（buildPrompt：部分之間空一行）。 */
@@ -140,12 +142,14 @@ export function buildFor(source: RuleSource, input: PromptInput): BuiltPrompt {
     const prompt = buildPrompt(form, subject, pluginRules(subject, root), existing, words);
     return { text: prompt.text, parts: prompt.parts.slice(0, -1).map(each => ({ name: each.name, version: each.version, chars: charsOf(each.text), sha256: each.sha256 })), rulesChars: prompt.parts.slice(0, -1).reduce((sum, each) => sum + charsOf(each.text), 0), pending: [] };
   }
+  // 檔案與自備來源的任務段從「外掛原本的寫法」改起（next/README〈任務段〉）：三層核心的科目（社會，D-259）先當成不是，選項才找得到錨點（L2 F1）。
+  const base = { ...subject, core: false };
   if (source.kind === 'files') {
-    const task = applyTaskOptions(taskSection(form, subject, existing, words), source.task, { subject, existing });
+    const task = applyTaskOptions(taskSection(form, base, existing, words), source.task, { subject: base, existing });
     return assemble(commitRules(source.commit, source.files, root), task);
   }
   const file = source.files[lesson.code];
-  const task = taskSection(form, subject, existing, words);
+  const task = taskSection(form, base, existing, words);
   return expandOwn(readFileSync(join(input.testFolder, '提示', file), 'utf8'), `提示/${file}`, { task, list: listLines(task) });
 }
 

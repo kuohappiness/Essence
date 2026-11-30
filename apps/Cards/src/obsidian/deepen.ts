@@ -1,5 +1,5 @@
 import {
-  baselineOf, beginDeepen, buildDeepenPrompt, chooseBase, composeBatch, deepenPending, deepenRow, deepenTargets, directJob, goneTargets, inspectDeepen, latestMap, ownSnapshots, readDeepenJobs, readSkips, readSnapshot, remindOf, RULE_SUBJECTS, skipFor, runDeepen, settleUnclear, sha256Hex, stamp, unitSiblings,
+  baselineOf, beginDeepen, buildDeepenPrompt, chooseBase, composeBatch, deepenPending, deepenRulesOf, deepenRow, deepenTargets, directJob, goneTargets, inspectDeepen, latestMap, ownSnapshots, readDeepenJobs, readSkips, readSnapshot, remindOf, RULE_SUBJECTS, skipFor, runDeepen, settleUnclear, sha256Hex, stamp, unitSiblings,
 } from '../core/ai/index.ts';
 import type { CardForm, Purpose, DeepenInspection, DeepenJob, DeepenResult, DeepenRow, DeepenStop, DirectEvidence, EmbeddedRules, SentFile, SnapshotInfo } from '../core/ai/index.ts';
 import { directRequest, evidenceOf, failureLog, materialProblem, providerName, providerProblem, sendDirect, sendingLine, sentFiles } from '../core/connect/index.ts';
@@ -345,7 +345,7 @@ export function createDeepen(deps: DeepenDeps) {
         const at = deps.now();
         const map = latestMap(snapshots, at.ms)?.map ?? null;
         const prompt = buildDeepenPrompt({ form: made.form, subject, targets, siblings, map, gone: goneTargets(snapshots, ids),
-          words: subject.subject === '英文' ? state.aiWords(subject.subject, made.form.term) : null }, deps.rules[made.key]);
+          words: subject.subject === '英文' ? state.aiWords(subject.subject, made.form.term) : null }, deepenRulesOf(deps.rules, made.key));
         const job: DeepenJob = {
           kind: 'deepen', id: newId(deps.random ?? Math.random, new Set(jobs.map(each => each.id)), { letterFirst: true }), copiedAt: stamp(at.ms, at.offset), copiedMs: at.ms,
           deck: path, ids: [...ids], baseSha, form: made.form, subject: { key: subject.key, label: subject.label, subject: subject.subject, r3: subject.r3 },
