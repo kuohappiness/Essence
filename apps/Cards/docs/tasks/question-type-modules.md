@@ -1,6 +1,6 @@
 # 題型模組：照形式分、每一科通用（給 Claude，L2 在本機）
 
-狀態：實作中｜下一步：第 A 步（PR #56，2026-11-26，`ff848530`）與[句子排序好幾種順序都算對](sentence-order-alternatives.md)（D-238，PR #73，2026-11-27，`8433d5f6`）已合併；[配對與單選](matching-single-choice.md)第 1 段已合併（PR #117，2026-11-28，`bad3e103`），[第 2 段連連看](matching-many.md)已合併（PR #138，2026-11-29，`a0110889`，iPhone 實機併 0.7.0），之後照使用者同意的先後做第 C 步 → 第 B 步（使用者 2026-11-30：「完成"題型模組這串還剩兩步"」「以上做完的都併入0.7.0」；第 C 步實作中）；§6 四題使用者 2026-11-27 都回了（第 1 題寫成 [D-243](../../../../docs/decisions.md#d-243-好幾題的排序各科都用點的)、第 3 題寫成 [D-248](../../../../docs/decisions.md#d-248-排序是自己一種題型)）｜等誰：Codex、Claude
+狀態：實作中｜下一步：第 A 步（PR #56，2026-11-26，`ff848530`）與[句子排序好幾種順序都算對](sentence-order-alternatives.md)（D-238，PR #73，2026-11-27，`8433d5f6`）已合併；[配對與單選](matching-single-choice.md)第 1 段已合併（PR #117，2026-11-28，`bad3e103`），[第 2 段連連看](matching-many.md)已合併（PR #138，2026-11-29，`a0110889`，iPhone 實機併 0.7.0），之後照使用者同意的先後做第 C 步 → 第 B 步（使用者 2026-11-30：「完成"題型模組這串還剩兩步"」「以上做完的都併入0.7.0」）；第 C 步已實作、差分沒有差異（〈結果〉〈第 C 步〉），等 [L2](<../Claude Codex Discussion/2026-11-30-visible-text-l2.md>) 與兩個 vault 的 `compare-versions`；第 B 步等[格式查核](question-type-modules-format-review.md)；§6 四題使用者 2026-11-27 都回了（第 1 題寫成 [D-243](../../../../docs/decisions.md#d-243-好幾題的排序各科都用點的)、第 3 題寫成 [D-248](../../../../docs/decisions.md#d-248-排序是自己一種題型)）｜等誰：使用者、Codex
 
 來自：使用者 2026-11-25：「我要做的不是每一科目不同的題型，是一個通用模組，例如每一科都有填空題，配對題，單選題等等」「現在做，進0.7.0」；[題型模組規劃稿](<../Claude Codex Discussion/2026-11-25-question-type-modules.md>)（第 2 版，Fable 5.2 xhigh 第一輪審過）的 §2、§5 第 1、2 段。
 
@@ -848,3 +848,37 @@ Fable 5.2 xhigh，2026-11-25，只核對第 3 版（`fca61ca7`）有沒有把 G1
 **合併**：使用者 2026-11-26 同意，PR #56 合併進 `main`（`ff848530`）。
 
 延後的測試：iPhone 實機（觸控、字鍵大小）併進 0.7.0 那一次，記在[技術債表](../backlog.md#技術債)的「補測：題型模組第 A 步的 iPhone 畫面」。
+
+### 第 C 步（分支 `claude/project-thread-vpoerm`，基準 `db52909d`）
+
+**commit**（每一個都過 hook 的完整檢查：型別、lint、knip、全部測試）：
+
+1. `527243b1` 去格式一處（§3-2）：新增 `src/core/deck/visible.ts`，開頭兩張規格表；十幾處改用它（`kinds/` 的比較卡、多音字、句子排序、接句、打字、單選、配對，`base-form.ts`、`typed-answer.ts`、`review/english.ts`、`review/extras.ts`、`core/ai/check.ts`、`core/ai/prompt.ts`）。新增 `tests/visible.test.ts`：規格表每一格一個字面的例子、多音字 L2 四輪與英文 R6 的回歸、掃描測試。
+2. `0d9b6105` 規格表補「`_` 前面接字、後面接字」兩列與 `snake_case_ x`：下面第 3 個故意寫錯的版本，原本只有差分抓得到，現有測試全過。
+
+**和 §3-2 不一樣的地方**（實作者自己選的，L2 請求列為先看）：
+
+- `visibleText(text, use)` 照用法分 `blanks`（數空格，原本的 `visibleOf`）、`starts`（句首，原本 `kinds/order.ts` 的 `visibleText`）、`speech`（朗讀，原本 `english.ts` 的 `plain`）三種，不是 `{ marks: 'keep' | 'drop' }`。句首與朗讀照合併前各自的寫法，**§3-3〈可以不一樣〉一項都沒採用**（D-207 修法先收窄）：差分要求逐字相同，所以句首的三種類別沒有發生，§3-4 平台事實表第二列不用在 Windows 看。改成同一套的寫法記在 [backlog〈技術債〉](../backlog.md#技術債)。
+- `stripEmphasis(text, preset)` 用六組有名字的設定：`paired`（`pickKey`、`unbold`、多音字句）、`marks`（`mentions`、`foldPick`、朗讀的填空句）、`bold`（`check.ts` 三處、`single.ts` 選項開頭）、`typed`（打字答案）、`block`（詞塊）、`wrapped`（`splitName` 整個字的粗體）。每一組是原本的 regex 串，沒有由「哪幾種記號、要不要成對、看不看字界」組出來：組出來的 regex 先後、旗標不一定和原本一樣，又要再證一次，換來的只是少寫幾行。
+- `plainOr(text, kind)` 四種：`block`、`sentence`、`couplet`、`extras`；`extras` 回傳整段簡單格式拿掉後的字，只用來判斷。多音字句的換行與清單記號仍在 `polyphone.ts`（不是去格式）。
+- `compareKey(text, { stem, unpaired })`：`stem` 是原本的 `choiceStem`，`unpaired` 是 AI 草稿的 `foldPick`（§3-1 表的第二列，不成對的也拿；`[\s　]` 和 `\s` 相同、`codePointAt` 和 `charCodeAt` 在這一段相同，差分量過）。
+- `countBlanks` 留在 `kinds/shared.ts` 改用 `visibleText(…, 'blanks')`（字元參照當成 `＿` 是數空格的事）；`foldWidth`、`withoutComments` 搬進 `visible.ts`。
+
+**匯出清單**（`boundaries.test.ts`，§3-5）：多 `compareKey`、`plainOr`、`stripEmphasis`、`visibleText`；少 `pickKey`、`choiceStem`（`compareKey` 取代）；`withoutComments` 照舊匯出，改從 `visible.ts`。`question-types.ts` 不再轉出 `pickKey`、`unbold`、`choiceStem`。
+
+**改到的測試**：只有 `boundaries.test.ts` 的匯出清單；其他測試一字不改通過。
+
+**ESLint 的基準**：lookbehind 兩筆（詞塊的 `_`、補充分行的 `SIMPLE`）跟著 regex 從 `kinds/order.ts`、`review/extras.ts` 搬到 `visible.ts`，總數仍是 13。
+
+**掃描測試**（§3-5）：`src/` 裡 `.replace`、`.replaceAll` 的第一個參數（regex、字串，或同一檔的 regex 常數）含 `\*`、`==`、`__`、`%%`、`\[`、`~~`、反引號或剛好是 `**` 的，只能在 `visible.ts` 或允許清單；允許清單 13 項各寫原因（遮住程式碼或連結但長度不變的、送給 AI 的圖、連結的路徑與搬檔、AI 回覆的引用、清單符號、通知裡的名字、開發命令），沒用到的項目也報錯。
+
+**差分**（腳本不進 repo；舊版從基準 `db52909d` 的 worktree 載入，內部函式在暫存副本的檔尾加 `export`；比 JSON，鍵的順序也要相同）：
+
+- **錄下的輸入**：基準的測試加上記錄後跑一輪（3,550 個測試，3,546 個通過、4 個略過），錄到 `parseDeck` 68,685 次、`check` 1,906 次，去掉重複後 14,654 份與 988 份。
+- **函式層級**（不變量 2～5 與其他用法）：片段層級的產生器 20,000 筆（§3-3 列的每一種片段，成對的強調可以套一層），加上七種針對少見分支的產生器各 2,000 筆（括號開頭的文法點、整個字的粗體、好幾個打字答案、會切的接句、英文句子接中文、冒號分行、詞塊的底線與星號），加上錄下的卡組逐行切出的字串與兩份 L2 的例子 23,533 筆，共 57,533 筆；每筆比 29 種：`compareKey` 和 `pickKey`、`choiceStem`、`foldPick`，六組 `stripEmphasis` 和原本的寫法，`typedAnswer`（兩種標籤）、`mentions`、`pairWordOf`、`readTyping`、`visibleText` 三種、`countBlanks`、`splitName`、`membersOf`、`plainOr` 四種、多音字的 `plainSentence`、補充的 `anchorBreak`、`splitTranslation`、`englishParts`，AI 草稿的 `leaks`、`allOrNone`、`asksWhichOf`。
+- **`parseDeck` 層級**（不變量 1、6；詞塊與句首從這裡進去）：錄下的 14,654 份，加上 11 種卡組產生器（句子排序兩種、多音字兩種、比較卡、接句兩種、文法、變化與英翻中、單選、翻面與填空）各 5,000 份，加上 L2 的例子放進句子排序與多音字 76 份，共 69,730 份；每份比 `parseDeck` 的整個結果（`targets`、`problems`、每一題的指紋），每個目標的 `learnedWord`、`baseForm`、`typedHint`，和同一份文字的 AI 草稿 `check`。另比錄下的 `check` 988 份。
+- **結果：沒有差異。**
+- **每個分支走到的筆數**（§3-3 要每個至少 200）：`pickKey` 拿掉成對的記號 17,387、有不成對的記號 10,910；`choiceStem` 拿掉註解 8,296、NFKC 改到全形以外的字 8,773、併連續底線 10,739；`countBlanks` 有連結或嵌入 11,959、有 HTML 3,409、字元參照算成空格 1,518、兩格以上 1,758；`typedAnswer` 好幾個答案 1,406、因漢字無效 24,422、整格無效 21,302、拿掉記號 15,220；文法點寫在題目開頭 2,134；`splitName` 整個字的粗體 1,632；詞塊收了又拿掉記號 3,968、不收 27,665、底線前後接字 5,589；多音字句是純文字 21,957；接句會切 19,157；補充是簡單格式 7,585、分成兩行 242；朗讀拿掉了記號或連結 30,764。卡組認成句子排序 594（第一格句首 true 229、false 369）、多音字 1,317、比較卡 3,668、接句 6,044（切成好幾句 911）、文法或變化 5,240、單選 1,058。
+- **故意寫錯的版本**（各跑一次，產生器每種 3,000 筆，不 commit）：① `compareKey` 連不成對的 `**`、`==` 也拿 → 9 種、5,402 處不同（`parseDeck` 149 處）；② `countBlanks` 不認字元參照 → 285 處（`parseDeck` 78）；③ 詞塊的 `_` 不看前面接不接字 → 9 處（只有函式層級；規格表因此補兩列，見 commit 2）；④ 句首不拿反引號 → 892 處（`parseDeck` 2）；⑤ 補充分行不認 `~~` → 71 處。
+
+**沒跑的**：兩個正式 vault 的 `compare-versions`（L2 之後在使用者的電腦跑）；畫面沒有改，Windows 與 iPhone 都不用看。
