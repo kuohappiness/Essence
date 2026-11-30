@@ -519,7 +519,7 @@ void test('R10 打字卡第 1 步拼錯、第 2 步拼對後改評分兩次：�
   await h.state.flush();
   const raw = h.log().map(line => JSON.parse(line) as Record<string, unknown>);
   assert.equal(raw.length, 5);
-  for (const i of [0, 2, 4]) assert.deepEqual([raw[i].lt, raw[i].typed, raw[i].retry], ['z1', 'wrong', 'right'], '第 ' + String(i + 1) + ' 行');
+  for (const i of [0, 2, 4]) assert.deepEqual([raw[i].lt, raw[i].typed, raw[i].input, raw[i].retry], ['z1', 'wrong', 'made up my mind', 'right'], '第 ' + String(i + 1) + ' 行');
   assert.deepEqual(raw.map(line => line.r ?? 'undo'), ['near', 'undo', 'miss', 'undo', 'near']);
   assert.deepEqual([raw[1].undo, raw[3].undo], [raw[0].t, raw[2].t]);
   // 增量（state 的 history）與全量（重新 mergeHistory）都只剩最後一筆有效的作答。

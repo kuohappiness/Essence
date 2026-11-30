@@ -9,7 +9,7 @@ export function encodeEntry(t: string, entry: NewEntry): string {
   if ('set' in entry) {
     return JSON.stringify({ t, set: entry.set, ...('deck' in entry ? { deck: entry.deck } : 'lt' in entry ? { lt: entry.lt } : {}), val: entry.val });
   }
-  // 欄位順序 t, lt, r, v, typed, input, cell, pick, retry, also, with, src（syntax.md §5、tasks/question-type-seam.md §4、D-204）。
+  // 欄位順序 t, lt, r, v, typed, input, cell, pick, retry, also, with, src（syntax.md §5、tasks/question-type-seam.md §4、D-204、tasks/typed-wrong-input.md §2）。
   return JSON.stringify({ t, lt: entry.lt, r: entry.r, ...('v' in entry ? { v: entry.v } : {}),
     ...('typed' in entry && entry.typed ? { typed: entry.typed } : {}),
     ...('input' in entry && entry.input !== undefined ? { input: entry.input } : {}),

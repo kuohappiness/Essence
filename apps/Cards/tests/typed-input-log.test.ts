@@ -90,7 +90,7 @@ void test('驗收 6：parseLine 讀有 input 的行，和沒有 input 的同一�
 void test('驗收 7：寫入前擋下不合契約的 input，檔案不多一行', async t => {
   const h = await setup(t, { [P]: GRAMMAR });
   const base = { lt: 'grammr', r: 'near', v: 'a1b2c3d4' } as const;
-    const bad: NewEntry[] = [
+  const bad: NewEntry[] = [
     { ...base, r: 'good', typed: 'right', input: 'knew' },
     { ...base, r: 'miss', typed: 'skip', input: 'knew', retry: 'skip' },
     { ...base, input: 'knew' },
