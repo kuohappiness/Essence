@@ -144,9 +144,14 @@ void test('例子比對的雜訊（§7 P4 第二次）：全是功能字的單�
   const han = library({ B: { rubric: rubric(['R1', '過去式、照顧'], ['R2', '過去式；照顧'], ['R3', '過去式 照顧']) } });
   // 「過去式」也寫在第 1 行的說明裡（規則自己的用語）→ 不算；「照顧」只在例子裡 → 算。
   assert.deepEqual(run(han, [source('說明過去式怎麼考。\n- 寫成「過去式」或「照顧」')]).map(hit => [hit.line, hit.span]), [[6, '照顧']]);
-  // 4 個字以上不受影響：說明裡寫了也照樣比。
-  const long = library({ C: { rubric: rubric(['R1', '體積與密度']) } });
-  assert.deepEqual(run(long, [source('說明體積與密度怎麼考。\n- 寫成「體積與密度」')]).map(hit => [hit.line, hit.span]), [[6, '體積與密度']]);
+  // 4 個字以上：只有一份檔的說明寫到 → 照樣比；兩份以上的檔的說明都用（規則與評分表的共通用語，§7 P4 第三次）→ 背景。
+  const long = library({ C: { rubric: rubric(['R1', '體積與密度'], ['R2', '已有目標']) } });
+  const one = source('說明體積與密度怎麼考，已有目標怎麼用。\n- 寫成「體積與密度」「已有目標」');
+  assert.deepEqual(run(long, [one]).map(hit => [hit.line, hit.span]), [[6, '體積與密度'], [6, '已有目標']]);
+  assert.deepEqual(run(long, [one, source('評分時先看已有目標。', 'template.md')]).map(hit => [hit.line, hit.span]), [[6, '體積與密度']]);
+  // 英文的記號與所有格代名詞也是功能字。
+  const marks = library({ D: { rubric: rubric(['R1', "one's", 'v-ing'], ['R2', 'someone', 'something']) } });
+  assert.deepEqual(run(marks, [source("- make up one's mind; enjoy v-ing; ask someone something")]), []);
 });
 
 void test('例子比對：檔頭（送給 AI 的標記之前）不比；保護字會比到；評分表每一版都比；用過的課不比、當背景；還封存著人評批的用過的課不當背景（G1）', () => {

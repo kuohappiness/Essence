@@ -26,7 +26,7 @@ const EXAMPLE_LIMITS = {
 } as const;
 
 /**
- * 英文的功能字（代名詞、冠詞、be 動詞與助動詞、介系詞、連接詞等）：全由這些字組成的單字、片語與 3 個字不比（§7 P4 第二次：
+ * 英文的功能字（代名詞、冠詞、be 動詞與助動詞、介系詞、連接詞等，加上 `v-ing`、`sth` 這種文法記號）：全由這些字組成的單字、片語與 3 個字不比（§7 P4 第二次：
  * `have`、`would`、`one of the` 這種到處都有的字撞到一大片，不是那一課的內容）。
  */
 const FUNCTION_WORDS = new Set(`a an the this that these those i me my mine you your yours he him his she her hers it its we us our ours they them their theirs
@@ -35,6 +35,7 @@ am is are was were be been being do does did done doing have has had having will
 to of in on at by for with from about into onto over under up down out off through after before since until than as like
 and or but so if then because while when where what which who whom whose why how there here
 not no yes all any some each every both either neither none much many more most very too also just only even still
+one's someone somebody something anyone anything everyone everything sb sth v-ing v-ed to-v ving
 isn't aren't wasn't weren't don't doesn't didn't haven't hasn't hadn't won't wouldn't can't couldn't shouldn't i'm you're he's she's it's we're they're`.split(/\s+/));
 const allFunction = (words: readonly string[]): boolean => words.every(word => FUNCTION_WORDS.has(word));
 
@@ -246,17 +247,26 @@ function exampleFragments(lines: readonly { text: string }[]): { fragments: stri
 }
 
 /**
- * 規則自己的說明文字（例子段落以外）裡的 2～3 個漢字詞：文法用語、評分表用語這種規則自己會用的詞，不算那一課的內容（§7 P4 第二次）。
- * 只當短的漢字詞的背景；4 個字以上照樣比。
+ * 規則自己的說明文字（例子段落以外）裡的漢字詞，當背景（§7 P4 第二、三次）：文法用語、評分表用語這種規則自己會用的詞，不算那一課的內容。
+ * 2～3 個字的：任何一份來源的說明寫到就算。4 個字以上的：兩份以上的來源的說明都用（「學習目標」「已有目標」這種共通用語）才算，
+ * 只有一份檔的說明順帶寫到的那一課的詞照樣比。
  */
-function proseBackground(sources: readonly ExampleSource[]): Set<string> {
-  const out = new Set<string>();
+function proseBackground(sources: readonly ExampleSource[]): { short: Set<string>; long: Set<string> } {
+  const short = new Set<string>();
+  const files = new Map<string, Set<string>>();
   for (const source of sources) {
     for (const text of exampleFragments(source.lines).prose) {
-      for (const run of hanRuns(text)) for (const n of HAN_SIZES.filter(size => size < EXAMPLE_LIMITS.hanLong)) for (const gram of grams(run, n, '')) out.add(gram);
+      for (const run of hanRuns(text)) {
+        for (const n of HAN_SIZES) {
+          for (const gram of grams(run, n, '')) {
+            if (n < EXAMPLE_LIMITS.hanLong) short.add(gram);
+            else files.set(gram, (files.get(gram) ?? new Set()).add(source.name));
+          }
+        }
+      }
     }
   }
-  return out;
+  return { short, long: new Set([...files].filter(([, names]) => names.size >= 2).map(([gram]) => gram)) };
 }
 
 /** 標出撞到的位置，相鄰或重疊的併成一段（§3-2 第 4 點）；回傳每一段的字與第一個撞到的出處。 */
@@ -309,7 +319,7 @@ export function compareExamples(sources: readonly ExampleSource[], guards: reado
           for (const n of HAN_SIZES) {
             grams(run, n, '').forEach((gram, at) => {
               const where = sets.h.get(n)!.get(gram);
-              if (where !== undefined && !bg.h.has(gram) && (n >= EXAMPLE_LIMITS.hanLong || !prose.has(gram))) marks.push({ at, size: n, where });
+              if (where !== undefined && !bg.h.has(gram) && !(n < EXAMPLE_LIMITS.hanLong ? prose.short : prose.long).has(gram)) marks.push({ at, size: n, where });
             });
           }
           found.push(...spans(run, marks, ''));
