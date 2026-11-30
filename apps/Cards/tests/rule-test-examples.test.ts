@@ -135,7 +135,7 @@ void test('例子比對，中文：只比例子的段落；4 個漢字以上，�
   assert.deepEqual(hits.map(hit => [hit.lesson, hit.line, hit.span]), [['A', 6, '體積與密度的'], ['A', 7, '密度'], ['A', 10, '密度']]);
 });
 
-void test('例子比對：檔頭（送給 AI 的標記之前）不比；保護字會比到；用過的課不比、當背景；還封存著人評批的用過的課不當背景（G1）', () => {
+void test('例子比對：檔頭（送給 AI 的標記之前）不比；保護字會比到；評分表每一版都比；用過的課不比、當背景；還封存著人評批的用過的課不當背景（G1）', () => {
   const lib = library({
     A: { words: 'quintrex\n\nvorpal blade sings\n' },
     B: { rubric: rubric(['R1', 'snicker snack 與 vorpal blade sings']), usage: '- 2026-11-30 用過：調過\n' },
@@ -145,6 +145,9 @@ void test('例子比對：檔頭（送給 AI 的標記之前）不比；保護�
   // B 還有封存著的人評批：它的評分表不當背景，A 的保護字撞到照樣算。
   writeFileSync(join(lib, 'B', '使用紀錄.md'), '- 2026-11-30 用過：調過\n- 2026-12-05 人評「b1」切半：這一課 10 張，開發半 5、封存半 5，照目標整組分，分半 0123abcd\n');
   assert.deepEqual(run(lib, [header]).map(hit => [hit.lesson, hit.where, hit.span]), [['A', '保護字.txt 第 1 行', 'quintrex'], ['A', '保護字.txt 第 3 行', 'vorpal blade sings']]);
+  // 評分表的每一版都比：舊版才有的字照樣撞到。
+  const versions = library({ C: { rubric: rubric(['R1', 'zorblax']), rubricV2: rubric(['R1', 'snarkhunt']) } });
+  assert.deepEqual(run(versions, [source('- zorblax and snarkhunt')]).map(hit => [hit.where, hit.span]), [['評分表.md 列 R1', 'zorblax'], ['評分表 v2.md 列 R1', 'snarkhunt']]);
 });
 
 void test('停下的一行：課、出處、檔與行號、撞到的那一段，沒有受保護那一方的其他字', () => {
