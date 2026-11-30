@@ -1,3 +1,4 @@
+import { stripEmphasis, visibleText } from '../core/deck/index.ts';
 import type { Prompt } from '../core/deck/index.ts';
 import { typedKey } from '../core/study/index.ts';
 import type { Card } from '../core/study/index.ts';
@@ -12,21 +13,13 @@ const POS = /^(?:v|vt|vi|n|adj|adv|prep|conj|pron|aux|art|int|interj|num|pl|abbr
 /** 英文的一段可以含的字：拉丁字母、數字、空白、英文標點、全形底線。 */
 const ENGLISH_RUN = /[A-Za-z0-9＿][A-Za-z0-9＿ '’\-.,?!;:"()/]*/g;
 
-/** 拿掉 Markdown 的格式與連結記號，只留文字（朗讀用）。 */
-function plain(text: string): string {
-  return text
-    .replace(/!\[\[[^\]]*\]\]/g, ' ')
-    .replace(/\[\[([^\]|]*)(?:\|([^\]]*))?\]\]/g, (_m, target: string, alias?: string) => alias ?? target)
-    .replace(/\*\*|==|__|\*|`/g, '');
-}
-
 /**
- * 文字裡的英文段落，照出現的順序。一段是連續的英文字母、數字、英文標點與空白（含 ＿＿），前後空白去掉，
+ * 文字裡的英文段落，照出現的順序（先照朗讀拿掉格式與連結記號，visibleText speech）。一段是連續的英文字母、數字、英文標點與空白（含 ＿＿），前後空白去掉，
  * 尾端沒有英文字的標點不算；只有詞性縮寫（例如 `v.`）或沒有兩個字母以上的字，不算一段英文。
  */
 export function englishParts(text: string): string[] {
   const parts: string[] = [];
-  for (const match of plain(text).matchAll(ENGLISH_RUN)) {
+  for (const match of visibleText(text, 'speech').matchAll(ENGLISH_RUN)) {
     const segment = match[0].trim().replace(/^[.,?!;:"()/'’\-]+/, '');
     const words = segment.split(/\s+/).filter(Boolean);
     const real = words.filter(word => !POS.test(word) && /[A-Za-z]{2,}/.test(word));
@@ -84,7 +77,7 @@ const dropUnlessBlank = (match: string, inner: string): string => BLANK.test(inn
 export function typedSentence(card: Card, answer: string): string | null {
   const question = questionOf(card.prompt);
   if (card.target.kind?.id !== 'typing') return fillBlank(question, answer);
-  const bare = question.replace(/\*\*|==/g, '').replace(LABEL, dropUnlessBlank).replace(HINT, dropUnlessBlank);
+  const bare = stripEmphasis(question, 'marks').replace(LABEL, dropUnlessBlank).replace(HINT, dropUnlessBlank);
   return fillBlank(bare, answer);
 }
 

@@ -12,9 +12,9 @@ import type { Deck, Kind, KindId, Target } from './types.ts';
 // 認法照卡型拆在 kinds/，一種卡型一個檔（題型模組任務說明 §1-3）；這裡放認的先後與需要的版本，parse.ts 只經過 readKind 呼叫題目階段的認法。
 
 export { typedAnswer } from './typed-answer.ts';
-export { blanksIn, pickKey, unbold } from './kinds/shared.ts';
+export { blanksIn } from './kinds/shared.ts';
 export { pickWord } from './kinds/group.ts';
-export { choiceProblems, choiceStem } from './kinds/polyphone.ts';
+export { choiceProblems } from './kinds/polyphone.ts';
 export { mentions, pairWordOf, readTyping } from './kinds/typing.ts';
 export { ALT_LIKE, altMentions, movingTails, otherSentences, shownTails } from './kinds/order.ts';
 export { hasOptionSeparator } from './kinds/single.ts';

@@ -1,4 +1,5 @@
 import type { ProblemCode } from './types.ts';
+import { stripEmphasis } from './visible.ts';
 
 interface TypedAnswer {
   /** 比對用的答案；不能當打字答案、不拆開時是 null。 */
@@ -15,7 +16,7 @@ interface TypedAnswer {
 export function typedAnswer(answer: string, label = '中翻英'): TypedAnswer {
   const invalid = { code: 'typed-answer-invalid', message: label + '的答案只能是單行英文單字或片語，好幾個答案用 | 分開；不能有換行、連結、程式碼或公式', level: 'error' } as const;
   if (/[\r\n`$[\]<>｜]|\\\||https?:\/\//i.test(answer)) return { typed: null, problem: invalid };
-  const typed = answer.split('|').map(part => part.replace(/\*\*|\*|_|==/g, '').trim());
+  const typed = answer.split('|').map(part => stripEmphasis(part, 'typed').trim());
   if (typed.some(part => !part || /\p{Script=Han}/u.test(part))) return { typed, problem: invalid };
   return { typed, problem: null };
 }

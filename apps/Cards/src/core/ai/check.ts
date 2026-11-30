@@ -2,7 +2,7 @@
 // §2-2 兩條規則、§2-3 名稱與 ID、§2-4 資料欄位、§2-5 出處、§2-6 題目、§2-9 草稿格式，加上製卡規則裡程式量得到的上限。
 // 分三級：錯誤＝程式會跳過那個學習目標或連結壞掉（§2-10）；不符＝程式讀得懂，但違反語法或製卡規則；提醒＝啟發式，要人看。
 // 只讀文字，不改任何東西。
-import { answerItems, blanksIn, choiceProblems, choiceStem, outsideSource, parseDeck, pickKey, readOptionLines, splitSourceItems, withoutComments } from '../deck/index.ts';
+import { answerItems, blanksIn, choiceProblems, compareKey, outsideSource, parseDeck, readOptionLines, splitSourceItems, stripEmphasis, withoutComments } from '../deck/index.ts';
 import type { Deck, Target as DeckTarget } from '../deck/index.ts';
 import { languageStats } from './language.ts';
 
@@ -185,7 +185,7 @@ const PICK_ENDING = /[\s）)](相似字|相似詞|比較)$/; // 結尾整段是�
 const PICK_ANCHOR = /^記憶錨點\s*[：:]/;
 /** 單選的選項行（syntax §2，D-249）：目標底下、和題目同一層，以全形的「選項：」開頭。 */
 const OPTIONS_LINE = /^選項：/;
-const foldPick = (s: string): string => s.replace(/\*\*|==/g, '').replace(/[！-～]/g, c => String.fromCodePoint(c.codePointAt(0)! - 0xFEE0)).replace(/[\s　]+/g, ' ').trim().toLowerCase();
+const foldPick = (s: string): string => compareKey(s, { unpaired: true });
 /** 整個答案出現在題目裡：英文看詞界（lend 在 blend 不算），片語要整段；中文要整個詞，單一漢字照預設〈相似字〉出現就算（喵喵叫）。 */
 function answerShown(question: string, answer: string): boolean {
   const a = foldPick(answer);
@@ -217,7 +217,7 @@ function checkChoice(deck: Deck, issue: Report, subject: string | undefined): vo
     if (subject === '國語') {
       const wrong = choice.options.filter(option => !BOPOMOFO.test(option.trim()));
       if (wrong.length) issue(line, '錯誤', 'choice-reading', `讀音照課本寫注音，聲調用 ˊ ˇ ˋ，輕聲的 ˙ 寫在前面：${wrong.join('、')}`);
-      if (!/^\p{Script=Han}$/u.test(choice.word.replaceAll('**', '').trim())) issue(line, '提醒', 'choice-word', `括號前面是一個字（現在是「${choice.word}」）`);
+      if (!/^\p{Script=Han}$/u.test(stripEmphasis(choice.word, 'bold').trim())) issue(line, '提醒', 'choice-word', `括號前面是一個字（現在是「${choice.word}」）`);
     }
     // 每個讀音幾句（畫面上同一句寫兩次的解析時就不認，一題就是一句）。
     const sentences = (option: number): number => choice.answers.filter(answer => answer === option).length;
@@ -229,7 +229,7 @@ function checkChoice(deck: Deck, issue: Report, subject: string | undefined): vo
     // 對到讀音的（已經去掉讀音和第一個冒號）兩個以上；接在後面的只看同一讀音的第二行（整行）三個以上（L2 R8）。
     // 寫在「記憶錨點」同一行的說明不是子項目，不看（L2 第二輪 5）。
     const colons = (text: string): number => text.split('：').length - 1;
-    const repeated = (text: string): boolean => text.includes('：') && choice.optionKeys.includes(pickKey(text.slice(0, text.indexOf('：'))));
+    const repeated = (text: string): boolean => text.includes('：') && choice.optionKeys.includes(compareKey(text.slice(0, text.indexOf('：'))));
     if (choice.anchors.some(anchor => anchor !== null && colons(anchor) >= 2) || choice.rest.some(text => repeated(text) && colons(text) >= 3)) issue(line, '提醒', 'choice-anchor-colon', '記憶錨點的子項目有三個以上全形冒號；常用詞裡不要再用全形冒號');
   }
 }
@@ -239,11 +239,11 @@ function checkChoice(deck: Deck, issue: Report, subject: string | undefined): vo
  * 只看名稱結尾是讀音的；和目的地原本的句子比在寫入時（existing.ts）。
  */
 function sameSentenceTwice(target: CheckedTarget, issue: Report): void {
-  if (!/(^|[\s）)])讀音$/.test(target.name.replaceAll('**', '').trim())) return;
-  const slot = target.questions.filter(q => q.kind === 'qa' && /\(_+\)/.test(choiceStem(q.front)));
+  if (!/(^|[\s）)])讀音$/.test(stripEmphasis(target.name, 'bold').trim())) return;
+  const slot = target.questions.filter(q => q.kind === 'qa' && /\(_+\)/.test(compareKey(q.front, { stem: true })));
   const answers = new Map<string, Set<string>>();
-  for (const q of slot) answers.set(choiceStem(q.front), (answers.get(choiceStem(q.front)) ?? new Set()).add(pickKey(q.back)));
-  for (const q of slot) if ((answers.get(choiceStem(q.front))?.size ?? 0) > 1) issue(q.line, '錯誤', 'choice-ambiguous', AMBIGUOUS);
+  for (const q of slot) answers.set(compareKey(q.front, { stem: true }), (answers.get(compareKey(q.front, { stem: true })) ?? new Set()).add(compareKey(q.back)));
+  for (const q of slot) if ((answers.get(compareKey(q.front, { stem: true }))?.size ?? 0) > 1) issue(q.line, '錯誤', 'choice-ambiguous', AMBIGUOUS);
 }
 
 /**
@@ -285,7 +285,7 @@ function checkPick(text: string, deck: Deck, issue: Report, subject?: string): v
     const body = anchor.replace(PICK_ANCHOR, '').trim();
     if (!/\*\*[^*]+\*\*/.test(body)) issue(line, '不符', 'pick-anchor-no-bold', '記憶錨點沒有粗體：差別在哪個部件要寫粗體（預設〈相似字〉）');
     const at = body.lastIndexOf('：');
-    const why = (at < 0 ? body : body.slice(0, at)).replaceAll('**', '');
+    const why = stripEmphasis(at < 0 ? body : body.slice(0, at), 'bold');
     if ([...why].length > 15) issue(line, '提醒', 'pick-anchor-long', `記憶錨點冒號前面 ${String([...why].length)} 字，約 15 字以內手機上才一行讀完`);
   }
   for (const members of groups.values()) {
@@ -302,20 +302,20 @@ const ALL_OR_NONE = /以上皆是|以上皆非/;
  * 讀成的選項有「以上皆是」「以上皆非」（§6）：照字鍵比對，局部加粗也算；註解解析時已經拿掉，不算（L2 第一輪 R5、第二輪 4）。
  * 本文、候選框、加進已有的框與寫進筆記前（existing.ts）共用。
  */
-export const allOrNone = (options: readonly string[]): boolean => options.some(option => ALL_OR_NONE.test(pickKey(option)));
+export const allOrNone = (options: readonly string[]): boolean => options.some(option => ALL_OR_NONE.test(compareKey(option)));
 /**
  * 點選作答的題目寫出這一題自己的答案（§7 再試一次，2026-11-28）：孩子不用想就點得對。比對同比較卡（全半形、大小寫、粗體不分）；
  * 一個字的答案常是別的詞的一部分，不算。寫到同一組別的選項不算（洩漏只算這一題自己的答案）。`%%` 註解孩子看不到，不算（L2 第二輪 5）。
  * 答案好幾個的（tasks/matching-many.md §7）：每一個答案都看，寫出其中一個就算。
  */
 export const leaks = (question: string, answer: string): boolean => {
-  const shown = pickKey(withoutComments(question));
-  return answerItems(answer).some(item => { const key = pickKey(item); return [...key].length > 1 && shown.includes(key); });
+  const shown = compareKey(withoutComments(question));
+  return answerItems(answer).some(item => { const key = compareKey(item); return [...key].length > 1 && shown.includes(key); });
 };
 const SINGLE_LEAK_WHY = '題目寫出了這一題自己的答案，孩子不用想就點得對：題目改寫這一類自己的特徵或例子';
 /** 一題的答案是全部的選項（tasks/matching-many.md §7）：孩子全放就對，學不到東西。照比對鍵比；草稿與寫進筆記前共用。 */
 export const takesAll = (answer: string, optionKeys: readonly string[]): boolean => {
-  const keys = new Set(answerItems(answer).map(pickKey));
+  const keys = new Set(answerItems(answer).map(item => compareKey(item)));
   return optionKeys.every(key => keys.has(key));
 };
 const ALL_ANSWERS_WHY = '這一題的答案是全部的選項，孩子全放就對、學不到東西：選項放這一組每一列的答案合起來，或改寫成一般問答';

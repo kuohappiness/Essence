@@ -2,6 +2,7 @@ import { maskInline, questionSyntax } from '../markdown.ts';
 import type { PoemOrder, Prompt, SentenceAlt, SentenceCells, SentenceOrder, Target } from '../types.ts';
 import { readGroup } from './group.ts';
 import type { PickReading } from './group.ts';
+import { plainOr, visibleText } from '../visible.ts';
 import { endingOf } from './shared.ts';
 
 // ── 全詩順序卡（D-187 第 3、10 點、D-204）：點選填空的一種，用填空寫，從名稱最後的「排序」認；和比較卡不互搶（比較卡的題目都是問答）。 ──
@@ -37,7 +38,7 @@ function sentenceCells(prompt: Prompt): SentenceCells | null {
   const { text, blanks } = prompt;
   const blocks = readBlocks(text, blanks);
   if (!blocks) return null;
-  const head = visibleText(text.slice(0, blanks[0].start)).replace(/[\s\p{Ps}\p{Pi}"'*_]+$/u, '');
+  const head = visibleText(text.slice(0, blanks[0].start), 'starts').replace(/[\s\p{Ps}\p{Pi}"'*_]+$/u, '');
   const starts = blocks.words.map((_, i) => i === 0 && OPENS.test(head));
   return { head: text.slice(0, blanks[0].start), words: blocks.words, tails: blocks.tails, starts };
 }
@@ -49,7 +50,7 @@ function sentenceCells(prompt: Prompt): SentenceCells | null {
 function readBlocks(text: string, blanks: readonly { start: number; end: number }[]): { words: string[]; tails: string[] } | null {
   if (blanks.length < 2) return null;
   // 詞塊是純文字（L2 R6 與第二輪）：成對的粗體、斜體拿掉，鍵、句首大寫與比對都照看得到的字；題目的指紋照原文。
-  const read = blanks.map(blank => plainBlock(text.slice(blank.start + 2, blank.end - 2)));
+  const read = blanks.map(blank => plainOr(text.slice(blank.start + 2, blank.end - 2), 'block'));
   if (read.some(word => word === null)) return null;
   const words = read as string[];
   const tails = blanks.map((blank, i) => text.slice(blank.end, blanks.at(i + 1)?.start ?? text.length));
@@ -64,16 +65,6 @@ function readBlocks(text: string, blanks: readonly { start: number; end: number 
   // 只有標點的格不是詞塊（`==?==`）：照原題型。
   if (words.some(word => !/[\p{L}\p{N}]/u.test(word))) return null;
   return { words, tails };
-}
-
-/**
- * 一格的詞塊（§4-3）：成對的 `**`、`*`、`__`、`_` 拿掉後剩下純文字；還有 Markdown 的記號（未成對的 `*`、`_`，連結、程式碼、公式、
- * 跳脫、字元參照）就是 null，這一題不是句子排序（L2 第二輪：不默默改字，`A_B` 和 `AB` 不會變成同一個鍵）。
- */
-function plainBlock(raw: string): string | null {
-  const text = raw.replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1').replace(/\*(.+?)\*/g, '$1')
-    .replace(/(?<![\p{L}\p{N}])_(.+?)_(?![\p{L}\p{N}])/gu, '$1').trim();
-  return /[*_[\]<>`$\\|~]|&#?\w+;/.test(text) ? null : text;
 }
 
 // ── 有另一種排法時畫面上的字（tasks/sentence-order-alternatives.md §5）：純函式，畫面只拿來用。 ──
@@ -116,17 +107,9 @@ export function otherSentences(order: SentenceShape, result: number, words: read
  * 題目第一格前面看得到的英文：最後一個中文或全形標點之後的字，開頭的結束括號與空白拿掉（半形的 `(用 because 合成一句) ` 不留 `) `）。
  */
 function sentenceLead(head: string): string {
-  const visible = visibleText(head);
+  const visible = visibleText(head, 'starts');
   const cut = [...visible.matchAll(/[\p{Script=Han}\u3000-\u303f\uff00-\uffef]/gu)].at(-1);
   return (cut ? visible.slice(cut.index + cut[0].length) : visible).replace(/^[\s\p{Pe}]+/u, '');
-}
-
-/** 題目文字看得到的樣子（判斷句首用，L2 第二輪）：連結換成顯示的字，格式記號拿掉。 */
-function visibleText(text: string): string {
-  return text
-    .replace(/!?\[\[([^\]|]*)(?:\|([^\]]*))?\]\]/g, (_m, target: string, alias?: string) => alias ?? target)
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/\*\*|==|__|`/g, '');
 }
 
 /**
@@ -185,7 +168,7 @@ const decoded = (text: string): string => text.replace(/&(?:#[xX]([0-9a-fA-F]+)|
  * - 最後是認不得的字元參照：看不出是不是引號，當成是（這一題只照題目那一行判）。
  */
 function opensFirstBlock(head: string): boolean {
-  const visible = decoded(visibleText(head)).replace(/\s+$/u, '');
+  const visible = decoded(visibleText(head, 'starts')).replace(/\s+$/u, '');
   if (/&#?[a-zA-Z0-9]+;$/.test(visible)) return true;
   const chars = [...visible];
   const last = chars.at(-1) ?? '';

@@ -1,3 +1,5 @@
+import { plainOr } from '../core/deck/index.ts';
+
 // 背面補充的名稱（syntax.md：「名稱：」開頭的子項目是背面補充，例如「例句：」「記憶錨點：」「詳解：」）。
 
 /** 名稱是一到六個字、不含空白與 Markdown 記號，後面緊接全形冒號。 */
@@ -47,13 +49,9 @@ export function anchorParts(anchor: string): { why: string; words: string | null
 const TRANSLATED = /^([*_=~`"'“(]*[A-Za-z][^\p{Script=Han}]*[.?!。？！]["'’”)*_=~`]*)\s*([*_=~`]*[\p{Script=Han}「『（][\s\S]*)$/u;
 /** 切分點可能落在裡面、或看不出範圍的結構：連結、HTML、網址、跳脫、數學式、註解。 */
 const STRUCTURE = /[[\]<>\\]|:\/\/|www\.|\$[\s\S]*\$|%%/;
-/** 完整的簡單格式：裡面沒有別的記號，頭尾不是空白（頭尾是空白的星號不是格式）。 */
-const SIMPLE = /(\*\*|\*|==|~~)(?=\S)[^*_=~`]+(?<=\S)\1|`[^`]+`/g;
-/** 拿掉簡單格式之後還剩下的記號。 */
-const LEFTOVER = /[*_`~]|==/;
-/** 這一段只有純文字加完整的簡單格式，括號也對得上。 */
+/** 這一段只有純文字加完整的簡單格式（plainOr extras：裡面沒有別的記號，頭尾不是空白），括號也對得上。 */
 function closed(text: string): boolean {
-  return !LEFTOVER.test(text.replace(SIMPLE, '')) && text.split('(').length === text.split(')').length;
+  return plainOr(text, 'extras') !== null && text.split('(').length === text.split(')').length;
 }
 /** 括號、引號的開頭與結尾：裡面的冒號不算分行的地方。 */
 const OPENERS = '（(「『【〔[';
