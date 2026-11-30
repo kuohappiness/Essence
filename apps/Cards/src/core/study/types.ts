@@ -45,7 +45,8 @@ export type NewEntry =
   // （D-121、D-115、syntax.md §5）。評分只看第 1 步；retry 只是證據，parseLine 不讀它。
   // pick、also、with：比較卡（tasks/question-type-seam.md §4）。pick 是對答案時那一格的字，第一次按「沒印象」是 null；also 是同一個目標的其他格。
   // 一列可以放好幾個的卡（tasks/matching-many.md §5〈紀錄〉）pick 是一個以上字串的清單，照孩子放的先後。
-  | { lt: string; r: Rating; v: string; typed?: 'right' | 'wrong' | 'skip'; cell?: number; pick?: PickWords; retry?: 'right' | 'wrong' | 'skip' | 'not-needed'; also?: readonly PickCell[]; with?: string; src?: 'check' }
+  // input：typed 是 wrong 時孩子第 1 步送出的原字，最多 INPUT_LIMIT 個 code point；只是證據，parseLine 不讀（D-256、tasks/typed-wrong-input.md §2）。
+  | { lt: string; r: Rating; v: string; typed?: 'right' | 'wrong' | 'skip'; input?: string; cell?: number; pick?: PickWords; retry?: 'right' | 'wrong' | 'skip' | 'not-needed'; also?: readonly PickCell[]; with?: string; src?: 'check' }
   | { lt: string; r: 'miss'; src: 'mistake' }
   | { undo: string }
   | { set: 'cap'; val: number }
