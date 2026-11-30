@@ -174,13 +174,17 @@ function backgroundOf(texts: readonly string[]): { e3: Set<string>; e2: Set<stri
   return bg;
 }
 
+/** 引出例子的字本身不是例子（§7 P4 第一次：括號、清單裡的「例如」和評分表常用的「例如」撞到）。 */
+const TRIGGERS = /例如|比如|像是|例：/g;
+
 /**
  * 中文的例子段落（§3-1）：每一行取出的片段。圍起來的程式碼區塊與行尾是「例子：」「範例：」「例如：」底下的清單整行算；
  * 其他行取行內程式碼、「」『』與全形括號裡的字，與「例如」「比如」「像是」「例：」之後到句號、分號或換行的字。
+ * 片段裡的這幾個觸發詞換成空白，不拿來比。
  */
 function exampleFragments(lines: readonly { text: string }[]): string[][] {
   let fence = false, list = false;
-  return lines.map(({ text }) => {
+  const raw = lines.map(({ text }) => {
     const trimmed = text.trim();
     if (/^(```|~~~)/.test(trimmed)) { fence = !fence; return []; }
     if (fence) return [text];
@@ -196,6 +200,7 @@ function exampleFragments(lines: readonly { text: string }[]): string[][] {
     if (/(例子|範例|例如)：$/.test(trimmed)) list = true;
     return fragments;
   });
+  return raw.map(fragments => fragments.map(fragment => fragment.replace(TRIGGERS, ' ')));
 }
 
 /** 標出撞到的位置，相鄰或重疊的併成一段（§3-2 第 4 點）；回傳每一段的字與第一個撞到的出處。 */
