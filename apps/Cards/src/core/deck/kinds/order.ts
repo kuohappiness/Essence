@@ -32,14 +32,14 @@ const FINAL = /[.?!]+$/;
 /** 英文句子的開頭（§4-6）：前面沒有字，或最後一個字是中文、全形標點。 */
 const OPENS = /(?:^|[\p{Script=Han}\u3000-\u303f\uff00-\uffef])$/u;
 
-/** 一題的格（§4-5、§4-6）；不到兩格、有一格沒有字（空的或只有標點）時是 null。 */
-function sentenceCells(prompt: Prompt): SentenceCells | null {
+/** 一題的格（§4-5、§4-6）；不到兩格、有一格沒有字（空的或只有標點）時是 null。句首只在英文的卡組標（題型模組任務說明 §2-2〈呈現〉）。 */
+function sentenceCells(prompt: Prompt, english: boolean): SentenceCells | null {
   if (prompt.kind !== 'cloze') return null;
   const { text, blanks } = prompt;
   const blocks = readBlocks(text, blanks);
   if (!blocks) return null;
   const head = visibleText(text.slice(0, blanks[0].start), 'starts').replace(/[\s\p{Ps}\p{Pi}"'*_]+$/u, '');
-  const starts = blocks.words.map((_, i) => i === 0 && OPENS.test(head));
+  const starts = blocks.words.map((_, i) => english && i === 0 && OPENS.test(head));
   return { head: text.slice(0, blanks[0].start), words: blocks.words, tails: blocks.tails, starts };
 }
 
@@ -113,21 +113,24 @@ function sentenceLead(head: string): string {
 }
 
 /**
- * 英文的句子排序卡（§4-1）：英文卡組裡名稱最後一段是「排序」、沒有「全詩」、沒有方向，名稱也讀不出點選填空的組；每一題都是兩格以上的填空。
- * 不是時照原題型（填空翻面），不提示；AI 的草稿另外擋（§5）。是的時候順便讀每一題底下的另一種排法，problems 是它們的提示。
+ * 句子排序卡（§4-1）：名稱最後一段是「排序」、沒有「全詩」、沒有方向，名稱也讀不出點選填空的組；每一題都是兩格以上的填空。
+ * 各科都認（D-243）；一題的在別科先被 readOrder 讀成全詩（題型模組任務說明 §2-2）。english 是卡組的科目是英文：不是時畫面是中文（lang），句首不標。
+ * 不是時照原題型（填空翻面），不提示；AI 的草稿另外擋（§5，只有英文）。英文的卡組順便讀每一題底下的另一種排法，problems 是它們的提示；
+ * 別科不讀（格式查核 F1，D-238、D-240 的範圍），寫了的由 parse.ts 提示 order-alt-invalid、照背面補充顯示。
  */
-export function readSentence(target: Target): { sentence: SentenceOrder | null; problems: KindProblem[] } {
+export function readSentence(target: Target, english: boolean): { sentence: SentenceOrder | null; problems: KindProblem[] } {
   const { name, prompts } = target;
   if (target.implicit || target.direction !== null || readGroup(name) || endingOf(name) !== '排序' || /(^|\s)全詩\s*排序$/.test(name) || !prompts.length) return { sentence: null, problems: [] };
   const cells: SentenceCells[] = [], problems: KindProblem[] = [];
   for (const prompt of prompts) {
-    const each = sentenceCells(prompt);
+    const each = sentenceCells(prompt, english);
     if (!each) return { sentence: null, problems: [] };
+    if (!english) { cells.push(each); continue; }
     const read = readOthers(prompt.line, prompt.extras, each);
     problems.push(...read.problems);
     cells.push(read.others.length ? { ...each, others: read.others } : each);
   }
-  return { sentence: { title: name.replace(/\s*排序$/, '').trim(), prompts: cells }, problems };
+  return { sentence: { title: name.replace(/\s*排序$/, '').trim(), ...(english ? {} : { lang: 'zh-Hant' as const }), prompts: cells }, problems };
 }
 
 type KindProblem = PickReading['problems'][number];

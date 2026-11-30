@@ -57,7 +57,7 @@ const typedEnglish = (card: Card): boolean => card.target.direction === 'zh-en' 
 /** 有喇叭的英文卡：英翻中與英文的打字卡。 */
 export const speaksEnglish = (card: Card): boolean => card.target.direction !== null || card.target.kind?.id === 'typing';
 /** 英文的卡（冠詞連著換行、中文句子後面英文換行）：會念的，再加上英文的句子排序。 */
-export const isEnglish = (card: Card): boolean => speaksEnglish(card) || card.target.kind?.id === 'order' && card.target.kind.order.style === 'sentence';
+export const isEnglish = (card: Card): boolean => speaksEnglish(card) || card.target.kind?.id === 'order' && card.target.kind.order.style === 'sentence' && card.target.kind.order.lang === undefined;
 /** 題目一出現就念的：英翻中的題目念英文（D-116）；其他不念。 */
 export function openingSpeech(card: Card): readonly string[] | null {
   const parts = card.target.direction === 'en-zh' ? englishParts(questionOf(card.prompt)) : [];

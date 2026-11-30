@@ -20,14 +20,16 @@ function worstState(cells: PickView['cells']): PickView['cells'][number]['state'
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 /**
- * 英文的句子排序卡（tasks/english-typed-order.md §6）：整題一列、每個 ＿＿ 一格，空格的樣式照比較卡；左邊一個打勾照最差的一格。
- * 對答案後題目底下的補充與共用補充接在句子下面。
+ * 句子排序卡（tasks/english-typed-order.md §6）：整題一列、每個 ＿＿ 一格，空格的樣式照比較卡；左邊一個打勾照最差的一格。
+ * 對答案後題目底下的補充與共用補充接在句子下面。別科的（SentenceOrder.lang，題型模組任務說明 §2-2〈呈現〉）是中文的畫面：不加 is-english、不照英文黏冠詞與換行。
  */
 function SentenceBody({ view, app, act, onPainted, onFail }: BodyProps): React.JSX.Element {
   const { card } = view;
   const { pick, group } = partsOf(view);
   const order = group.order;
   const starts = order?.starts ?? [];
+  const kind = card.target.kind;
+  const lang = kind?.id === 'order' && kind.order.style === 'sentence' ? kind.order.lang : undefined;
   // 每一格用自己的記號（L2 R1）：題目本來的 ＿＿、相鄰的兩格都不會搞混。
   // 格後面的字照還算數的那幾種對的順序的共同部分（tasks/sentence-order-alternatives.md §5）；沒有另一種排法時照題目那一行。
   // 每一種對的順序都一樣的照寫進句子；不一樣的位置寫 tailMark、字另外給（tailTexts），作答時句子不重新渲染（L2 第一輪：重畫會閃一下）。
@@ -44,13 +46,13 @@ function SentenceBody({ view, app, act, onPainted, onFail }: BodyProps): React.J
   });
   const mark = worstState(pick.cells);
   const extras = pick.stage === 'result' ? [...ownExtras(card.prompt.extras, group, pick.orders), ...card.target.shared] : [];
-  return <article className="ec-card ec-pick is-sentence is-english" lang="en">
+  return <article className={'ec-card ec-pick is-sentence' + (lang ? '' : ' is-english')} lang={lang ?? 'en'}>
     <div className="ec-meta" lang="zh-Hant">{card.isNew && <span className="ec-new">新</span>}<span>{view.crumb}</span></div>
     <p className="ec-pick-title" lang="zh-Hant">{group.title}</p>
     <ul className="ec-pick-rows"><li className={'ec-pick-row' + (pick.stage === 'result' ? ' is-locked' : '')}>
       <span className="ec-pick-mark" data-state={mark}>{MARKS[mark] ?? ''}</span>
       <div className="ec-pick-text">
-        <Markdown app={app} text={text} sourcePath={card.deck} mode="pick" english slotNodes={slots} breakFirst={starts[0]} {...(marks.length ? { tailTexts } : {})} onReady={onPainted} onFail={(error, path) => { onFail('front', error, path); }} />
+        <Markdown app={app} text={text} sourcePath={card.deck} mode="pick" english={!lang} slotNodes={slots} breakFirst={starts[0]} {...(marks.length ? { tailTexts } : {})} onReady={onPainted} onFail={(error, path) => { onFail('front', error, path); }} />
       </div>
     </li></ul>
     {extras.length > 0 && <div className="ec-ex ec-answer">{extras.map((extra, index) => {

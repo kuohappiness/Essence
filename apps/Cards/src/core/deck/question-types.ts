@@ -61,7 +61,7 @@ function readEarlier(target: Target, notes: readonly string[], promptNotes: read
   const poem = readOrder(target, notes, english);
   if (poem) return { kind: { id: 'order', order: { style: 'poem', ...poem } }, problems: [] };
   // 句子排序的提示是另一種排法的（tasks/sentence-order-alternatives.md §1 第 5、7 點），都是 hint，照樣認成句子排序。
-  const sentence = english ? readSentence(target) : null;
+  const sentence = readSentence(target, english);
   if (sentence?.sentence) return { kind: { id: 'order', order: { style: 'sentence', ...sentence.sentence } }, problems: sentence.problems };
   const couplet = readCouplet(target, notes, promptNotes);
   return { kind: couplet ? { id: 'couplet', couplet } : null, problems: [] };

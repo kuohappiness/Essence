@@ -78,10 +78,11 @@ type Order = ({ style: 'poem' } & PoemOrder) | ({ style: 'sentence' } & Sentence
  */
 export interface Typing { style: 'grammar' | 'inflection'; hint: string | null; pair: { key: string; exact: boolean } | null }
 /**
- * 英文的句子排序卡（tasks/english-typed-order.md §4）：prompts 和目標的 prompts 一一對應。
+ * 句子排序卡（tasks/english-typed-order.md §4；各科好幾題的，D-243、題型模組任務說明 §2）：prompts 和目標的 prompts 一一對應。
  * 每一題：第一格前面的字、每一格的詞塊（拿掉結尾的標點、句首改小寫，比對與字鍵都用它）、每一格後面接的字（含拿掉的標點）、哪幾格在句首。
+ * lang 是畫面的語言，照卡組的科目、解析時定（§2-2〈呈現〉）：英文的卡組沒有這一欄（和以前一樣）；其他科是 zh-Hant，句首全是 false、不讀另一種排法。
  */
-export interface SentenceOrder { title: string; prompts: readonly SentenceCells[] }
+export interface SentenceOrder { title: string; lang?: 'zh-Hant'; prompts: readonly SentenceCells[] }
 /**
  * others：這一題底下認得的「另一種排法：」（D-238、tasks/sentence-order-alternatives.md §2），照寫的順序；沒有時不帶這一欄。
  * head、starts 只有一份，照題目那一行。
