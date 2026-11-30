@@ -15,6 +15,8 @@ export interface ReviewLine {
   r: Rating;
   v: string;
   typed?: 'right' | 'wrong' | 'skip';
+  /** 打字卡第 1 步拼錯時送出的原字（D-256）；只是證據。 */
+  input?: string;
   retry?: 'right' | 'wrong' | 'skip' | 'not-needed';
   /** 全詩順序卡：這一行最上層是第幾格，從 1 算（D-204）。 */
   cell?: number;

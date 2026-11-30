@@ -1,14 +1,18 @@
 import { parseTime } from './time.ts';
 import type { ExamLog, LogEntry, NewEntry, Rating } from './types.ts';
 
+/** 打字卡第 1 步拼錯時存的原字最多幾個 code point（D-256、syntax.md §5 的 input）。 */
+export const INPUT_LIMIT = 100;
+
 export function encodeEntry(t: string, entry: NewEntry): string {
   if ('undo' in entry) return JSON.stringify({ t, undo: entry.undo });
   if ('set' in entry) {
     return JSON.stringify({ t, set: entry.set, ...('deck' in entry ? { deck: entry.deck } : 'lt' in entry ? { lt: entry.lt } : {}), val: entry.val });
   }
-  // 欄位順序 t, lt, r, v, typed, cell, pick, retry, also, with, src（syntax.md §5、tasks/question-type-seam.md §4、D-204）。
+  // 欄位順序 t, lt, r, v, typed, input, cell, pick, retry, also, with, src（syntax.md §5、tasks/question-type-seam.md §4、D-204）。
   return JSON.stringify({ t, lt: entry.lt, r: entry.r, ...('v' in entry ? { v: entry.v } : {}),
     ...('typed' in entry && entry.typed ? { typed: entry.typed } : {}),
+    ...('input' in entry && entry.input !== undefined ? { input: entry.input } : {}),
     ...('cell' in entry && entry.cell !== undefined ? { cell: entry.cell } : {}),
     ...('pick' in entry && entry.pick !== undefined ? { pick: entry.pick } : {}),
     ...('retry' in entry && entry.retry ? { retry: entry.retry } : {}),
@@ -57,6 +61,10 @@ function entryProblem(entry: NewEntry): string | null {
   if (blank(entry.lt)) return 'lt 是空白';
   const rating: unknown = entry.r;
   if (entry.src === 'mistake') return rating !== 'miss' ? '錯題補強一定是 miss' : null;
+  const input: unknown = 'input' in entry ? entry.input : undefined;
+  if (input !== undefined && (entry.typed !== 'wrong' || typeof input !== 'string' || !input || [...input].length > INPUT_LIMIT)) {
+    return `input 只寫在 typed 是 wrong 的行，是不空、最多 ${String(INPUT_LIMIT)} 個字的字串`;
+  }
   if (!pickWords(entry.pick) || !(entry.also ?? []).every(cell => pickWords(cell.pick))) return 'pick 不是字串、一個以上字串的清單或 null';
   return null;
 }
