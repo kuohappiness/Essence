@@ -1,6 +1,6 @@
 # 題型模組：照形式分、每一科通用（給 Claude，L2 在本機）
 
-狀態：實作中｜下一步：第 A 步（PR #56，2026-11-26，`ff848530`）與[句子排序好幾種順序都算對](sentence-order-alternatives.md)（D-238，PR #73，2026-11-27，`8433d5f6`）已合併；[配對與單選](matching-single-choice.md)第 1 段已合併（PR #117，2026-11-28，`bad3e103`），[第 2 段連連看](matching-many.md)已合併（PR #138，2026-11-29，`a0110889`，iPhone 實機併 0.7.0），之後照使用者同意的先後做第 C 步 → 第 B 步（使用者 2026-11-30：「完成"題型模組這串還剩兩步"」「以上做完的都併入0.7.0」）；第 C 步已實作、差分沒有差異（〈結果〉〈第 C 步〉），等 [L2](<../Claude Codex Discussion/2026-11-30-visible-text-l2.md>) 與兩個 vault 的 `compare-versions`；第 B 步的[格式查核](<../Claude Codex Discussion/2026-11-30-question-type-modules-format-review.md>)已回、處理在 [2-6](#2-6-格式查核的處理)，F1 等使用者選，實作照建議先做；§6 四題使用者 2026-11-27 都回了（第 1 題寫成 [D-243](../../../../docs/decisions.md#d-243-好幾題的排序各科都用點的)、第 3 題寫成 [D-248](../../../../docs/decisions.md#d-248-排序是自己一種題型)）；審查者是 Fable 5.2 high（使用者 2026-11-30 選）｜等誰：Codex
+狀態：實作中｜下一步：第 A 步（PR #56，2026-11-26，`ff848530`）與[句子排序好幾種順序都算對](sentence-order-alternatives.md)（D-238，PR #73，2026-11-27，`8433d5f6`）已合併；[配對與單選](matching-single-choice.md)第 1 段已合併（PR #117，2026-11-28，`bad3e103`），[第 2 段連連看](matching-many.md)已合併（PR #138，2026-11-29，`a0110889`，iPhone 實機併 0.7.0），之後照使用者同意的先後做第 C 步 → 第 B 步（使用者 2026-11-30：「完成"題型模組這串還剩兩步"」「以上做完的都併入0.7.0」）；第 C 步已實作、差分沒有差異（〈結果〉〈第 C 步〉），等 [L2](<../Claude Codex Discussion/2026-11-30-visible-text-l2.md>) 與兩個 vault 的 `compare-versions`；第 B 步的[格式查核](<../Claude Codex Discussion/2026-11-30-question-type-modules-format-review.md>)已回、處理在 [2-6](#2-6-格式查核的處理)，F1 等使用者選，實作照建議的甲做好了（〈結果〉〈第 B 步〉，`d3f36dee`），等 [L2](<../Claude Codex Discussion/2026-11-30-sentence-order-any-subject-l2.md>)，之後在使用者的電腦跑兩個 vault 的 `compare-versions` 與 Windows 的畫面；§6 四題使用者 2026-11-27 都回了（第 1 題寫成 [D-243](../../../../docs/decisions.md#d-243-好幾題的排序各科都用點的)、第 3 題寫成 [D-248](../../../../docs/decisions.md#d-248-排序是自己一種題型)）；審查者是 Fable 5.2 high（使用者 2026-11-30 選）｜等誰：Codex
 
 來自：使用者 2026-11-25：「我要做的不是每一科目不同的題型，是一個通用模組，例如每一科都有填空題，配對題，單選題等等」「現在做，進0.7.0」；[題型模組規劃稿](<../Claude Codex Discussion/2026-11-25-question-type-modules.md>)（第 2 版，Fable 5.2 xhigh 第一輪審過）的 §2、§5 第 1、2 段。
 
@@ -903,3 +903,13 @@ Fable 5.2 xhigh，2026-11-25，只核對第 3 版（`fca61ca7`）有沒有把 G1
 - **故意寫錯的版本**（各跑一次，產生器每種 3,000 筆，不 commit）：① `compareKey` 連不成對的 `**`、`==` 也拿 → 9 種、5,402 處不同（`parseDeck` 149 處）；② `countBlanks` 不認字元參照 → 285 處（`parseDeck` 78）；③ 詞塊的 `_` 不看前面接不接字 → 9 處（只有函式層級；規格表因此補兩列，見 commit 2）；④ 句首不拿反引號 → 892 處（`parseDeck` 2）；⑤ 補充分行不認 `~~` → 71 處。
 
 **沒跑的**：兩個正式 vault 的 `compare-versions`（L2 之後在使用者的電腦跑）；畫面沒有改，Windows 與 iPhone 都不用看。
+
+### 第 B 步（分支 `claude/project-thread-vpoerm`，基準 `98f2bcc4`）
+
+**commit**：`d3f36dee`（過 hook 的完整檢查：型別、lint、knip、全部測試）。照 §2-2 與 [2-6 格式查核的處理](#2-6-格式查核的處理)。
+
+- **認法**：`readEarlier` 改成 `readSentence(target, english)`，各科都試；一題的在別科先被 `readOrder` 讀成全詩，照舊。
+- **呈現**：`SentenceOrder` 多一個選填的 `lang: 'zh-Hant'`，只在非英文的卡組帶（英文的卡組解析結果和以前逐字相同，差分與 `compare-versions` 比得到）；非英文的 `starts` 全是 false、不讀另一種排法（F1 先照甲）。畫面：`OrderCard` 的句子排序照 `lang` 決定 `lang` 屬性、`is-english` 與給 `Markdown` 的 `english`；`rendered.ts` 的 `insertMarkedSlots` 收到 `english`，中文的不看 `englishBeside`；`isEnglish` 只算英文的句子排序（不念、沒有喇叭）。`parse.ts` 的 `order-alt-invalid` 提示也給別科的句子排序。
+- **新測試**（現有測試一字不改）：`sentence-order-any-subject.test.ts` 10 個（社會兩題、長詞塊與單位、英文照舊、沒寫科目與 `英語`、別科不認另一種排法、全形句末標點、讀不成句子的格、釘住一題的全詩與寫了全詩的好幾題、名稱剛好結尾排序、複習的紀錄逐欄）；`sentence-order-any-subject-render.test.ts` 2 個（G7 三個例子不換行、英文照舊換行）；`sentence-order-old-version.test.ts` 2 個（真的 `v0.6.0`：照翻面、指紋相同、卡組不擋、`compare-versions` 列得出卡型的改變；舊版翻面與新版點選的紀錄混在一起四種情況，兩版的到期、30 天、今天出哪一題都相同）。§2-4 列的第 ② 項「出題次數只加一次」由今天出哪一題相同涵蓋。
+- **文件**：syntax §2-3〈全詩順序卡〉〈句子排序〉（畫面照科目、名稱不要剛好結尾排序、全形句末標點、讀不成的格、舊版）、§5 的 `cell` 與紀錄小標；題型專區〈排序〉。決定已是 D-243，沒有另寫。
+- **沒跑的**：兩個正式 vault 的 `compare-versions`（列出會變的目標，§2-3）與 Windows 看中文句子排序的畫面（§2-5 平台事實表兩列），L2 之後在使用者的電腦一起跑；iPhone 併 0.7.0，合併時寫「補測：」列。
