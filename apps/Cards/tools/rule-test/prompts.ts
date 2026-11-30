@@ -142,12 +142,14 @@ export function buildFor(source: RuleSource, input: PromptInput): BuiltPrompt {
     const prompt = buildPrompt(form, subject, pluginRules(subject, root), existing, words);
     return { text: prompt.text, parts: prompt.parts.slice(0, -1).map(each => ({ name: each.name, version: each.version, chars: charsOf(each.text), sha256: each.sha256 })), rulesChars: prompt.parts.slice(0, -1).reduce((sum, each) => sum + charsOf(each.text), 0), pending: [] };
   }
+  // 檔案與自備來源的任務段從「外掛原本的寫法」改起（next/README〈任務段〉）：三層核心的科目（社會，D-259）先當成不是，選項才找得到錨點（L2 F1）。
+  const base = { ...subject, core: false };
   if (source.kind === 'files') {
-    const task = applyTaskOptions(taskSection(form, subject, existing, words), source.task, { subject, existing });
+    const task = applyTaskOptions(taskSection(form, base, existing, words), source.task, { subject: base, existing });
     return assemble(commitRules(source.commit, source.files, root), task);
   }
   const file = source.files[lesson.code];
-  const task = taskSection(form, subject, existing, words);
+  const task = taskSection(form, base, existing, words);
   return expandOwn(readFileSync(join(input.testFolder, '提示', file), 'utf8'), `提示/${file}`, { task, list: listLines(task) });
 }
 

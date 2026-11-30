@@ -392,9 +392,9 @@ export function check(text: string, options: CheckOptions = {}): CheckResult {
   const most = options.core === true
     ? { count: 6, why: '最多 6 題（共用核心〈題目池〉：判準列了好幾項時每一項一題）' }
     : { count: 3, why: '初次製卡基本題之外最多 2 題（通用規則 6）' };
-  // 給家長的備註：共用核心不寫「建議另外練習」，多了「課文和圖不一致」（「不一致」本來就認得）。
+  // 給家長的備註：共用核心不寫「建議另外練習」，多了「課文和圖不一致」（「不一致」本來就認得；核心前提 5 寫的是「對不上」，也認，L2 F2）。
   const noteRule = options.core === true
-    ? { kinds: [NOTE_KINDS[0], NOTE_KINDS[2]], why: '給家長的備註只寫三種事：課本和一般說法不一致、課本可能印錯、課文和圖不一致（共用核心〈卡組的寫法〉）' }
+    ? { kinds: [NOTE_KINDS[0], /對不上/, NOTE_KINDS[2]], why: '給家長的備註只寫三種事：課本和一般說法不一致、課本可能印錯、課文和圖不一致（共用核心〈卡組的寫法〉）' }
     : { kinds: NOTE_KINDS, why: '給家長的備註只寫三種事：說法不一致、建議另外練習的計算題、課本可能印錯（§2-9）' };
   const issues: CheckIssue[] = [];
   const issue: Report = (line, level, code, msg) => { issues.push({ line, level, code, msg }); };
@@ -598,7 +598,9 @@ export function check(text: string, options: CheckOptions = {}): CheckResult {
         for (const item of roots) {
           notes.push(item.text);
           if (!noteRule.kinds.some(k => k.test(item.text))) issue(item.line, '不符', 'note-kind', `${noteRule.why}：${item.text.slice(0, 40)}`);
-          if (item.text.includes('圖') && /附|放/.test(item.text)) issue(item.line, '不符', 'note-image', '能直接做好的事（附圖）不寫進備註');
+          // 課文和圖不一致的備註本來就提到圖，「附、放」常是課文的字（開放、放在）：三層核心的科目這種備註不算附圖（L2 F3）。
+          const pictureMismatch = options.core === true && /不一致|對不上/.test(item.text);
+          if (item.text.includes('圖') && /附|放/.test(item.text) && !pictureMismatch) issue(item.line, '不符', 'note-image', '能直接做好的事（附圖）不寫進備註');
         }
         if (!roots.length) issue(block.line, '不符', 'note-empty', '沒有備註時整段省略');
       } else if (title === '加進已有的學習目標') {

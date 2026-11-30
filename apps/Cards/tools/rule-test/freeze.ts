@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
-import { RULE_SUBJECTS, unitCode, type EmbeddedRule } from '../../src/core/ai/index.ts';
+import { RULE_SUBJECTS, ruleSets, unitCode, type EmbeddedRule } from '../../src/core/ai/index.ts';
 import { cliPath } from '../cli-path.ts';
 import { deepenGroups, type RuleSource } from './config.ts';
 import { libraryOf, materialOf, openFolder, rubricOf, sha256File, sha256Text, writeOnce, type Folder } from './folder.ts';
@@ -130,7 +130,7 @@ const threeSectionsOf = (source: RuleSource, r3: boolean, text: string): boolean
 function pluginDirty(folder: Folder, root: string): string[] {
   const subjects = new Set(folder.config.groups.flatMap(group => group.steps.flatMap(step => step.rules.kind === 'plugin' ? [step.rules.subject] : [])));
   if (!subjects.size) return [];
-  const paths = [portable(relative(REPO_ROOT, join(APP_ROOT, 'src'))), ...RULE_SUBJECTS.filter(each => subjects.has(each.key)).flatMap(each => each.files.map(file => file.path))];
+  const paths = [portable(relative(REPO_ROOT, join(APP_ROOT, 'src'))), ...RULE_SUBJECTS.filter(each => subjects.has(each.key)).flatMap(each => ruleSets(each).flatMap(set => set.files.map(file => file.path)))];
   return git(['status', '--porcelain', '--', ...paths], root).split('\n').filter(Boolean);
 }
 

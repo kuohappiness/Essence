@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildDeepenPrompt, buildPrompt, check, deepenRulesOf, inspectReply, LEAN_LINE, readJobs, RULE_SUBJECTS, sha256Hex, taskSection, type CardForm, type ExistingTarget } from '../src/core/ai/index.ts';
 import { embedRules } from '../tools/build.mjs';
+import { buildFor } from '../tools/rule-test/prompts.ts';
 import { applyTaskOptions } from '../tools/rule-test/tasks.ts';
 
 // 國小社會接上三層（D-259，tasks/rule-restructure-plugin.md §5-3）。預期值是字面值：規則的字數與雜湊在施工時從 main 3ff0d28f 的 next/ 算
@@ -143,6 +144,12 @@ void test('§5-2 題數上限：三層核心的科目 6 題（只提示），其
   assert.ok(codes(deck(1, '建議另外練習地圖判讀'), true).includes('note-kind'));
   assert.ok(!codes(deck(1, '建議另外練習地圖判讀'), false).includes('note-kind'));
   assert.ok(!codes(deck(1, '課本可能印錯：p.5 的年代'), true).includes('note-kind'));
+  // L2 F2、F3：核心前提 5 的說法「對不上」也認；圖文不一致的備註碰到「開放、放在」不當成附圖。
+  assert.ok(!codes(deck(1, '圖 3-4 的年代和課文對不上'), true).includes('note-kind'));
+  const opened = codes(deck(1, '課文和圖不一致：p.52 課文寫清朝開放通商，圖 3-4 標的年代不同'), true);
+  assert.ok(!opened.includes('note-kind') && !opened.includes('note-image'), opened.join());
+  assert.ok(codes(deck(1, '課本可能印錯，請附上圖'), true).includes('note-image'));
+  assert.ok(codes(deck(1, '課文和圖不一致，請附上圖'), false).includes('note-image'));
 });
 
 void test('§5-2 存著的工作：科目多記 core、已有目標多記 unit；之前存的沒有這兩欄也讀得回來，寫錯型別的不讀', () => {
@@ -165,4 +172,14 @@ void test('§5-2 貼回檢查照工作記的 core：三層的社會 4～6 題不
   const hints = (subject: { subject: string; r3: boolean; core?: boolean }): string[] => inspectReply(reply, form(), subject, [], () => ({ kind: 'none' })).hints.map(each => each.message);
   assert.ok(!hints({ subject: '社會', r3: true, core: true }).some(each => each.includes('題；')), hints({ subject: '社會', r3: true, core: true }).join('\n'));
   assert.ok(hints({ subject: '社會', r3: true }).some(each => each.includes('5 題；初次製卡基本題之外最多 2 題')));
+});
+
+void test('L2 F1 比較測試工具的檔案來源：社會的任務段從原本的寫法改起，候選組與外掛逐字相同、外掛原文照原寫法', () => {
+  const files = ['core', 'make', 'elementary-social'].map(name => `apps/Cards/docs/card-rules/next/${name}.md`);
+  const lesson = { code: '3-1', subjectKey: 'social', form: form(), existing: null };
+  const input = { lesson, snapshot: null, testFolder: '' };
+  const candidate = buildFor({ kind: 'files', commit: 'HEAD', files, task: { pickRules: false, existingRules: 'line', threeSections: true, existingList: 'lean' } }, input);
+  assert.ok(candidate.text.endsWith(taskSection(form(), social, [])));
+  const plain = buildFor({ kind: 'files', commit: 'HEAD', files, task: { pickRules: true, existingRules: 'plugin', threeSections: false, existingList: 'plugin' } }, input);
+  assert.ok(plain.text.endsWith(taskSection(form(), { ...social, core: false }, [])));
 });
