@@ -62,7 +62,7 @@ export function deepenSectionText(raw: string, path: string): string {
 }
 
 /** 從 commit 讀一份檔（不讀工作樹）。 */
-function showFile(commit: string, path: string, root = REPO_ROOT): string {
+export function showFile(commit: string, path: string, root = REPO_ROOT): string {
   try {
     return execFileSync('git', ['show', `${commit}:${path}`], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
   } catch { throw Error(`讀不到 ${commit}:${path}（commit 或路徑不對；commit 要先 git fetch）`); }

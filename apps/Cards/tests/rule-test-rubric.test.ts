@@ -26,7 +26,8 @@ async function frozen(): Promise<Folder> {
 評審: [{ 評審: codex, 模型: gpt-6.2-sol }, { 評審: claude, 模型: claude-fable-5-2 }]
 門檻: { 基準: 甲, 候選: [甲], 生成器: [claude], 收益: [{ 指標: 判錯, 至少: 1% }] }
 `);
-  await freezeFolder(openFolder(root), { log: () => {} });
+  // 範本（評分說明）的例子用了 borrow、字義，和這些測試的評分表撞到；例子比對另有測試（rule-test-examples.test.ts），這裡接受。
+  await freezeFolder(openFolder(root), { log: () => {}, acceptExamples: true });
   return openFolder(root);
 }
 
@@ -72,7 +73,7 @@ void test('rubric：寫的只看教材與已有目標、格式不合在同一個
   await runRubric(folder, 'L3', { adapters: { claude, codex }, log: () => {}, temp });
   assert.equal(requests.length, 4);
   // 存進課庫；之後再做就停下。
-  assert.equal(readFileSync(acceptRubric(folder, 'L3'), 'utf8'), readFileSync(join(dir, '評分表.md'), 'utf8'));
+  assert.equal(readFileSync(acceptRubric(folder, 'L3', { acceptExamples: true }), 'utf8'), readFileSync(join(dir, '評分表.md'), 'utf8'));
   assert.throws(() => acceptRubric(folder, 'L3'), /課庫已經有這一課的評分表/);
   await assert.rejects(runRubric(folder, 'L3', { adapters: { claude, codex }, log: () => {}, temp }), /課庫已經有這一課的評分表/);
 });
