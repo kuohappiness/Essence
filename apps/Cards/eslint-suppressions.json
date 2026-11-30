@@ -9,11 +9,6 @@
       "count": 1
     }
   },
-  "src/core/deck/kinds/order.ts": {
-    "obsidianmd/regex-lookbehind": {
-      "count": 1
-    }
-  },
   "src/core/deck/markdown.ts": {
     "obsidianmd/regex-lookbehind": {
       "count": 1
@@ -24,9 +19,9 @@
       "count": 8
     }
   },
-  "src/review/extras.ts": {
+  "src/core/deck/visible.ts": {
     "obsidianmd/regex-lookbehind": {
-      "count": 1
+      "count": 2
     }
   }
 }

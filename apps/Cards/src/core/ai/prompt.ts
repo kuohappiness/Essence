@@ -2,7 +2,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 import { compareCode, compareTerm } from '../catalog/index.ts';
 import type { Deck, Prompt as DeckPrompt, Target } from '../deck/index.ts';
-import { learnedWord, pickKey, termKey, termRank } from '../deck/index.ts';
+import { compareKey, learnedWord, termKey, termRank } from '../deck/index.ts';
 import { formatTime } from '../study/index.ts';
 import type { EmbeddedRule, RuleSubject } from './rules.ts';
 
@@ -120,15 +120,15 @@ const usable = (targets: readonly Target[], skip: ReadonlySet<string>): Target[]
 
 /**
  * 孩子已有的英文單字（D-193 第 10 點、D-210 第 4 點、tasks/ai-cards-materials.md §1）：和 existingTargets 同一批目標，取 learnedWord；
- * 同一個字（pickKey：大小寫、全半形、連續空白不分）只列一次，照第一次出現的寫法與位置。
+ * 同一個字（compareKey：大小寫、全半形、連續空白不分）只列一次，照第一次出現的寫法與位置。
  */
 export function learnedWords(decks: readonly { path: string; deck: Deck }[], subject: string, term: string, skip: ReadonlySet<string> = new Set()): string[] {
   const seen = new Set<string>(), words: string[] = [];
   for (const { deck } of existingDecks(decks, subject, term)) {
     for (const target of usable(deck.targets, skip)) {
       const word = learnedWord(target);
-      if (word === null || seen.has(pickKey(word))) continue;
-      seen.add(pickKey(word));
+      if (word === null || seen.has(compareKey(word))) continue;
+      seen.add(compareKey(word));
       words.push(word);
     }
   }

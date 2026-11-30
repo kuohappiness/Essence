@@ -2,6 +2,7 @@ import { maskInline, questionSyntax } from '../markdown.ts';
 import type { PoemOrder, Prompt, SentenceAlt, SentenceCells, SentenceOrder, Target } from '../types.ts';
 import { readGroup } from './group.ts';
 import type { PickReading } from './group.ts';
+import { plainOr, visibleText } from '../visible.ts';
 import { endingOf } from './shared.ts';
 
 // ── 全詩順序卡（D-187 第 3、10 點、D-204）：點選填空的一種，用填空寫，從名稱最後的「排序」認；和比較卡不互搶（比較卡的題目都是問答）。 ──
@@ -24,21 +25,21 @@ export function readOrder(target: Target, notes: readonly string[], english = fa
   return { title, head: text.slice(0, blanks[0].start), lines, tails, notes };
 }
 
-// ── 英文的句子排序（D-193 第 8 點、§4）：英文卡組裡結尾是「排序」、沒寫「全詩」的。 ──
+// ── 句子排序（D-193 第 8 點、§4；各科都能點是 D-243）：英文卡組裡結尾是「排序」、沒寫「全詩」的；別科的是好幾題、沒寫「全詩」的。 ──
 
 /** 句末的標點（§4-5）：只拿掉最後一格的，而且後面只剩空白與結束的引號。 */
 const FINAL = /[.?!]+$/;
 /** 英文句子的開頭（§4-6）：前面沒有字，或最後一個字是中文、全形標點。 */
 const OPENS = /(?:^|[\p{Script=Han}\u3000-\u303f\uff00-\uffef])$/u;
 
-/** 一題的格（§4-5、§4-6）；不到兩格、有一格沒有字（空的或只有標點）時是 null。 */
-function sentenceCells(prompt: Prompt): SentenceCells | null {
+/** 一題的格（§4-5、§4-6）；不到兩格、有一格沒有字（空的或只有標點）時是 null。句首只在英文的卡組標（題型模組任務說明 §2-2〈呈現〉）。 */
+function sentenceCells(prompt: Prompt, english: boolean): SentenceCells | null {
   if (prompt.kind !== 'cloze') return null;
   const { text, blanks } = prompt;
   const blocks = readBlocks(text, blanks);
   if (!blocks) return null;
-  const head = visibleText(text.slice(0, blanks[0].start)).replace(/[\s\p{Ps}\p{Pi}"'*_]+$/u, '');
-  const starts = blocks.words.map((_, i) => i === 0 && OPENS.test(head));
+  const head = visibleText(text.slice(0, blanks[0].start), 'starts').replace(/[\s\p{Ps}\p{Pi}"'*_]+$/u, '');
+  const starts = blocks.words.map((_, i) => english && i === 0 && OPENS.test(head));
   return { head: text.slice(0, blanks[0].start), words: blocks.words, tails: blocks.tails, starts };
 }
 
@@ -49,7 +50,7 @@ function sentenceCells(prompt: Prompt): SentenceCells | null {
 function readBlocks(text: string, blanks: readonly { start: number; end: number }[]): { words: string[]; tails: string[] } | null {
   if (blanks.length < 2) return null;
   // 詞塊是純文字（L2 R6 與第二輪）：成對的粗體、斜體拿掉，鍵、句首大寫與比對都照看得到的字；題目的指紋照原文。
-  const read = blanks.map(blank => plainBlock(text.slice(blank.start + 2, blank.end - 2)));
+  const read = blanks.map(blank => plainOr(text.slice(blank.start + 2, blank.end - 2), 'block'));
   if (read.some(word => word === null)) return null;
   const words = read as string[];
   const tails = blanks.map((blank, i) => text.slice(blank.end, blanks.at(i + 1)?.start ?? text.length));
@@ -64,16 +65,6 @@ function readBlocks(text: string, blanks: readonly { start: number; end: number 
   // 只有標點的格不是詞塊（`==?==`）：照原題型。
   if (words.some(word => !/[\p{L}\p{N}]/u.test(word))) return null;
   return { words, tails };
-}
-
-/**
- * 一格的詞塊（§4-3）：成對的 `**`、`*`、`__`、`_` 拿掉後剩下純文字；還有 Markdown 的記號（未成對的 `*`、`_`，連結、程式碼、公式、
- * 跳脫、字元參照）就是 null，這一題不是句子排序（L2 第二輪：不默默改字，`A_B` 和 `AB` 不會變成同一個鍵）。
- */
-function plainBlock(raw: string): string | null {
-  const text = raw.replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1').replace(/\*(.+?)\*/g, '$1')
-    .replace(/(?<![\p{L}\p{N}])_(.+?)_(?![\p{L}\p{N}])/gu, '$1').trim();
-  return /[*_[\]<>`$\\|~]|&#?\w+;/.test(text) ? null : text;
 }
 
 // ── 有另一種排法時畫面上的字（tasks/sentence-order-alternatives.md §5）：純函式，畫面只拿來用。 ──
@@ -116,35 +107,30 @@ export function otherSentences(order: SentenceShape, result: number, words: read
  * 題目第一格前面看得到的英文：最後一個中文或全形標點之後的字，開頭的結束括號與空白拿掉（半形的 `(用 because 合成一句) ` 不留 `) `）。
  */
 function sentenceLead(head: string): string {
-  const visible = visibleText(head);
+  const visible = visibleText(head, 'starts');
   const cut = [...visible.matchAll(/[\p{Script=Han}\u3000-\u303f\uff00-\uffef]/gu)].at(-1);
   return (cut ? visible.slice(cut.index + cut[0].length) : visible).replace(/^[\s\p{Pe}]+/u, '');
 }
 
-/** 題目文字看得到的樣子（判斷句首用，L2 第二輪）：連結換成顯示的字，格式記號拿掉。 */
-function visibleText(text: string): string {
-  return text
-    .replace(/!?\[\[([^\]|]*)(?:\|([^\]]*))?\]\]/g, (_m, target: string, alias?: string) => alias ?? target)
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/\*\*|==|__|`/g, '');
-}
-
 /**
- * 英文的句子排序卡（§4-1）：英文卡組裡名稱最後一段是「排序」、沒有「全詩」、沒有方向，名稱也讀不出點選填空的組；每一題都是兩格以上的填空。
- * 不是時照原題型（填空翻面），不提示；AI 的草稿另外擋（§5）。是的時候順便讀每一題底下的另一種排法，problems 是它們的提示。
+ * 句子排序卡（§4-1）：名稱最後一段是「排序」、沒有「全詩」、沒有方向，名稱也讀不出點選填空的組；每一題都是兩格以上的填空。
+ * 各科都認（D-243）；一題的在別科先被 readOrder 讀成全詩（題型模組任務說明 §2-2）。english 是卡組的科目是英文：不是時畫面是中文（lang），句首不標。
+ * 不是時照原題型（填空翻面），不提示；AI 的草稿另外擋（§5，只有英文）。英文的卡組順便讀每一題底下的另一種排法，problems 是它們的提示；
+ * 別科不讀（格式查核 F1，D-238、D-240 的範圍），寫了的由 parse.ts 提示 order-alt-invalid、照背面補充顯示。
  */
-export function readSentence(target: Target): { sentence: SentenceOrder | null; problems: KindProblem[] } {
+export function readSentence(target: Target, english: boolean): { sentence: SentenceOrder | null; problems: KindProblem[] } {
   const { name, prompts } = target;
   if (target.implicit || target.direction !== null || readGroup(name) || endingOf(name) !== '排序' || /(^|\s)全詩\s*排序$/.test(name) || !prompts.length) return { sentence: null, problems: [] };
   const cells: SentenceCells[] = [], problems: KindProblem[] = [];
   for (const prompt of prompts) {
-    const each = sentenceCells(prompt);
+    const each = sentenceCells(prompt, english);
     if (!each) return { sentence: null, problems: [] };
+    if (!english) { cells.push(each); continue; }
     const read = readOthers(prompt.line, prompt.extras, each);
     problems.push(...read.problems);
     cells.push(read.others.length ? { ...each, others: read.others } : each);
   }
-  return { sentence: { title: name.replace(/\s*排序$/, '').trim(), prompts: cells }, problems };
+  return { sentence: { title: name.replace(/\s*排序$/, '').trim(), ...(english ? {} : { lang: 'zh-Hant' as const }), prompts: cells }, problems };
 }
 
 type KindProblem = PickReading['problems'][number];
@@ -185,7 +171,7 @@ const decoded = (text: string): string => text.replace(/&(?:#[xX]([0-9a-fA-F]+)|
  * - 最後是認不得的字元參照：看不出是不是引號，當成是（這一題只照題目那一行判）。
  */
 function opensFirstBlock(head: string): boolean {
-  const visible = decoded(visibleText(head)).replace(/\s+$/u, '');
+  const visible = decoded(visibleText(head, 'starts')).replace(/\s+$/u, '');
   if (/&#?[a-zA-Z0-9]+;$/.test(visible)) return true;
   const chars = [...visible];
   const last = chars.at(-1) ?? '';

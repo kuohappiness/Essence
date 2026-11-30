@@ -1,5 +1,6 @@
-import { mentions, unbold } from './question-types.ts';
+import { mentions } from './question-types.ts';
 import type { Target } from './types.ts';
+import { stripEmphasis } from './visible.ts';
 
 /**
  * 中翻英目標的原形（D-121 的第 2 步提示）：名稱去掉最後的「 中翻英」（前面的空白半形全形都算，用 pairKey），再去掉最後一組全形括號與它前後的空白
@@ -19,7 +20,7 @@ const withoutMeaning = (name: string): string | null => name.replace(/\s*（[^�
  * 先去掉成對的粗體與螢光筆再去義項（L2 第一輪 R3：`**light（輕的）** 英翻中` → light，只剩義項的是 null）；baseForm 不動。
  */
 export function learnedWord(target: Target): string | null {
-  if (target.direction !== null && target.pairKey !== null) return withoutMeaning(unbold(target.pairKey));
+  if (target.direction !== null && target.pairKey !== null) return withoutMeaning(stripEmphasis(target.pairKey, 'paired'));
   return target.kind?.id === 'typing' && target.kind.typing.style === 'inflection' ? target.kind.typing.hint : null;
 }
 

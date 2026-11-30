@@ -1,5 +1,6 @@
 import type { ProblemCode, Single, Target } from '../types.ts';
-import { countBlanks, foldWidth, pickKey, withoutComments } from './shared.ts';
+import { compareKey, foldWidth, stripEmphasis, withoutComments } from '../visible.ts';
+import { countBlanks } from './shared.ts';
 
 // ── 單選與配對（D-249、tasks/matching-single-choice.md §2、§3）：目標底下一行 `選項：`，問答題的答案是其中一個。readKind 最後才認。 ──
 
@@ -41,7 +42,7 @@ function splitOptions(body: string): string[] | null {
   if (!SEPARATOR.test(body)) return null;
   const first = new Map<string, string>();
   for (const item of body.split(SEPARATOR).map(each => each.trim())) {
-    const key = pickKey(item);
+    const key = compareKey(item);
     if (key && !first.has(key)) first.set(key, item);
   }
   return [...first.values()];
@@ -55,10 +56,10 @@ function readOptions(text: string): string[] | string {
   if (!options) return '選項之間要用兩個分號（;;）隔開';
   if (options.some(option => FORBIDDEN.test(foldWidth(option)))) return '選項裡不能有連結、程式碼、公式、HTML、==、::、底線或｜';
   // 粗體的名稱（`**出處**：`）也算（L2 第一輪 R7）：比對鍵不分粗體，名稱的檢查也一樣。
-  if (options.some(option => LABEL_START.test(foldWidth(option).replace(/\*\*/g, '').trim()))) return '選項不能以「出處：」「記憶錨點：」這類名稱加冒號開頭';
+  if (options.some(option => LABEL_START.test(stripEmphasis(foldWidth(option), 'bold').trim()))) return '選項不能以「出處：」「記憶錨點：」這類名稱加冒號開頭';
   // 頭尾的分號看比對鍵（tasks/matching-many.md §2，粗體包住的也算）：`A;;;B` 才只有一種切法，干擾項 `A;` 不會被答案的 ;; 吃掉。
   // 比對鍵中間連著的分號也不認（L2 第一輪 R2）：`A;**;**B` 的鍵是 `a;;b`，答案 `A;;B` 會被切成 A、B 兩個。
-  if (options.some(option => /^;|;$|;;/.test(pickKey(option)))) return '選項的頭尾不能是分號，中間也不能有連著的分號';
+  if (options.some(option => /^;|;$|;;/.test(compareKey(option)))) return '選項的頭尾不能是分號，中間也不能有連著的分號';
   if (options.length < 3) return '選項至少要 3 個';
   return options;
 }
@@ -75,7 +76,7 @@ export function readSingle(target: Target, lines: readonly OptionLine[], stacked
   const read = readOptionLines(lines);
   if ('reason' in read) return fail(read.reason, read.line);
   const { options, at } = read;
-  const optionKeys = options.map(pickKey);
+  const optionKeys = options.map(item => compareKey(item));
   const answers: number[][] = [];
   for (const prompt of target.prompts) {
     if (prompt.kind !== 'qa' || prompt.answer.includes('\n') || stacked.has(prompt.line)) return fail('題目要全部是問答題（::），答案寫在同一行');
@@ -103,14 +104,14 @@ export const answerItems = (answer: string): string[] =>
  */
 function readAnswers(answer: string, optionKeys: readonly string[]): number[] | string {
   if (!SEPARATOR.test(answer)) {
-    const at = optionKeys.indexOf(pickKey(answer));
+    const at = optionKeys.indexOf(compareKey(answer));
     if (at >= 0) return [at];
     // 少打一個分號、用頓號接：多說一句好幾個答案的寫法。
     return `答案「${answer}」不在選項裡${/[;；、]/.test(answer) ? '（答案好幾個時用 ;; 接）' : ''}`;
   }
   const found: number[] = [];
   for (const item of answerItems(answer)) {
-    const at = optionKeys.indexOf(pickKey(item));
+    const at = optionKeys.indexOf(compareKey(item));
     if (at < 0) return `答案「${item}」不在選項裡`;
     if (!found.includes(at)) found.push(at);
   }

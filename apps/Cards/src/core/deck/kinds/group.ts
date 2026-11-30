@@ -1,5 +1,6 @@
 import type { PickGroup, ProblemCode, Prompt, Target } from '../types.ts';
-import { countBlanks, endingOf, foldWidth, LIST_SHAPE, membersOf, pickKey, splitName } from './shared.ts';
+import { compareKey, foldWidth } from '../visible.ts';
+import { countBlanks, endingOf, LIST_SHAPE, membersOf, splitName } from './shared.ts';
 
 // ── 點選填空（D-182、tasks/question-type-seam.md §3）：程式認括號，不認結尾的詞；結尾只決定提示。 ──
 
@@ -10,10 +11,10 @@ export function readGroup(name: string): PickGroup | null {
   for (const inner of [...split.brackets].reverse()) {
     if (!LIST_SHAPE.test(inner)) continue;
     const members = membersOf(inner);
-    const keys = members.map(pickKey);
-    if (!keys.includes(pickKey(split.word))) continue;
+    const keys = members.map(item => compareKey(item));
+    if (!keys.includes(compareKey(split.word))) continue;
     if (members.length < 2 || members.some(member => /[`$[\]<>]/.test(foldWidth(member)))) return null;
-    return { word: split.word, members, key: JSON.stringify([...keys].sort()), title: split.rest, wordKey: pickKey(split.word), memberKeys: keys };
+    return { word: split.word, members, key: JSON.stringify([...keys].sort()), title: split.rest, wordKey: compareKey(split.word), memberKeys: keys };
   }
   return null;
 }
@@ -26,7 +27,7 @@ function groupFailure(name: string): string {
   const how = '比較卡的名稱寫成「寨（寨、塞） 相似字」';
   const split = splitName(name);
   if (!split || !split.brackets.some(inner => LIST_SHAPE.test(inner))) return `括號讀不出組：括號裡要用頓號隔開。${how}`;
-  if (!split.brackets.some(inner => membersOf(inner).some(member => pickKey(member) === pickKey(split.word)))) return `名稱的字或詞不在括號裡。${how}`;
+  if (!split.brackets.some(inner => membersOf(inner).some(member => compareKey(member) === compareKey(split.word)))) return `名稱的字或詞不在括號裡。${how}`;
   return `括號讀不出組：至少要兩個不同的字或詞，不能有連結、程式碼或公式。${how}`;
 }
 
@@ -39,7 +40,7 @@ const NOT_PICK: PickReading = { group: null, problems: [] };
 
 /** 比較句：問答題，題幹剛好一個空格，答案單行。 */
 const isSentence = (prompt: Prompt): boolean => prompt.kind === 'qa' && countBlanks(prompt.question) === 1 && !prompt.answer.includes('\n');
-const answerOf = (prompt: Prompt): string => prompt.kind === 'qa' ? pickKey(prompt.answer) : '';
+const answerOf = (prompt: Prompt): string => prompt.kind === 'qa' ? compareKey(prompt.answer) : '';
 
 /**
  * 這個目標是不是比較卡（§3〈判斷的順序〉）：先看目標與題目的形狀，再看組，最後才分類錯誤；每個目標只有一種結果，比較卡的診斷最多一種代碼，
@@ -56,7 +57,7 @@ export function readPick(target: Target): PickReading {
   if (prompts.every(prompt => prompt.kind === 'cloze')) return notRecognized([target.line], '填空題不會變成比較卡；比較卡的題目寫成「題幹有一個 ＿＿ :: 答案」');
   if (!group) return notRecognized([target.line], groupFailure(name));
   if (prompts.some(prompt => prompt.kind === 'qa' && (!prompt.question || !prompt.answer.trim()))) return NOT_PICK;
-  const word = pickKey(group.word), members = group.members.map(pickKey);
+  const word = compareKey(group.word), members = group.members.map(item => compareKey(item));
   const other = prompts.filter(prompt => isSentence(prompt) && answerOf(prompt) !== word && members.includes(answerOf(prompt)));
   if (other.length) return { group: null, problems: other.map(prompt => ({ line: prompt.line, level: 'error', code: 'pick-answer-invalid', message: `答案是組裡別的字或詞；一格只對一個目標，這一句要放到「${prompt.kind === 'qa' ? prompt.answer : ''}」那個目標底下` })) };
   const matches = (prompt: Prompt): boolean => isSentence(prompt) && answerOf(prompt) === word;
