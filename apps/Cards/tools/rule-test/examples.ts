@@ -213,14 +213,17 @@ function spans(units: readonly string[], hits: readonly { at: number; size: numb
   return out;
 }
 
-/** 拿例子那一方比每一課受保護的字（§3-2）。照課、檔、行排；同一行同一段只列一次。 */
-export function compareExamples(sources: readonly ExampleSource[], guards: readonly Guard[], background: readonly string[]): Hit[] {
+/**
+ * 拿例子那一方比每一課受保護的字（§3-2）。照課、檔、行排；同一行同一段只列一次。
+ * `wholeHan` 讓中文也比全文，只給 `examples` 印筆數、調門檻用（§7 P4），停下與接受都不用它。
+ */
+export function compareExamples(sources: readonly ExampleSource[], guards: readonly Guard[], background: readonly string[], wholeHan = false): Hit[] {
   const bg = backgroundOf(background);
   const hits: Hit[] = [];
   for (const guard of guards) {
     const sets = setsOf(guard.items);
     for (const source of sources) {
-      const fragments = exampleFragments(source.lines);
+      const fragments = wholeHan ? source.lines.map(line => [line.text]) : exampleFragments(source.lines);
       source.lines.forEach((line, index) => {
         const found: { span: string; where: string }[] = [];
         for (const words of englishRuns(line.text)) {
@@ -311,5 +314,7 @@ export function examples(args = process.argv.slice(3), log: (line: string) => vo
   const hits = compareExamples(sources, guards, background);
   for (const hit of hits) log(hitLine(hit));
   log(`比了 ${String(guards.length)} 課（${guards.map(guard => guard.lesson).join('、') || '沒有'}），撞到 ${String(hits.length)} 筆。`);
+  const whole = compareExamples(sources, guards, background, true).length;
+  if (whole !== hits.length) log(`中文比全文時撞到 ${String(whole)} 筆（只供調門檻，§7 P4；停下照上面的筆數）。`);
   if (unreachable.length) log(`比不到（沒有評分表或${PROTECT_FILE}）：${unreachable.join('、')}`);
 }

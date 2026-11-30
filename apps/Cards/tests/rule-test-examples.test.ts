@@ -259,7 +259,7 @@ void test('評分表存進課庫：沒用過的課撞到就停下、不存；接
   assert.ok(!existsSync(join(used.root, '課', 'L3', '例子比對 評分表.md')));
 });
 
-void test('examples：只印不寫；--lesson 給了用過的課也比；--from 借測試資料夾的已有目標快照當背景', async () => {
+void test('examples：只印不寫；--lesson 給了用過的課也比；--from 借測試資料夾的已有目標快照當背景；中文另印比全文的筆數', async () => {
   const lib = library({ A: { rubric: rubric(['R1', 'zorblax'], ['R2', 'quintrex']) }, B: { rubric: rubric(['R1', 'snarkhunt']), usage: '- 2026-11-30 用過：調過\n' } });
   const rule = join(mkdtempSync(join(tmpdir(), 'rule-test-rule-')), 'r.md');
   writeFileSync(rule, '- zorblax quintrex snarkhunt\n');
@@ -281,4 +281,11 @@ void test('examples：只印不寫；--lesson 給了用過的課也比；--from 
   const borrowed: string[] = [];
   examples([lib, rule, '--from', folder], line => borrowed.push(line));
   assert.deepEqual(borrowed, [`- A｜評分表.md 列 R2｜${rule}:1｜「quintrex」`, '比了 1 課（A），撞到 1 筆。']);
+  // 中文另印比全文的筆數（§7 P4）：說明文字裡的那一次只算在全文。
+  const han = library({ H: { rubric: rubric(['R1', '光合作用的原料']) } });
+  const hanRule = join(mkdtempSync(join(tmpdir(), 'rule-test-rule-')), 'r.md');
+  writeFileSync(hanRule, '說明光合作用怎麼出題。\n例如「光合作用」。\n');
+  const both: string[] = [];
+  examples([han, hanRule], line => both.push(line));
+  assert.deepEqual(both, [`- H｜評分表.md 列 R1｜${hanRule}:2｜「光合作用」`, '比了 1 課（H），撞到 1 筆。', '中文比全文時撞到 2 筆（只供調門檻，§7 P4；停下照上面的筆數）。']);
 });
