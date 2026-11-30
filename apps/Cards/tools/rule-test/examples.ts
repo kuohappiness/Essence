@@ -31,11 +31,27 @@ interface Item { where: string; text: string; words: boolean }
 export interface Guard { lesson: string; items: Item[] }
 export interface Hit { lesson: string; where: string; source: string; line: number; span: string }
 
-/** 一份檔的例子那一方：有 `<!-- 以下送給 AI -->` 的只取它後面（檔頭的版本說明不送，§3-1）；行號照原檔。 */
-export function exampleSource(name: string, raw: string): ExampleSource {
+const ONLY_WHEN = /^<!-- 以下只在.*送 -->$/;
+const DEEPEN_ONLY = '<!-- 以下只在加深時送 -->';
+
+/**
+ * 一份檔的例子那一方，行號照原檔：有 `<!-- 以下送給 AI -->` 的只取它後面（檔頭的版本說明不送，§3-1）。
+ * `sections` 照實際送出的段裁（和 prompts.ts 的 sectionText、deepenSectionText 同一套）：
+ * `sent` 到第一個 `<!-- 以下只在…送 -->` 為止（檔案來源）；`deepen` 再加上 `<!-- 以下只在加深時送 -->` 那一段（加深規則）；
+ * 沒給是全部（外掛來源照外掛的 ruleText 整段送；`examples` 不知道會用在哪個任務，也比全部）。
+ */
+export function exampleSource(name: string, raw: string, sections?: 'sent' | 'deepen'): ExampleSource {
   const lines = raw.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n').map((text, i) => ({ no: i + 1, text }));
   const at = lines.findIndex(line => line.text.trim() === RULE_MARKER);
-  return { name, lines: at < 0 ? lines : lines.slice(at + 1) };
+  const body = at < 0 ? lines : lines.slice(at + 1);
+  if (!sections) return { name, lines: body };
+  const upTo = (from: number): typeof body => {
+    const end = body.findIndex((line, i) => i >= from && ONLY_WHEN.test(line.text.trim()));
+    return body.slice(from, end < 0 ? body.length : end);
+  };
+  const sent = upTo(0);
+  const deepen = body.findIndex(line => line.text.trim() === DEEPEN_ONLY);
+  return { name, lines: sections === 'deepen' && deepen >= 0 ? [...sent, ...upTo(deepen + 1)] : sent };
 }
 
 /**
@@ -43,19 +59,24 @@ export function exampleSource(name: string, raw: string): ExampleSource {
  * read 讀 repo 裡的檔：commit 是 null 時是外掛來源（凍結時讀工作樹，評分表存進課庫時讀凍結的 commit）。
  */
 export function configSources(config: Config, testFolder: string, read: (path: string, commit: string | null) => string, templates: readonly { name: string; raw: string }[]): ExampleSource[] {
-  const out = new Map<string, ExampleSource>();
-  const add = (name: string, raw: () => string): void => { if (!out.has(name)) out.set(name, exampleSource(name, raw())); };
+  // 同一份檔只算一次；檔案來源同一份又當加深規則時，取加深那一份（它包含一般送的那一段）。
+  const out = new Map<string, { raw: () => string; sections?: 'sent' | 'deepen' }>();
+  const add = (name: string, raw: () => string, sections?: 'sent' | 'deepen'): void => {
+    const before = out.get(name);
+    if (!before) out.set(name, { raw, sections });
+    else if (sections === 'deepen') before.sections = 'deepen';
+  };
   for (const group of config.groups) {
     for (const { rules } of group.steps) {
       if (rules.kind === 'plugin') for (const file of subjectOf(rules.subject).files) add(file.path, () => read(file.path, null));
-      else if (rules.kind === 'files') for (const path of rules.files) add(`${path}（${rules.commit.slice(0, 8)}）`, () => read(path, rules.commit));
+      else if (rules.kind === 'files') for (const path of rules.files) add(`${path}（${rules.commit.slice(0, 8)}）`, () => read(path, rules.commit), 'sent');
       else for (const file of new Set(Object.values(rules.files))) add(`提示/${file}`, () => readFileSync(join(testFolder, '提示', file), 'utf8'));
     }
     const deepen = group.deepenRules;
-    if (config.deepen && deepen) for (const path of deepen.files) add(`${path}（${deepen.commit.slice(0, 8)}）`, () => read(path, deepen.commit));
+    if (config.deepen && deepen) for (const path of deepen.files) add(`${path}（${deepen.commit.slice(0, 8)}）`, () => read(path, deepen.commit), 'deepen');
   }
   for (const template of templates) add(`範本/${template.name}`, () => template.raw);
-  return [...out.values()];
+  return [...out].map(([name, { raw, sections }]) => exampleSource(name, raw(), sections));
 }
 
 const RUBRIC_HEADER = ['列', '類別', '要考的知識或判準', '頁碼', '可以接受的等價做法', '跨單元'];

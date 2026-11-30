@@ -230,6 +230,24 @@ void test('freeze：這個功能之前就凍結的（鎖裡沒有例子比對）
   assert.deepEqual(readLock(openFolder(folder)), lock);
 });
 
+void test('例子那一方照實際送出的段：檔案來源到第一個「以下只在…送」為止，加深再加上加深那一段；外掛來源、examples 比全部', async () => {
+  const raw = '# r\n\n<!-- 以下送給 AI -->\n\n- normal rule\n\n<!-- 以下只在加深時送 -->\n\n- deepen zorblax\n\n<!-- 以下只在錯題分析時送 -->\n\n- analysis quintrex vorpal\n';
+  const texts = (sections?: 'sent' | 'deepen'): string[] => exampleSource('r.md', raw, sections).lines.filter(line => line.text.trim()).map(line => `${String(line.no)}:${line.text}`);
+  assert.deepEqual(texts('sent'), ['5:- normal rule']);
+  assert.deepEqual(texts('deepen'), ['5:- normal rule', '9:- deepen zorblax']);
+  assert.deepEqual(texts(), ['5:- normal rule', '7:<!-- 以下只在加深時送 -->', '9:- deepen zorblax', '11:<!-- 以下只在錯題分析時送 -->', '13:- analysis quintrex vorpal']);
+  // 凍結：受保護的字只在錯題分析那一段（這一輪不送）→ 不停。
+  const root = mkdtempSync(join(tmpdir(), 'rule-test-repo-'));
+  const git = (...args: string[]): string => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: root, encoding: 'utf8' }).trim();
+  mkdirSync(join(root, 'rules'));
+  writeFileSync(join(root, 'rules', 'r.md'), raw);
+  git('init', '-q'); git('add', '.'); git('commit', '-q', '-m', 'sections');
+  const folder = testFolder('', { U9: { rubric: rubric(['R1', 'analysis quintrex vorpal']) } }, `{ commit: ${git('rev-parse', 'HEAD')}, 檔案: [rules/r.md] }`);
+  const lines: string[] = [];
+  await freezeFolder(openFolder(folder), { root, log: line => lines.push(line) });
+  assert.ok(lines.some(line => line.includes('例子比對：比了 1 課（U9），沒有撞到')), lines.join('\n'));
+});
+
 void test('freeze 的 F15：解開、讀過一半的 commit 比候選規則舊就警告；用過那一行一律警告；原因裡的 commit 字樣不算', async () => {
   const { root, old, now } = fixtureRepo();
   const rules = `{ commit: ${now}, 檔案: [rules/r.md] }`;
