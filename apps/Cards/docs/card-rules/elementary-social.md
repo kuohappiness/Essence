@@ -2,7 +2,7 @@
 
 狀態：實作中｜下一步：外掛的國小社會製作改用（D-259 施工）；加深模組有證據之後，加深也換｜等誰：Claude
 
-> 送出的字和 [next/elementary-social.md](next/elementary-social.md) 的 v0.3（main 的 commit 3ff0d28f）逐字相同（[D-259](../../../../docs/decisions.md#d-259-國小社會改用三層優化好後重做五上後半)，[施工說明](../tasks/rule-restructure-plugin.md) §5）；版本的來歷寫在 next/ 那一份的檔頭。製作一課時接在[共用核心](core.md)、[製作模組](make.md)後面送。社會的加深照舊送 R3 四份與[國小社會預設 v0.9](elementary-social-v0.9.md)（D-228 第 3 點）。
+> 送出的字和 [next/elementary-social.md](next/elementary-social.md) 的 v0.3（main 的 commit 57ae898f）逐字相同（[D-259](../../../../docs/decisions.md#d-259-國小社會改用三層優化好後重做五上後半)，[施工說明](../tasks/rule-restructure-plugin.md) §5）；版本的來歷寫在 next/ 那一份的檔頭。製作一課時接在[共用核心](core.md)、[製作模組](make.md)後面送。社會的加深照舊送 R3 四份與[國小社會預設 v0.9](elementary-social-v0.9.md)（D-228 第 3 點）。
 
 <!-- 以下送給 AI -->
 

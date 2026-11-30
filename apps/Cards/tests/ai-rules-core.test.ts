@@ -5,17 +5,17 @@ import { embedRules } from '../tools/build.mjs';
 import { buildFor } from '../tools/rule-test/prompts.ts';
 import { applyTaskOptions } from '../tools/rule-test/tasks.ts';
 
-// 國小社會接上三層（D-259，tasks/rule-restructure-plugin.md §5-3）。預期值是字面值：規則的字數與雜湊在施工時從 main 3ff0d28f 的 next/ 算
+// 國小社會接上三層（D-259，tasks/rule-restructure-plugin.md §5-3）。預期值是字面值：規則的字數與雜湊從 main 57ae898f 的 next/ 算
 // （比較測試工具的 sectionText），其他科與社會加深的提示雜湊是施工前（同一個 commit 的外掛）用同樣的輸入算的。
 
 const social = RULE_SUBJECTS.find(each => each.key === 'social')!;
 const form = (over: Partial<CardForm> = {}): CardForm => ({ subject: 'social', term: '五上', unit: '3-1 史前文化', purpose: '準備段考', supplement: true, pick: true, adjust: '', material: '', ...over });
 
-void test('§5-1 社會製作送的三份規則：字數與 SHA-256 等於 next/ 那一版（核心 v0.10、製作 v0.4、社會 v0.3）', async () => {
+void test('§5-1 社會製作送的三份規則：字數與 SHA-256 等於 next/ 那一版（核心 v0.11、製作 v0.5、社會 v0.3）', async () => {
   const rules = await embedRules();
   assert.deepEqual(rules.social.map(rule => [rule.name, rule.version, rule.text.length, rule.sha256]), [
-    ['共用核心', 'v1.0', 6570, 'af9ae2af702e7b62b2424bd66ebe091fceed3fc87ede61f26d9a525aa881dcdd'],
-    ['製作', 'v1.0', 2682, '6fc56665761cfdb960a0dd3f74bcb24a08812419c652f947534e56bc4d2472b1'],
+    ['共用核心', 'v1.0', 6807, '523b6b62588afe2f6674c569029bfff24d27ff34d89728fdb3e3d67179bcfbae'],
+    ['製作', 'v1.0', 2781, '84311308cfc76c10a2bceffa07d5456ca7f0e906d3f686ed41a9bf26efe7de22'],
     ['國小社會', 'v1.0', 2741, 'ed0c60809e277caf716c42c929c7afb9be3b16688288ec3363ba9006a14fcaea'],
   ]);
   // 加深的 v0.9 和施工前的 elementary-social.md 送出的字相同。
