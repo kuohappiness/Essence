@@ -1,6 +1,6 @@
 # 題型模組第 B 步的格式查核
 
-狀態：待審｜下一步：使用者選 F1（決定卡）；其餘 Claude 已核對，處理寫在[任務說明 §2-6](../tasks/question-type-modules.md#2-6-格式查核的處理)｜等誰：使用者
+狀態：已結案｜完成：使用者 2026-11-30 選 F1 的甲（非英文不認另一種排法）；其餘 Claude 已核對，處理寫在[任務說明 §2-6](../tasks/question-type-modules.md#2-6-格式查核的處理)｜等誰：—
 
 查核請求：[question-type-modules-format-review.md](../tasks/question-type-modules-format-review.md)；被查的任務說明：[question-type-modules.md](../tasks/question-type-modules.md) §2（2-1～2-5）與 §1-5。審查者：Fable 5.2（high；替 Codex 代查，使用者 2026-11-30 選的；沒參與寫這份任務說明，新開的對話），2026-11-30。只查核與回報，沒有改產品程式與其他文件。（審查者的工具不能寫檔，全文由 Claude 原樣存進來。）
 
