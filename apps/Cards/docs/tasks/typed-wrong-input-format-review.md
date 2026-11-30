@@ -1,6 +1,6 @@
 # 打字卡答錯時的原字（格式查核）
 
-狀態：待審｜下一步：使用者選誰查之後，查核者讀這份、寫回報｜等誰：使用者
+狀態：已結案｜完成：Fable 5.2 high 代查（使用者 2026-11-30 選）的[回報](<../Claude Codex Discussion/2026-11-30-typed-wrong-input-format-review.md>)，處理在[任務說明](typed-wrong-input.md)〈格式查核〉｜等誰：—
 
 依 [D-140](../../../../docs/decisions.md#d-140-fable-規劃opus-執行codex-查核) 第 4 點與 [quality.md〈開工前的格式查核〉](../../../../docs/agents/quality.md#開工前的格式查核)：[任務說明](typed-wrong-input.md) §2 在複習紀錄的作答行加一個選填欄位 `input`（打字卡第 1 步拼錯時孩子送出的原字，D-256）。
 
