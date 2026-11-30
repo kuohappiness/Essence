@@ -38,6 +38,7 @@ const TEXT = `---
 `;
 // 2026-11-30 20:00 +08:00
 const NOW = Date.UTC(2026, 10, 30, 12);
+const DAY = 86_400_000;
 const [first, second] = parseDeck(TEXT).targets[0].prompts.map(prompt => prompt.fingerprint);
 /** 舊版的翻面自評。 */
 const flip = (t: string, r: string, v: string): string => JSON.stringify({ t, lt: 'soc001', r, v });
@@ -45,13 +46,13 @@ const flip = (t: string, r: string, v: string): string => JSON.stringify({ t, lt
 const near = (t: string, v: string): string => encodeEntry(t, { lt: 'soc001', r: 'near', v, cell: 2, pick: '增設府縣', retry: 'right', also: [{ v, r: 'good', cell: 1, pick: '沈葆楨來臺' }, { v, r: 'near', cell: 3, pick: '開山撫番', retry: 'right' }] });
 const good = (t: string, v: string): string => encodeEntry(t, { lt: 'soc001', r: 'good', v, cell: 1, pick: '清廷戰敗', also: [{ v, r: 'good', cell: 2, pick: '簽訂條約' }, { v, r: 'good', cell: 3, pick: '開港通商' }] });
 
-async function both(t: TestContext, lines: readonly string[]) {
-  const input = { now: NOW, offset: 480, files: { [DECK]: TEXT, [LOG]: lines.join('\n') + '\n' } };
-  return { before: await snapshot(await deployed(t, 'v0.6.0'), input), after: await snapshot(root, input) };
+const input = (now: number, lines: readonly string[]) => ({ now, offset: 480, files: { [DECK]: TEXT, [LOG]: lines.join('\n') + '\n' } });
+async function both(old: string, now: number, lines: readonly string[]) {
+  return { before: await snapshot(old, input(now, lines)), after: await snapshot(root, input(now, lines)) };
 }
 
 void test('v0.6.0 讀社會好幾題的排序：照翻面、沒有提示，指紋和新版相同；新版是句子排序，卡組不擋', async t => {
-  const { before, after } = await both(t, [flip('2026-11-20T20:00:00.000+08:00', 'good', first)]);
+  const { before, after } = await both(await deployed(t, 'v0.6.0'), NOW, [flip('2026-11-20T20:00:00.000+08:00', 'good', first)]);
   for (const snap of [before, after]) {
     assert.deepEqual(snap.gates.decks, []);
     assert.deepEqual(snap.gates.held, []);
@@ -82,13 +83,21 @@ void test('兩台版本不同、紀錄混在一起：舊版讀得懂新版的一
     flip('2026-11-18T20:00:00.000+08:00', 'good', second),
     good('2026-11-24T20:00:00.000+08:00', first),
   ];
+  const old = await deployed(t, 'v0.6.0');
   for (let count = 1; count <= lines.length; count++) {
-    const { before, after } = await both(t, lines.slice(0, count));
+    const log = lines.slice(0, count);
+    // 每一步都在新版算的到期之後看，今天的份才比得到出哪一題（B 的 L2 第一輪 R2：原本第 3、4 步還沒到期，比的是兩個空清單）。
+    const due = (await snapshot(root, input(NOW, log))).due.soc001;
+    assert.equal(typeof due, 'number', String(count));
+    const { before, after } = await both(old, Math.max(NOW, Number(due) + DAY), log);
     for (const snap of [before, after]) {
       assert.deepEqual([snap.gates.decks, snap.gates.held, snap.gates.incomplete], [[], [], false], String(count));
     }
     assert.deepEqual(after.due, before.due, String(count));
     assert.deepEqual(after.days, before.days, String(count));
-    assert.deepEqual(after.today.map(item => [item.lt, item.lane, item.prompt]), before.today.map(item => [item.lt, item.lane, item.prompt]), String(count));
+    const pickOf = (snap: typeof before) => snap.today.map(item => [item.lt, item.lane, item.prompt]);
+    assert.deepEqual(pickOf(after), pickOf(before), String(count));
+    assert.deepEqual(after.today.map(item => item.lt), ['soc001'], String(count));
+    assert.deepEqual([before.today[0].type, after.today[0].type], ['flip', 'order'], String(count));
   }
 });
