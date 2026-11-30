@@ -101,7 +101,7 @@ GitHub 上的 Codex 審查（[D-212](../decisions.md#d-212-claude-直接呼叫�
 [D-140](../decisions.md#d-140-fable-規劃opus-執行codex-查核) 第 4 點。任務說明會改出題語法的解析、複習紀錄的欄位，或其他寫進使用者檔案的格式時：
 
 1. 規劃者寫好任務說明後，另寫查核請求 `<任務說明的資料夾>/<任務>-format-review.md`：只列格式那幾節、要對照的決定與 syntax.md 的章節、基準 commit；任務說明的開工條件寫明哪幾節要等查核。
-2. 用 `node tools/codex.ts format <請求檔>` 請 Codex 查（[D-212](../decisions.md#d-212-claude-直接呼叫本機-codex任務開始時分本機或雲端)）：和已有的決定、syntax.md 有沒有矛盾；舊的資料與還沒更新的舊版外掛讀不讀得到；邊界情況有沒有寫清楚、能不能寫成測試。只回報，寫在 `Claude Codex Discussion/`。
+2. 用 `node tools/codex.ts format <請求檔>` 請 Codex 查（[D-212](../decisions.md#d-212-claude-直接呼叫本機-codex任務開始時分本機或雲端)）：和已有的決定、syntax.md 有沒有矛盾；舊的資料與還沒更新的舊版外掛讀不讀得到；改完之後，從一個學習目標 ID 還找得到它的教材、題目、作答與錯題嗎（[D-260](../decisions.md#d-260-學習資料庫ai-產生的不進教材庫複製卡組只帶知識) 第 5 點）；邊界情況有沒有寫清楚、能不能寫成測試。只回報，寫在 `Claude Codex Discussion/`。
 3. Claude 核對回報、改任務說明，再實作那幾節；任務的其他部分不用等。合併前的 L2 照舊。
 
 ## 卡關時的升級
