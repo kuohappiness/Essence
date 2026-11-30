@@ -10,3 +10,25 @@ node_modules/
 
 # 本機紀錄：測試 vault 的登錄、正式產物（更新防線 1-4）
 .local/
+
+# 金鑰與憑證檔：tools/secretlint.mjs 照檔名擋（tools/scan-input.ts 的 forbiddenName），這裡先讓 git add 看不到。範例檔照常追蹤。
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+.envrc
+*.env
+*.pfx
+*.p12
+*.p8
+*.jks
+*.keystore
+*.pem
+*.key
+id_rsa
+id_dsa
+id_ecdsa
+id_ed25519
+id_ecdsa_sk
+id_ed25519_sk

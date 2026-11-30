@@ -36,6 +36,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # 逐個 commit 掃這次 push 帶來的內容（下面最後一步），要完整的歷史。
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -46,6 +49,9 @@ jobs:
         working-directory: tools
       - run: npm run check
         working-directory: tools
+      # 上面只看最後的檔案樹：先加後刪的金鑰留在歷史裡，沒經過 pre-commit 的 commit（GitHub 上直接改的、cherry-pick、rebase）
+      # 也只有這裡看得到。範圍和 plan 一樣，每個 commit 帶進來的檔與訊息都掃（docs/tasks/guard-hardening.md A5）。
+      - run: node tools/ci-gate.ts commits
 
   # 共用工具自己的完整檢查（第二步 §A2）：型別、lint、knip 與 tools/tests/ 的測試。
   tools:

@@ -276,7 +276,7 @@ export function createSession(options: SessionOptions): Session {
   }
 
   /**
-   * 回看時改評分（D-084）：取消原本那一筆，再寫同樣的 lt、v、typed、retry 加新的評分。目前有一張還沒作答的卡時不換它；
+   * 回看時改評分（D-084）：取消原本那一筆，再寫同樣的 lt、v、typed、input、retry 加新的評分。目前有一張還沒作答的卡時不換它；
    * 在完成畫面時重新問 next，改成沒印象或差一點的那張回到目前時就出（Codex L2 F2）。
    */
   function change(entry: DoneCard, rating: Rating): boolean {
