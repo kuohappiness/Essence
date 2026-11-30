@@ -6,10 +6,12 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { RULE_SUBJECTS, unitCode, type EmbeddedRule } from '../../src/core/ai/index.ts';
 import { cliPath } from '../cli-path.ts';
 import { deepenGroups, type RuleSource } from './config.ts';
-import { lessonDir, libraryOf, materialOf, openFolder, rubricOf, sha256File, sha256Text, writeOnce, type Folder } from './folder.ts';
+import { libraryOf, materialOf, openFolder, rubricOf, sha256File, sha256Text, writeOnce, type Folder } from './folder.ts';
+import { acceptedFile, compareExamples, configSources, guardsOf, hitLine, snapshotText, stopOnHits } from './examples.ts';
 import { checkInherited, templateHashes } from './init.ts';
+import { lessonOf } from './lessons.ts';
 import { EVALUATION } from './levels.ts';
-import { APP_ROOT, buildFor, deepenRulesFor, REPO_ROOT, subjectOf, type PromptPart } from './prompts.ts';
+import { APP_ROOT, buildFor, deepenRulesFor, REPO_ROOT, showFile, subjectOf, type PromptPart } from './prompts.ts';
 import { checkRubricFile } from './rubric.ts';
 import { evaluationSpec, unreachable } from './spec.ts';
 import { appendEvent } from './jobs.ts';
@@ -102,6 +104,8 @@ export const deepenSourcesHash = (): string => sha256Text(deepenSources().map(fi
 const DEEPEN_RULES = join('凍結', '加深', '規則.json');
 /** 〈評估規格〉的位置（§11）。 */
 export const SPEC = join('凍結', '評估規格.md');
+/** 例子比對接受的撞到（tasks/rule-test-validation-set.md §3-3）：有撞到、操作的 Claude 接受了才有這個檔。 */
+const EXAMPLES = join('凍結', '例子比對.md');
 /** 凍結的加深規則：每一組送的規則全文（已經組好、算好雜湊），與 deepen-prompt.ts 的雜湊。 */
 export interface DeepenFrozen { plugin: string; groups: Record<string, EmbeddedRule[]> }
 export const readDeepenFrozen = (folder: Folder): DeepenFrozen => JSON.parse(readFileSync(join(folder.root, DEEPEN_RULES), 'utf8')) as DeepenFrozen;
@@ -130,29 +134,37 @@ function pluginDirty(folder: Folder, root: string): string[] {
   return git(['status', '--porcelain', '--', ...paths], root).split('\n').filter(Boolean);
 }
 
-/** 用過的課（F15）：使用紀錄.md 裡解開過的 commit；候選規則的 commit 比它新就警告。 */
+/**
+ * 用過的課（F15，改寫照 tasks/rule-test-validation-set.md §2-3）：使用紀錄裡解開、開發半讀過、封存半讀過的 commit；
+ * 候選規則的 commit 比它們都新就警告。「用過」那一行（工具之外調過規則）沒有 commit，一律警告。
+ */
 function usedWarnings(folder: Folder, root: string): string[] {
   const warnings: string[] = [];
   const commits = new Set(folder.config.groups.flatMap(group => group.steps.flatMap(step => step.rules.kind === 'files' ? [step.rules.commit] : step.rules.kind === 'plugin' ? ['HEAD'] : [])));
   for (const lesson of folder.config.lessons) {
-    const log = join(lessonDir(folder, lesson), '使用紀錄.md');
-    if (!existsSync(log)) continue;
-    const used = [...readFileSync(log, 'utf8').matchAll(/commit ([0-9a-f]{7,40})/g)].map(match => match[1]);
-    if (!used.length) continue;
-    const newer = [...commits].filter(commit => used.every(at => {
+    const state = lessonOf(libraryOf(folder), lesson.code);
+    if (state.state !== '用過') continue;
+    const marked = state.marked.length ? `（${state.marked.join('；')}）` : '';
+    if (!state.commits.length) { warnings.push(`課「${lesson.code}」用過${marked}：這一課只能當回歸，不算新課`); continue; }
+    const newer = [...commits].filter(commit => state.commits.every(at => {
       try { git(['merge-base', '--is-ancestor', commit, at], root); return false; } catch { return true; }
     }));
-    warnings.push(newer.length
-      ? `課「${lesson.code}」解開過 ${String(used.length)} 次，規則（${newer.join('、')}）比最後一次解開時新：這一課只能當回歸，不算新課`
-      : `課「${lesson.code}」解開過 ${String(used.length)} 次（規則都不比那時新）`);
+    warnings.push(newer.length || marked
+      ? `課「${lesson.code}」用過 ${String(state.commits.length)} 次${marked}${newer.length ? `，規則（${newer.join('、')}）比最後一次用時新` : ''}：這一課只能當回歸，不算新課`
+      : `課「${lesson.code}」用過 ${String(state.commits.length)} 次（規則都不比那時新）`);
   }
   return warnings;
 }
 
-export interface FreezeOptions { root?: string; log?: (line: string) => void }
+export interface FreezeOptions {
+  root?: string;
+  log?: (line: string) => void;
+  /** 例子比對撞到的都是誤報，操作的 Claude 看過才接受（§3-3）。 */
+  acceptExamples?: boolean;
+}
 
 export async function freezeFolder(folder: Folder, options: FreezeOptions = {}): Promise<Lock> {
-  const { root = REPO_ROOT, log = console.log } = options;
+  const { root = REPO_ROOT, log = console.log, acceptExamples = false } = options;
   const existing = readLock(folder);
   if (existing) {
     verifyLock(folder);
@@ -177,6 +189,8 @@ export async function freezeFolder(folder: Folder, options: FreezeOptions = {}):
   // 先組好、核對過沿用的那一輪（init --from）才寫檔：停下時什麼都沒寫，改好重跑不會撞到寫了一半的凍結檔。
   const writes: [string, string | Buffer][] = [];
   const steps: FrozenStep[] = [];
+  /** 例子比對的背景（§2-4）：這一輪每課的已有目標快照。 */
+  const learned: string[] = [];
   for (const lesson of config.lessons) {
     const subject = subjectOf(lesson.subjectKey);
     let snapshot: Snapshot | null = null;
@@ -185,6 +199,7 @@ export async function freezeFolder(folder: Folder, options: FreezeOptions = {}):
     else if (lesson.existing && 'snapshot' in lesson.existing) snapshot = parseSnapshotFile(readFileSync(cliPath(lesson.existing.snapshot, 'rule-test', {}, folder.root), 'utf8'), version);
     if (snapshot) {
       writes.push([join(folder.root, '凍結', '已有目標', `${lesson.code}.json`), JSON.stringify(snapshot, null, 2) + '\n']);
+      learned.push(...snapshotText(snapshot));
     }
     if (config.deepen) {
       // 加深模擬的是新課（rule-test-d236.md §6-1 第 4 點）：快照檔查不了單元有沒有卡組、也沒有英文單字的排序，要從 vault 讀。
@@ -227,6 +242,12 @@ export async function freezeFolder(folder: Folder, options: FreezeOptions = {}):
   writes.push([join(folder.root, '凍結', '提示.json'), JSON.stringify(steps, null, 2) + '\n']);
   // 〈評估規格〉（rule-test-d236.md §11）：照設定與工具的常數產生，鎖住；給使用者看用量時一起給。
   writes.push([join(folder.root, SPEC), evaluationSpec(config, steps)]);
+  // 例子比對（tasks/rule-test-validation-set.md §3）：寫任何檔之前比，撞到就停下；接受的寫進 凍結/例子比對.md，雜湊進鎖。
+  const { guards, background, unreachable: blind } = guardsOf(libraryOf(folder), learned);
+  const sources = configSources(config, folder.root, (path, commit) => commit ? showFile(commit, path, root) : readFileSync(join(root, path), 'utf8'), names.map(name => ({ name, raw: readFileSync(join(templates, name), 'utf8') })));
+  const hits = compareExamples(sources, guards, background);
+  if (hits.length && !acceptExamples) stopOnHits(hits);
+  if (hits.length) writes.push([join(folder.root, EXAMPLES), acceptedFile(hits, `凍結時（commit ${git(['rev-parse', 'HEAD'], root).slice(0, 8)}）接受`)]);
   for (const [path, content] of writes) {
     writeOnce(path, content);
     record(path);
@@ -237,20 +258,23 @@ export async function freezeFolder(folder: Folder, options: FreezeOptions = {}):
   writeOnce(join(folder.root, '凍結', '鎖.json'), JSON.stringify(lock, null, 2) + '\n');
 
   for (const lesson of config.lessons) {
-    log(`\n課 ${lesson.code}${existsSync(rubricOf(folder, lesson)) ? '' : '（評分表還沒有：做好後 blind 時才鎖）'}`);
+    log(`\n課 ${lesson.code}${existsSync(rubricOf(folder, lesson)) ? '' : '（評分表還沒有：做好後 blind 時才鎖；例子比對在存進課庫時再比）'}`);
     for (const step of steps.filter(each => each.lesson === lesson.code)) {
       log(`  ${step.group}${step.steps > 1 ? ` 第 ${String(step.step)} 步` : ''}：規則 ${step.rulesChars.toLocaleString('en-US')} 字、整份 ${step.chars.toLocaleString('en-US')} 字${step.pending.length ? `（生成時代入 ${step.pending.join('、')}）` : ''}`);
     }
   }
+  log(`\n例子比對：比了 ${String(guards.length)} 課（${guards.map(guard => guard.lesson).join('、') || '沒有'}）${hits.length ? `，接受了 ${String(hits.length)} 筆（${EXAMPLES}）` : '，沒有撞到'}。`);
+  for (const hit of hits) log(hitLine(hit));
+  if (blind.length) log(`例子比對比不到（沒有評分表或保護字.txt）：${blind.join('、')}`);
   for (const warning of [...usedWarnings(folder, root), ...unreachable(config)]) log(`警告：${warning}`);
   log(`評估規格：${join(folder.root, SPEC)}（給使用者看用量時一起給）`);
   log(`\n凍結完成：commit ${lock.commit.slice(0, 8)}${lock.dirty ? '（工作樹有別的修改）' : ''}。`);
   return lock;
 }
 
-/** `npm run rule-test -- freeze <測試資料夾>` */
+/** `npm run rule-test -- freeze <測試資料夾> [--accept-examples]` */
 export async function freeze(): Promise<void> {
-  const dir = process.argv[3];
-  if (!dir) throw Error('用法：npm run rule-test -- freeze <測試資料夾>');
-  await freezeFolder(openFolder(cliPath(dir, 'rule-test')));
+  const [dir, ...flags] = process.argv.slice(3);
+  if (!dir) throw Error('用法：npm run rule-test -- freeze <測試資料夾> [--accept-examples]');
+  await freezeFolder(openFolder(cliPath(dir, 'rule-test')), { acceptExamples: flags.includes('--accept-examples') });
 }

@@ -34,7 +34,8 @@ ${groups.map(name => `  - { 名稱: ${name}, 規則: { 自備: { L3: ${name}.md 
 評審: [{ 評審: codex, 模型: a }, { 評審: claude, 模型: b }]
 門檻: ${gates}
 `);
-  await freezeFolder(openFolder(root), { log: () => {} });
+  // 範本（評分說明）的例子用了 borrow、字義，和這些測試的評分表撞到；例子比對另有測試（rule-test-examples.test.ts），這裡接受。
+  await freezeFolder(openFolder(root), { log: () => {}, acceptExamples: true });
   return openFolder(root);
 }
 const reply = (text: (prompt: string) => string): Adapter => request => Promise.resolve({ kind: 'ok', reply: text(request.text), session: null, warnings: [], ms: 1, models: [] });
