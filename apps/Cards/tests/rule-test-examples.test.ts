@@ -123,19 +123,30 @@ void test('例子比對，英文：3 個字相同就撞到，寫在說明文字�
 void test('例子比對，中文：只比例子的段落；4 個漢字以上，或 2～3 個在那一課出現 3 次以上', () => {
   const lib = library({ A: { rubric: rubric(['R1', '體積與密度的關係', '密度'], ['R2', '密度的單位；浮力']) }, B: { rubric: rubric(['R1', '浮力的方向', '浮力']) } });
   const hits = run(lib, [source([
-    '說明文字裡的體積與密度不比。',
+    '說明文字裡的度的關係不比。',
     '- 例如：體積與密度的換算',
     '- 寫成（密度）這樣',
     '- 浮力只出現兩次，不比：「浮力」',
     '常見的例子：',
     '- 質量除以體積就是密度',
     '',
-    '空行之後的密度不比。',
+    '空行之後的度的關係也不比。',
   ].join('\n'))]);
   assert.deepEqual(hits.map(hit => [hit.lesson, hit.line, hit.span]), [['A', 6, '體積與密度的'], ['A', 7, '密度'], ['A', 10, '密度']]);
   // 觸發詞本身不是例子（§7 P4 第一次：評分表「例如」出現 3 次以上的課，括號、清單裡的「例如」整片撞到）。
   const trigger = library({ C: { rubric: rubric(['R1', '例如地形', '比如河流'], ['R2', '例如氣候', '像是比如'], ['R3', '例如', '比如、像是']) } });
   assert.deepEqual(run(trigger, [source('- 寫成（例如：火山）或「比如湖泊」\n常見的例子：\n- 像是海洋，例：沙漠')]), []);
+});
+
+void test('例子比對的雜訊（§7 P4 第二次）：全是功能字的單字與片語不比；規則自己在例子段落以外用的 2～3 個漢字詞當背景', () => {
+  const lib = library({ A: { rubric: rubric(['R1', 'have', 'would'], ['R2', 'have been', 'used to'], ['R3', 'one of the', 'look after']) } });
+  assert.deepEqual(run(lib, [source('- I have been here and would stay; one of the cats used to look after me.')]).map(hit => hit.span), ['used to look after']);
+  const han = library({ B: { rubric: rubric(['R1', '過去式、照顧'], ['R2', '過去式；照顧'], ['R3', '過去式 照顧']) } });
+  // 「過去式」也寫在第 1 行的說明裡（規則自己的用語）→ 不算；「照顧」只在例子裡 → 算。
+  assert.deepEqual(run(han, [source('說明過去式怎麼考。\n- 寫成「過去式」或「照顧」')]).map(hit => [hit.line, hit.span]), [[6, '照顧']]);
+  // 4 個字以上不受影響：說明裡寫了也照樣比。
+  const long = library({ C: { rubric: rubric(['R1', '體積與密度']) } });
+  assert.deepEqual(run(long, [source('說明體積與密度怎麼考。\n- 寫成「體積與密度」')]).map(hit => [hit.line, hit.span]), [[6, '體積與密度']]);
 });
 
 void test('例子比對：檔頭（送給 AI 的標記之前）不比；保護字會比到；評分表每一版都比；用過的課不比、當背景；還封存著人評批的用過的課不當背景（G1）', () => {

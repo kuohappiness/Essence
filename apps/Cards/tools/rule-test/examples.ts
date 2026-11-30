@@ -1,7 +1,8 @@
 // 比較測試工具：例子比對（任務說明 tasks/rule-test-validation-set.md §3，D-257 第 5 點）。
 // 規則與評分說明的例子，不取自沒用過的課、預留課（之後會當新課測）；凍結與評分表存進課庫時拿兩邊的字比，撞到就停下給人看。
 // 英文比送出的全文（說明文字是中文，英文幾乎都是例子）；中文只比例子的段落。比的是 n-gram：兩邊都有、而且不在背景
-// （用過的課、之前的課學過的字）裡的才算撞到。數字都在 EXAMPLE_LIMITS，探針（§7）之後可以調。
+// （用過的課、之前的課學過的字；短的漢字詞另加規則自己的說明文字）裡的才算撞到。全是功能字的英文不比。
+// 數字都在 EXAMPLE_LIMITS，探針（§7）之後可以調。
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RULE_MARKER } from '../../src/core/ai/index.ts';
@@ -23,6 +24,19 @@ const EXAMPLE_LIMITS = {
   /** 比較短的漢字詞：在那一課受保護的字裡出現幾次以上才比。 */
   hanShortMinCount: 3,
 } as const;
+
+/**
+ * 英文的功能字（代名詞、冠詞、be 動詞與助動詞、介系詞、連接詞等）：全由這些字組成的單字、片語與 3 個字不比（§7 P4 第二次：
+ * `have`、`would`、`one of the` 這種到處都有的字撞到一大片，不是那一課的內容）。
+ */
+const FUNCTION_WORDS = new Set(`a an the this that these those i me my mine you your yours he him his she her hers it its we us our ours they them their theirs
+myself yourself himself herself itself ourselves themselves one ones
+am is are was were be been being do does did done doing have has had having will would shall should can could may might must
+to of in on at by for with from about into onto over under up down out off through after before since until than as like
+and or but so if then because while when where what which who whom whose why how there here
+not no yes all any some each every both either neither none much many more most very too also just only even still
+isn't aren't wasn't weren't don't doesn't didn't haven't hasn't hadn't won't wouldn't can't couldn't shouldn't i'm you're he's she's it's we're they're`.split(/\s+/));
+const allFunction = (words: readonly string[]): boolean => words.every(word => FUNCTION_WORDS.has(word));
 
 /** 例子那一方的一份檔：每一行和它在原檔的行號。 */
 export interface ExampleSource { name: string; lines: { no: number; text: string }[] }
@@ -162,7 +176,11 @@ function setsOf(items: readonly Item[]): Sets {
   const put = (map: Map<string, string>, key: string, where: string): void => { if (!map.has(key)) map.set(key, where); };
   for (const item of items) {
     for (const words of englishRuns(item.text)) {
-      for (const gram of grams(words, EXAMPLE_LIMITS.englishRun, ' ')) put(sets.e3, gram, item.where);
+      for (let i = 0; i + EXAMPLE_LIMITS.englishRun <= words.length; i++) {
+        const gram = words.slice(i, i + EXAMPLE_LIMITS.englishRun);
+        if (!allFunction(gram)) put(sets.e3, gram.join(' '), item.where);
+      }
+      if (allFunction(words)) continue;
       if (item.words && words.length === 1 && letters(words[0]) >= EXAMPLE_LIMITS.englishWordLetters) put(sets.e1, words[0], item.where);
       if (item.words && words.length === 2) put(sets.e2, words.join(' '), item.where);
     }
@@ -199,11 +217,11 @@ function backgroundOf(texts: readonly string[]): { e3: Set<string>; e2: Set<stri
 const TRIGGERS = /例如|比如|像是|例：/g;
 
 /**
- * 中文的例子段落（§3-1）：每一行取出的片段。圍起來的程式碼區塊與行尾是「例子：」「範例：」「例如：」底下的清單整行算；
- * 其他行取行內程式碼、「」『』與全形括號裡的字，與「例如」「比如」「像是」「例：」之後到句號、分號或換行的字。
- * 片段裡的這幾個觸發詞換成空白，不拿來比。
+ * 中文的例子段落（§3-1）：每一行取出的片段，與拿掉片段之後剩下的說明文字。圍起來的程式碼區塊與行尾是「例子：」「範例：」
+ * 「例如：」底下的清單整行算；其他行取行內程式碼、「」『』與全形括號裡的字，與「例如」「比如」「像是」「例：」之後到句號、
+ * 分號或換行的字。片段裡的這幾個觸發詞換成空白，不拿來比。
  */
-function exampleFragments(lines: readonly { text: string }[]): string[][] {
+function exampleFragments(lines: readonly { text: string }[]): { fragments: string[][]; prose: string[] } {
   let fence = false, list = false;
   const raw = lines.map(({ text }) => {
     const trimmed = text.trim();
@@ -221,7 +239,24 @@ function exampleFragments(lines: readonly { text: string }[]): string[][] {
     if (/(例子|範例|例如)：$/.test(trimmed)) list = true;
     return fragments;
   });
-  return raw.map(fragments => fragments.map(fragment => fragment.replace(TRIGGERS, ' ')));
+  return {
+    fragments: raw.map(fragments => fragments.map(fragment => fragment.replace(TRIGGERS, ' '))),
+    prose: lines.map(({ text }, i) => raw[i].reduce((rest, fragment) => fragment ? rest.split(fragment).join(' ') : rest, text)),
+  };
+}
+
+/**
+ * 規則自己的說明文字（例子段落以外）裡的 2～3 個漢字詞：文法用語、評分表用語這種規則自己會用的詞，不算那一課的內容（§7 P4 第二次）。
+ * 只當短的漢字詞的背景；4 個字以上照樣比。
+ */
+function proseBackground(sources: readonly ExampleSource[]): Set<string> {
+  const out = new Set<string>();
+  for (const source of sources) {
+    for (const text of exampleFragments(source.lines).prose) {
+      for (const run of hanRuns(text)) for (const n of HAN_SIZES.filter(size => size < EXAMPLE_LIMITS.hanLong)) for (const gram of grams(run, n, '')) out.add(gram);
+    }
+  }
+  return out;
 }
 
 /** 標出撞到的位置，相鄰或重疊的併成一段（§3-2 第 4 點）；回傳每一段的字與第一個撞到的出處。 */
@@ -245,11 +280,12 @@ function spans(units: readonly string[], hits: readonly { at: number; size: numb
  */
 export function compareExamples(sources: readonly ExampleSource[], guards: readonly Guard[], background: readonly string[], wholeHan = false): Hit[] {
   const bg = backgroundOf(background);
+  const prose = proseBackground(sources);
   const hits: Hit[] = [];
   for (const guard of guards) {
     const sets = setsOf(guard.items);
     for (const source of sources) {
-      const fragments = wholeHan ? source.lines.map(line => [line.text]) : exampleFragments(source.lines);
+      const fragments = wholeHan ? source.lines.map(line => [line.text]) : exampleFragments(source.lines).fragments;
       source.lines.forEach((line, index) => {
         const found: { span: string; where: string }[] = [];
         for (const words of englishRuns(line.text)) {
@@ -273,7 +309,7 @@ export function compareExamples(sources: readonly ExampleSource[], guards: reado
           for (const n of HAN_SIZES) {
             grams(run, n, '').forEach((gram, at) => {
               const where = sets.h.get(n)!.get(gram);
-              if (where !== undefined && !bg.h.has(gram)) marks.push({ at, size: n, where });
+              if (where !== undefined && !bg.h.has(gram) && (n >= EXAMPLE_LIMITS.hanLong || !prose.has(gram))) marks.push({ at, size: n, where });
             });
           }
           found.push(...spans(run, marks, ''));
