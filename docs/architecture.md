@@ -20,7 +20,7 @@
 |---|---|---|
 | Essence Cards（在本 repo 的 `apps/Cards/` 開發，[D-208](decisions.md#d-208-三個外掛在同一個-repo-開發每個外掛有自己的資料夾)） | 製卡、複習、檢核、排程、選用的 AI 輔助 | ✅ |
 | Essence Capture（在本 repo 的 `apps/Capture/` 開發，[D-208](decisions.md#d-208-三個外掛在同一個-repo-開發每個外掛有自己的資料夾)；原本的 [repo](https://github.com/kuohappiness/Essence-Capture) 之後當公開 repo） | 知識入口：來源 → 可讀、可編輯的 Obsidian 筆記；PDF 與圖片的忠實轉錄移到第二階段，v1 的教材由家長在自己的 AI 對話附課本（[D-206](decisions.md#d-206-essence-capture-移到第二階段v1-的教材直接附給-ai)）；接上後成為教材庫（[D-076](decisions.md#d-076-capture-是知識入口教材轉錄成教材庫)）；教材庫是共用、唯讀的文件，可以分享給很多學生，個人回饋只留在卡組與錯題本（[D-093](decisions.md#d-093-教材庫共用個人回饋留在錯題本)）；給通用型使用者，不限學生 | ✅ |
-| 題庫（Cards 內的獨立模組，第二階段討論） | 計算與應用題、選擇題、考古題模擬考；題目寫在題庫筆記，和閃卡共用今日佇列、排程與複習紀錄（[D-090](decisions.md#d-090-題庫併入-cards變式題以題型排程)） | ✅ 方向；細節見[第二階段規畫](../apps/Cards/docs/plans/practice.md) |
+| 題庫（Cards 內的獨立模組，第二階段討論） | 計算與應用題、選擇題、考古題模擬考；和卡組是同一套題目，共用題型、學習目標 ID、作答畫面、佇列與複習紀錄，差別只在放在哪裡與用哪種練習方式（每日複習、小考前密集、會考練習、模擬考）；一題一個主要目標算排程（[D-090](decisions.md#d-090-題庫併入-cards變式題以題型排程)、[D-261](decisions.md#d-261-一套題目卡組和題庫共用一題一個主要目標練習方式另外選)） | ✅ 方向；細節見[第二階段規畫](../apps/Cards/docs/plans/practice.md) |
 | Essence Mindboard（未來，尚未建立；在本 repo 的 `apps/Mindboard/` 開發，[D-208](decisions.md#d-208-三個外掛在同一個-repo-開發每個外掛有自己的資料夾)） | 把知識架構視覺化（D-076）；使用者未來想開發的 Obsidian 心智圖外掛；Cards 保留對接的彈性（[D-056](decisions.md#d-056-保留和心智圖外掛對接的彈性)） | ✅ 需求；做法 💡 |
 
 已確認 ✅（[D-006](decisions.md#d-006-兩個獨立外掛)、[D-008](decisions.md#d-008-學習紀錄與來源修改)、[D-009](decisions.md#d-009-一般筆記可直接使用)）：
@@ -40,6 +40,8 @@ v1 的材料來源 ✅（[D-032](decisions.md#d-032-v1-的材料來源)）：
 
 - 卡組從 Obsidian 筆記製作：手寫、其他工具產生的筆記，或第二階段 Capture 轉錄的教材庫（[D-076](decisions.md#d-076-capture-是知識入口教材轉錄成教材庫)）。v1 的課本與講義由家長在自己的 AI 對話附上（照片或 PDF），Cards 不讀 PDF（[D-206](decisions.md#d-206-essence-capture-移到第二階段v1-的教材直接附給-ai)）；錯題照片仍由 Cards 分析（D-061）。
 - Cards 不依賴 Capture：筆記帶有交接資訊就使用，沒有也能運作。
+
+學習資料庫 ✅（[D-260](decisions.md#d-260-學習資料庫ai-產生的不進教材庫複製卡組只帶知識)）：教材庫、卡組、題庫、錯題本與複習紀錄連成一個 AI 能讀的學習資料庫，正本照舊是 vault 裡的筆記與紀錄，靠學習目標 ID、`材料` 加錨點、出處串起來，不另建資料庫、現在不做向量索引。AI 產生的東西不進教材庫、不加 `來源類型`，要留下來的走「草稿 → 家長加入」；複製或分享卡組只帶知識，不帶個人狀態。
 
 和心智圖外掛對接的做法 💡（助理提案；[D-056](decisions.md#d-056-保留和心智圖外掛對接的彈性)）。使用者 2026-10-11 決定：細節列入未來的專門討論（[Essence Mindboard](../apps/Mindboard/docs/backlog.md)）；用區塊 ID 連結學習目標的方式已同意，並寫進使用說明書（D-048 補充）：
 
