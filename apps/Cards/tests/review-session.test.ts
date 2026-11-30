@@ -149,7 +149,7 @@ void test('R5 第 1 步拼錯 → 第 2 步「不對」與原形提示、沒有�
   await rateLater(h, s, 'near');
   assert.equal(card(s.view()).autoRead, null, '下一個動作之後就不再念');
   assert.deepEqual(last(h.log()), { ...last(h.log()), lt: 'z1', r: 'near', typed: 'wrong' });
-  assert.ok(h.log()[0].includes('"typed":"wrong","retry":"right"'));
+  assert.ok(h.log()[0].includes('"typed":"wrong","input":"made up my mind","retry":"right"'));
 });
 
 void test('R5 第 1 步「沒印象」→ 第 2 步沒有「不對」→「沒印象」→ 第 3 步照打：只能沒印象，typed: skip、retry: skip', async t => {
@@ -198,7 +198,7 @@ void test('R5 第 1 步拼錯 → 第 2 步拼錯 → 第 3 步顯示比對（ma
   assert.equal(typed(s.view()).finished, true);
   assert.deepEqual(card(s.view()).allowed, ['miss', 'near']);
   await rateLater(h, s, 'near');
-  assert.ok(h.log()[0].includes('"typed":"wrong","retry":"wrong"'));
+  assert.ok(h.log()[0].includes('"typed":"wrong","input":"made up my mind","retry":"wrong"'));
 });
 
 void test('D-174 進第 3 步：拼錯進來標「錯誤」（直接照打的卡也標），按「沒印象」進來不標；走完就不標', async t => {
@@ -238,7 +238,7 @@ void test('D-174 第 1 步拼錯、第 2 步按「沒印象」：第 3 步留著
   s.input('made up his mind'); s.submit();
   assert.deepEqual([typed(s.view()).finished, typed(s.view()).notice], [true, false], '走完就不標');
   await rateLater(h, s, 'miss');
-  assert.ok(h.log()[0].includes('"typed":"wrong","retry":"skip"'), '紀錄不變：' + h.log()[0]);
+  assert.ok(h.log()[0].includes('"typed":"wrong","input":"made up his mine","retry":"skip"'), '紀錄不變：' + h.log()[0]);
 });
 
 void test('D-174 第 1 步按「沒印象」、第 2 步拼錯進第 3 步：標打叉', async t => {
@@ -263,7 +263,7 @@ void test('R5 原形等於答案（borrow）或去掉括號後等於答案（lig
   s.input('borrow'); s.submit();
   await rateLater(h, s, 'near');
   assert.ok(h.log()[1].includes('"lt":"z2","r":"near","v":'));
-  assert.ok(h.log()[1].endsWith(',"typed":"wrong","retry":"not-needed"}'), h.log()[1]);
+  assert.ok(h.log()[1].endsWith(',"typed":"wrong","input":"borow","retry":"not-needed"}'), h.log()[1]);
   assert.equal(lt(s.view()), 'z3');
   // 按「沒印象」跳過第 2 步也是 not-needed。
   s.skip();
@@ -309,7 +309,7 @@ void test('R5 D-158 原形和答案只差彎引號：第 1 步拼錯直接第 3 
   s.submit();
   assert.equal(typed(s.view()).finished, true);
   await rateLater(h, s, 'near');
-  assert.ok(h.log()[0].endsWith(',"typed":"wrong","retry":"not-needed"}'), h.log()[0]);
+  assert.ok(h.log()[0].endsWith(',"typed":"wrong","input":"oclock","retry":"not-needed"}'), h.log()[0]);
 });
 
 void test('R5 D-158 照打送出一次還是不對才能跳過：按了這張結束，照平常選評分，紀錄和照打完一樣', async t => {
@@ -336,8 +336,8 @@ void test('R5 D-158 照打送出一次還是不對才能跳過：按了這張結
   await rateLater(h, s, 'near');
   assert.deepEqual(h.log().length, 1);
   const entry = JSON.parse(h.log()[0]) as Record<string, unknown>;
-  assert.deepEqual(Object.keys(entry).sort(), ['lt', 'r', 'retry', 't', 'typed', 'v'], '跳過不另寫進紀錄');
-  assert.deepEqual([entry.typed, entry.retry], ['wrong', 'wrong']);
+  assert.deepEqual(Object.keys(entry).sort(), ['input', 'lt', 'r', 'retry', 't', 'typed', 'v'], '跳過不另寫進紀錄');
+  assert.deepEqual([entry.typed, entry.input, entry.retry], ['wrong', 'made up my mind', 'wrong']);
   // 第 1 步按「沒印象」的照打也一樣：跳過後只剩沒印象。
   assert.equal(lt(s.view()), 'z2');
   s.skip(); s.input('borrow'); s.submit();
@@ -359,7 +359,7 @@ void test('R5 D-158 第 2 步多按的空白與不換行空白不算錯：retry:
   assert.deepEqual([view.finished, view.first, view.second, view.answer], [true, 'wrong', 'right', 'made up his mind']);
   assert.deepEqual(card(s.view()).allowed, ['miss', 'near']);
   await rateLater(h, s, 'near');
-  assert.ok(h.log()[0].includes('"typed":"wrong","retry":"right"'), h.log()[0]);
+  assert.ok(h.log()[0].includes('"typed":"wrong","input":"made up my mind","retry":"right"'), h.log()[0]);
 });
 
 // W6 §5 R5 最後一列（格式查核 F6）：只用 Session 的公開介面寫不出非法組合。
@@ -519,7 +519,7 @@ void test('R10 打字卡第 1 步拼錯、第 2 步拼對後改評分兩次：�
   await h.state.flush();
   const raw = h.log().map(line => JSON.parse(line) as Record<string, unknown>);
   assert.equal(raw.length, 5);
-  for (const i of [0, 2, 4]) assert.deepEqual([raw[i].lt, raw[i].typed, raw[i].retry], ['z1', 'wrong', 'right'], '第 ' + String(i + 1) + ' 行');
+  for (const i of [0, 2, 4]) assert.deepEqual([raw[i].lt, raw[i].typed, raw[i].input, raw[i].retry], ['z1', 'wrong', 'made up my mind', 'right'], '第 ' + String(i + 1) + ' 行');
   assert.deepEqual(raw.map(line => line.r ?? 'undo'), ['near', 'undo', 'miss', 'undo', 'near']);
   assert.deepEqual([raw[1].undo, raw[3].undo], [raw[0].t, raw[2].t]);
   // 增量（state 的 history）與全量（重新 mergeHistory）都只剩最後一筆有效的作答。
