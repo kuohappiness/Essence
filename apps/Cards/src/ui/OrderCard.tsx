@@ -7,7 +7,7 @@ import { MARKS, partsOf, pickScreen } from './PickCard.tsx';
 import { slotMark, stripSlotMarks, tailMark } from './rendered.ts';
 import type { BodyProps, Screen } from './screen.tsx';
 
-// 排序的畫面（題型 order，題型模組任務說明 §1-8）：全詩順序卡（D-187、D-204）與英文的句子排序（tasks/english-typed-order.md §6）兩個題目區，
+// 排序的畫面（題型 order，題型模組任務說明 §1-8）：全詩順序卡（D-187、D-204）與句子排序（tasks/english-typed-order.md §6；各科都能點是 D-243）兩個題目區，
 // 照目標的樣子（order.style）選。class 和點選填空相同，樣式照舊在 PickCard.css；字鍵、底部那一排和點卡片做什麼都和點選填空共用（PickCard.tsx）。
 
 /** 整句最差的那一格的狀態（句子排序的打勾，§6-1）：有錯就打叉，再選才對是橙色，都對才是綠色；還沒對答案時沒有。 */

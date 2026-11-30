@@ -63,7 +63,7 @@ export function postProcess(container: HTMLElement, options: { mode: 'plain' | '
     }
   }
   const typedSlot = options.mode === 'typed' ? insertLines(container, options.lines) : null;
-  // 英文的句子排序（tasks/english-typed-order.md §6-1、L2 R1）：每一格照自己的記號放，不找 ＿＿；找不到的格放在句尾。
+  // 句子排序（tasks/english-typed-order.md §6-1、L2 R1；別科的同一種，english 是 false 時不換行）：每一格照自己的記號放，不找 ＿＿；找不到的格放在句尾。
   // 會變的格後面的字（tasks/sentence-order-alternatives.md §5）先放好位置，格的記號旁邊就沒有私用區的字。
   const tails = options.mode === 'pick' && options.tailMarkers ? insertTails(container, options.tailMarkers) : [];
   const marked = options.mode === 'pick' && options.markers ? insertMarkedSlots(container, options.markers, !!options.breakFirst, options.english) : null;

@@ -29,7 +29,7 @@ export const optionsTaken = (lines: readonly OptionLine[], kind: KindId | null):
   lines.length ? [optionsInvalid(lines[0].line, kind && kind !== 'single' ? `這個目標已經是${KIND_LABEL[kind]}，不認選項行` : '這個目標的名稱照比較卡或多音字的寫法讀，不認選項行')] : [];
 
 /**
- * 題目階段的認法（§1-3 第 2 點）：照 group → polyphone → order（全詩，英文的卡組再看句子排序）→ couplet → single，讀成卡型就停，有提示也停。
+ * 題目階段的認法（§1-3 第 2 點）：照 group → polyphone → order（一題的是全詩，好幾題的是句子排序，各科都看；英文卡組只有寫了「全詩」的才是全詩，D-243）→ couplet → single，讀成卡型就停，有提示也停。
  * 文法與變化（typing）在名稱階段就認了，認成的目標不走這裡。notes 是目標底下的記憶錨點，promptNotes 是第一題底下的；
  * options 是目標底下的選項行（tasks/matching-single-choice.md §3），前面的讀成卡型或有提示時，有選項行就加一個 options-invalid。
  */

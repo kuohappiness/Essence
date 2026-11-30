@@ -260,7 +260,7 @@ function orderCardOf(fields: Omit<Card, 'typed' | 'blanks'>, order: PoemOrder, t
 }
 
 /**
- * 英文的句子排序卡（tasks/english-typed-order.md §4）：一個目標，這一題的每一格是一格；字鍵是打亂的詞塊，打亂的方法和全詩相同。
+ * 句子排序卡（tasks/english-typed-order.md §4；別科的同一種，D-243）：一個目標，這一題的每一格是一格；字鍵是打亂的詞塊，打亂的方法和全詩相同。
  * 一格對不對比文字（pick.ts），所以文字相同的詞塊互換不算錯。
  */
 function sentenceCardOf(fields: Omit<Card, 'typed' | 'blanks'>, sentence: SentenceOrder, times: number): Card {

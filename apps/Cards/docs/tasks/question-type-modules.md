@@ -1,6 +1,6 @@
 # 題型模組：照形式分、每一科通用（給 Claude，L2 在本機）
 
-狀態：實作中｜下一步：第 A 步（PR #56，2026-11-26，`ff848530`）與[句子排序好幾種順序都算對](sentence-order-alternatives.md)（D-238，PR #73，2026-11-27，`8433d5f6`）已合併；[配對與單選](matching-single-choice.md)第 1 段已合併（PR #117，2026-11-28，`bad3e103`），[第 2 段連連看](matching-many.md)已合併（PR #138，2026-11-29，`a0110889`，iPhone 實機併 0.7.0），之後照使用者同意的先後做第 C 步 → 第 B 步（使用者 2026-11-30：「完成"題型模組這串還剩兩步"」「以上做完的都併入0.7.0」）；第 C 步已實作、差分沒有差異（〈結果〉〈第 C 步〉），[L2](<../Claude Codex Discussion/2026-11-30-visible-text-l2.md>) 一輪沒有一定修，等兩個 vault 的 `compare-versions`；第 B 步的[格式查核](<../Claude Codex Discussion/2026-11-30-question-type-modules-format-review.md>)已回、處理在 [2-6](#2-6-格式查核的處理)，F1 等使用者選，實作照建議的甲做好了（〈結果〉〈第 B 步〉，`d3f36dee`），等 [L2](<../Claude Codex Discussion/2026-11-30-sentence-order-any-subject-l2.md>)，之後在使用者的電腦跑兩個 vault 的 `compare-versions` 與 Windows 的畫面；§6 四題使用者 2026-11-27 都回了（第 1 題寫成 [D-243](../../../../docs/decisions.md#d-243-好幾題的排序各科都用點的)、第 3 題寫成 [D-248](../../../../docs/decisions.md#d-248-排序是自己一種題型)）；審查者是 Fable 5.2 high（使用者 2026-11-30 選）｜等誰：Codex
+狀態：實作中｜下一步：第 A 步（PR #56，2026-11-26，`ff848530`）與[句子排序好幾種順序都算對](sentence-order-alternatives.md)（D-238，PR #73，2026-11-27，`8433d5f6`）已合併；[配對與單選](matching-single-choice.md)第 1 段已合併（PR #117，2026-11-28，`bad3e103`），[第 2 段連連看](matching-many.md)已合併（PR #138，2026-11-29，`a0110889`，iPhone 實機併 0.7.0），之後照使用者同意的先後做第 C 步 → 第 B 步（使用者 2026-11-30：「完成"題型模組這串還剩兩步"」「以上做完的都併入0.7.0」）；第 C 步已實作、差分沒有差異（〈結果〉〈第 C 步〉），[L2](<../Claude Codex Discussion/2026-11-30-visible-text-l2.md>) 一輪沒有一定修，等兩個 vault 的 `compare-versions`；第 B 步的[格式查核](<../Claude Codex Discussion/2026-11-30-question-type-modules-format-review.md>)已回、處理在 [2-6](#2-6-格式查核的處理)，F1 等使用者選，實作照建議的甲做好了（〈結果〉〈第 B 步〉，`d3f36dee`），[L2](<../Claude Codex Discussion/2026-11-30-sentence-order-any-subject-l2.md>) 一輪沒有 P1、產品程式不用改，兩項補測試已補（〈第 B 步的 L2〉）；C 與 B 在同一個 PR #182，接著在使用者的電腦跑兩個 vault 的 `compare-versions` 與 Windows 的畫面，再請使用者同意合併；§6 四題使用者 2026-11-27 都回了（第 1 題寫成 [D-243](../../../../docs/decisions.md#d-243-好幾題的排序各科都用點的)、第 3 題寫成 [D-248](../../../../docs/decisions.md#d-248-排序是自己一種題型)）；審查者是 Fable 5.2 high（使用者 2026-11-30 選）｜等誰：使用者
 
 來自：使用者 2026-11-25：「我要做的不是每一科目不同的題型，是一個通用模組，例如每一科都有填空題，配對題，單選題等等」「現在做，進0.7.0」；[題型模組規劃稿](<../Claude Codex Discussion/2026-11-25-question-type-modules.md>)（第 2 版，Fable 5.2 xhigh 第一輪審過）的 §2、§5 第 1、2 段。
 
@@ -226,7 +226,7 @@ A1 合併時在這一節附一張「舊寫法 → 新寫法」的表（`target.g
 
 - 國語預設本來就寫 `鳥鳴澗 全詩 排序`（[國小國語預設](../card-rules/elementary-chinese.md)），英文預設寫 `間接問句 排序`（[英文預設 §5 B](../card-rules/english.md)），照預設做的卡組認法不變。
 
-**呈現**照卡組的科目定，在解析時算好、存進 `SentenceOrder`（差分與 `compare-versions` 才比得到）。這是呈現，不是認法，不違反「照形式」：
+**呈現**照卡組的科目定，在解析時算好、存進 `SentenceOrder`（解析結果的差分比得到；`compare-versions` 的卡型摘要沒有帶 `lang`，只比得到卡型與句首的格，B 的 L2 R4，補做記在 [Cards backlog](../backlog.md)〈技術債〉比較工具那一列）。這是呈現，不是認法，不違反「照形式」：
 
 | 卡組 | 語言（`lang`、`is-english`） | 句首大寫、第一格前換行 | 朗讀 |
 |---|---|---|---|
@@ -249,6 +249,8 @@ A1 合併時在這一節附一張「舊寫法 → 新寫法」的表（`target.g
 | 沒寫科目、或科目不是剛好 `英文`（例如 `英語`）的好幾題英文排序（F5） | 句子排序、中文的畫面 | 從翻面變點選，句首不轉大寫 |
 | 名稱只是剛好以單獨一段 `排序` 結尾的一般填空，好幾題（F7） | 句子排序 | 從翻面變點選；由合併前的清單把關，syntax 加一句「一般填空的名稱不要以單獨一段的 `排序` 結尾」 |
 
+解析以外還有一處看得到的改變（B 的 L2 R3，規格原本漏列）：AI「加進已有」對上面第一列那種目標加一題排不成的題目（問答、一格的填空、含公式的格），以前寫得進去，之後草稿留著、請家長手動搬，和英文的句子排序一樣。方向是對的（不讓整個目標默默退回翻面）；留著的原因是通用的那一句，記成 [Cards backlog](../backlog.md)〈已知的限制〉。
+
 第 2 版的「一題、純文字從全詩變句子」「讀得出組的名稱從全詩變翻面」兩列不做了：讓一張能點選的卡默默換樣子或變翻面，沒有好處（Fable G6）。
 
 B 合併前，用 A1 加了卡型摘要的 `compare-versions`（樣子也在摘要裡），在使用者的電腦對兩個 vault 的備份跑一次（Remote Control），列出每一個會變的目標（卡組、名稱、行號、從哪一列變到哪一列），給使用者看過才合併。預期是沒有（兩個 vault 的卡組都照預設做），這是推測，要跑了才知道。
@@ -270,7 +272,8 @@ B 合併前，用 A1 加了卡型摘要的 `compare-versions`（樣子也在摘�
 
 | 假設 | 怎麼驗 | 環境 | 結果 |
 |---|---|---|---|
-| 中文句子排序 8 格、375px 寬的換行與字鍵排法放得下 | 開發命令 `md-cases` 加這幾種，看卡片實際的渲染 | Obsidian 桌面版、Windows，視窗 375px | 待驗：送 L2 前跑完 |
+| 中文句子排序 8 格、375px 寬的換行與字鍵排法放得下 | 用真的卡組開複習畫面看（`md-cases` 呼叫 `postProcess` 不傳 `markers`，放不了句子排序的格，B 的 L2 R5） | Obsidian 桌面版、Windows，視窗 375px | 待驗：L2 之後在使用者的電腦跑 |
+| 一個詞塊 13 個字以上、7 格以上時字鍵放得下（字鍵 `is-words` 高 60px、字 17px，靜態算一個鍵一行 4 個字、最多 3 行，B 的 L2 R5） | 同上，多放一個 8 格、每格 13 個字以上的例子 | 同上 | 待驗；超出時改樣式會動到看得到的行為，先問使用者（D-207） |
 | G7 的三個例子在 Obsidian 裡第一格前不換行 | 同上 | 同上 | 待驗 |
 
 ### 2-6 格式查核的處理
@@ -354,7 +357,7 @@ Claude 2026-11-30 核對（syntax 的行號、`parse.ts` 的提示、`KIND_NEEDS
 | 假設 | 怎麼驗 | 環境 | 結果 |
 |---|---|---|---|
 | 比較句裡的 `%%…%%`、字元參照 `&#65343;` 等 49 種寫法，渲染結果和程式算的空格數一致 | 開發命令 `md-cases` | Obsidian 1.15.0、Windows（2026-11-05） | 已驗：[題型接點 §10〈Windows 實機的結果〉](question-type-seam.md#windows-實機的結果2026-11-05) |
-| 第 C 步和現在不一樣的每一格（含句首的三種） | `md-cases` 加那幾種寫法的例子，看卡片實際的渲染（不是閱讀模式） | Obsidian 桌面版、Windows | 待驗：送 L2 前跑完，跑不了的寫進 L2 請求的〈驗證方式〉 |
+| 第 C 步和現在不一樣的每一格（含句首的三種） | `md-cases` 加那幾種寫法的例子，看卡片實際的渲染（不是閱讀模式） | Obsidian 桌面版、Windows | 不用驗：第 C 步 3-3〈可以不一樣〉一項都沒採用，差分與 L2 都是零差異，沒有和現在不一樣的格（Claude 2026-11-30） |
 
 ### 3-5 驗收
 
@@ -910,7 +913,7 @@ Fable 5.2 xhigh，2026-11-25，只核對第 3 版（`fca61ca7`）有沒有把 G1
 
 - **認法**：`readEarlier` 改成 `readSentence(target, english)`，各科都試；一題的在別科先被 `readOrder` 讀成全詩，照舊。
 - **呈現**：`SentenceOrder` 多一個選填的 `lang: 'zh-Hant'`，只在非英文的卡組帶（英文的卡組解析結果和以前逐字相同，差分與 `compare-versions` 比得到）；非英文的 `starts` 全是 false、不讀另一種排法（F1 先照甲）。畫面：`OrderCard` 的句子排序照 `lang` 決定 `lang` 屬性、`is-english` 與給 `Markdown` 的 `english`；`rendered.ts` 的 `insertMarkedSlots` 收到 `english`，中文的不看 `englishBeside`；`isEnglish` 只算英文的句子排序（不念、沒有喇叭）。`parse.ts` 的 `order-alt-invalid` 提示也給別科的句子排序。
-- **新測試**（現有測試一字不改）：`sentence-order-any-subject.test.ts` 10 個（社會兩題、長詞塊與單位、英文照舊、沒寫科目與 `英語`、別科不認另一種排法、全形句末標點、讀不成句子的格、釘住一題的全詩與寫了全詩的好幾題、名稱剛好結尾排序、複習的紀錄逐欄）；`sentence-order-any-subject-render.test.ts` 2 個（G7 三個例子不換行、英文照舊換行）；`sentence-order-old-version.test.ts` 2 個（真的 `v0.6.0`：照翻面、指紋相同、卡組不擋、`compare-versions` 列得出卡型的改變；舊版翻面與新版點選的紀錄混在一起四種情況，兩版的到期、30 天、今天出哪一題都相同）。§2-4 列的第 ② 項「出題次數只加一次」由今天出哪一題相同涵蓋。
+- **新測試**（現有測試一字不改）：`sentence-order-any-subject.test.ts` 10 個（社會兩題、長詞塊與單位、英文照舊、沒寫科目與 `英語`、別科不認另一種排法、全形句末標點、讀不成句子的格、釘住一題的全詩與寫了全詩的好幾題、名稱剛好結尾排序、複習的紀錄逐欄）；`sentence-order-any-subject-render.test.ts` 2 個（G7 三個例子不換行、英文照舊換行）；`sentence-order-old-version.test.ts` 2 個（真的 `v0.6.0`：照翻面、指紋相同、卡組不擋、`compare-versions` 列得出卡型的改變；舊版翻面與新版點選的紀錄混在一起四種情況，兩版的到期、30 天、今天出哪一題都相同）。§2-4 列的第 ② 項「出題次數只加一次」由今天出哪一題相同涵蓋（L2 R2 之後每一步都在到期之後比，見〈第 B 步的 L2〉）。
 - **文件**：syntax §2-3〈全詩順序卡〉〈句子排序〉（畫面照科目、名稱不要剛好結尾排序、全形句末標點、讀不成的格、舊版）、§5 的 `cell` 與紀錄小標；題型專區〈排序〉。決定已是 D-243，沒有另寫。
 - **沒跑的**：兩個正式 vault 的 `compare-versions`（列出會變的目標，§2-3）與 Windows 看中文句子排序的畫面（§2-5 平台事實表兩列），L2 之後在使用者的電腦一起跑；iPhone 併 0.7.0，合併時寫「補測：」列。
 
@@ -920,3 +923,18 @@ Fable 5.2 high 一輪（[請求與回報](<../Claude Codex Discussion/2026-11-30
 
 - **掃描測試看得到的寫法有限**（F2）：只認 `.replace`、`.replaceAll` 第一個參數是 regex 常值、字串常值或同一檔的 regex 常數；字元類別（`[*_]`）、量詞（`={2}`）、單一底線的成對、單一字元的字串、樣板字串、`split().join()`、`new RegExp`、物件裡或別檔匯入的 regex 看不到；允許清單照檔名加 pattern 的一段字比。句首另外在 `kinds/order.ts` 的 `sentenceCells` 拿掉第一格前面結尾的 `*`、`_`（基準就有，沒動）。
 - **`plainOr(…, 'extras')` 的回傳值只用來判斷**（F3）：連格式裡的字一起拿掉；唯一的呼叫端只看是不是 `null`。有第二個呼叫端要用回傳的字時，拆成只回傳是或不是的函式。
+
+### 第 B 步的 L2
+
+Fable 5.2 high 一輪（[請求與回報](<../Claude Codex Discussion/2026-11-30-sentence-order-any-subject-l2.md>)，審 `d3f36dee`）：自己產生 60,000 份卡組比解析結果，會變的 9,466 份全部是「沒有卡型 → 句子排序、`lang: 'zh-Hant'`」，科目是英文的 0 份，指紋逐字相同；舊版相容 228 次比較（`v0.6.0`、`v0.5.0`、`v0.4.0`）到期、30 天、今天出哪一題都相同。沒有 P1，產品程式不用改。Claude 2026-11-30 核對後：
+
+| 編號 | 分類 | 處理 |
+|---|---|---|
+| R1 | 一定修 | 新增 `sentence-order-any-subject-ui.test.ts`：hook 替身跑真的 Review，自然卡組的句子排序驗 `className`、`lang`、給 `Markdown` 的 `english` 與 `breakFirst`、沒有自動朗讀、第一格的 `pH` 不轉大寫；把 `OrderCard.tsx` 換回基準版跑，這個測試失敗（`is-english` 多出來） |
+| R2 | 一定修 | `sentence-order-old-version.test.ts` 混版的四步，每一步都在新版算的到期之後一天比，斷言今天的份是這個目標、舊版是翻面、新版是排序（原本第 3、4 步還沒到期，比的是兩個空清單）；四步都過 |
+| R3 | 可記限制 | 上面 2-3 補一段，記進 backlog〈已知的限制〉 |
+| R4 | 可記限制 | 2-2 那一句改成實際的範圍；併進 backlog〈技術債〉比較工具摘要那一列 |
+| R5 | 可記限制 | 2-5 平台事實表改驗法（用真的卡組）、加長詞塊那一列，Windows 那一次一起看 |
+| R6 | 一定修（文件） | 題型專區的兩張表與〈排序〉的「適合」補上各科事件與步驟；`question-types.ts`、`kinds/order.ts`、`types.ts`、`compose.ts`、`study/types.ts`、`OrderCard.tsx`、`rendered.ts`、`Markdown.tsx` 的註解改成各科 |
+
+R1、R2 只補測試、R6 只改註解與文件，照審查者的建議不再送一輪。F1 照舊等使用者選。

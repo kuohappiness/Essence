@@ -25,7 +25,7 @@ export function readOrder(target: Target, notes: readonly string[], english = fa
   return { title, head: text.slice(0, blanks[0].start), lines, tails, notes };
 }
 
-// ── 英文的句子排序（D-193 第 8 點、§4）：英文卡組裡結尾是「排序」、沒寫「全詩」的。 ──
+// ── 句子排序（D-193 第 8 點、§4；各科都能點是 D-243）：英文卡組裡結尾是「排序」、沒寫「全詩」的；別科的是好幾題、沒寫「全詩」的。 ──
 
 /** 句末的標點（§4-5）：只拿掉最後一格的，而且後面只剩空白與結束的引號。 */
 const FINAL = /[.?!]+$/;
