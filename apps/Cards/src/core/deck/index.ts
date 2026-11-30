@@ -1,8 +1,8 @@
 export { fieldStart, frontmatterLines, parseDeck, readProperties } from './parse.ts';
-export { blanksIn, choiceProblems, choiceStem, movingTails, needsOf, otherSentences, pickKey, pickWord, shownTails } from './question-types.ts';
+export { blanksIn, choiceProblems, movingTails, needsOf, otherSentences, pickWord, shownTails } from './question-types.ts';
 export { markNeed } from './need.ts';
 export { answerItems, GROUP_DERIVED_KEYS, readOptionLines } from './kinds/single.ts';
-export { withoutComments } from './kinds/shared.ts';
+export { compareKey, plainOr, stripEmphasis, visibleText, withoutComments } from './visible.ts';
 export { baseForm, learnedWord, typedHint } from './base-form.ts';
 export { assignIds, newId } from './assign.ts';
 export { setTargetId, blockIds } from './ids.ts';

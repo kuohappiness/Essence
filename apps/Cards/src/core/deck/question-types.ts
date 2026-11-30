@@ -12,9 +12,9 @@ import type { Deck, Kind, KindId, Target } from './types.ts';
 // 認法照卡型拆在 kinds/，一種卡型一個檔（題型模組任務說明 §1-3）；這裡放認的先後與需要的版本，parse.ts 只經過 readKind 呼叫題目階段的認法。
 
 export { typedAnswer } from './typed-answer.ts';
-export { blanksIn, pickKey, unbold } from './kinds/shared.ts';
+export { blanksIn } from './kinds/shared.ts';
 export { pickWord } from './kinds/group.ts';
-export { choiceProblems, choiceStem } from './kinds/polyphone.ts';
+export { choiceProblems } from './kinds/polyphone.ts';
 export { mentions, pairWordOf, readTyping } from './kinds/typing.ts';
 export { ALT_LIKE, altMentions, movingTails, otherSentences, shownTails } from './kinds/order.ts';
 export { hasOptionSeparator } from './kinds/single.ts';
@@ -29,7 +29,7 @@ export const optionsTaken = (lines: readonly OptionLine[], kind: KindId | null):
   lines.length ? [optionsInvalid(lines[0].line, kind && kind !== 'single' ? `這個目標已經是${KIND_LABEL[kind]}，不認選項行` : '這個目標的名稱照比較卡或多音字的寫法讀，不認選項行')] : [];
 
 /**
- * 題目階段的認法（§1-3 第 2 點）：照 group → polyphone → order（全詩，英文的卡組再看句子排序）→ couplet → single，讀成卡型就停，有提示也停。
+ * 題目階段的認法（§1-3 第 2 點）：照 group → polyphone → order（一題的是全詩，好幾題的是句子排序，各科都看；英文卡組只有寫了「全詩」的才是全詩，D-243）→ couplet → single，讀成卡型就停，有提示也停。
  * 文法與變化（typing）在名稱階段就認了，認成的目標不走這裡。notes 是目標底下的記憶錨點，promptNotes 是第一題底下的；
  * options 是目標底下的選項行（tasks/matching-single-choice.md §3），前面的讀成卡型或有提示時，有選項行就加一個 options-invalid。
  */
@@ -61,7 +61,7 @@ function readEarlier(target: Target, notes: readonly string[], promptNotes: read
   const poem = readOrder(target, notes, english);
   if (poem) return { kind: { id: 'order', order: { style: 'poem', ...poem } }, problems: [] };
   // 句子排序的提示是另一種排法的（tasks/sentence-order-alternatives.md §1 第 5、7 點），都是 hint，照樣認成句子排序。
-  const sentence = english ? readSentence(target) : null;
+  const sentence = readSentence(target, english);
   if (sentence?.sentence) return { kind: { id: 'order', order: { style: 'sentence', ...sentence.sentence } }, problems: sentence.problems };
   const couplet = readCouplet(target, notes, promptNotes);
   return { kind: couplet ? { id: 'couplet', couplet } : null, problems: [] };

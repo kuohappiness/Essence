@@ -1,6 +1,7 @@
 import type { Target, Typing } from '../types.ts';
 import { readGroup } from './group.ts';
-import { endingOf, pickKey, unbold } from './shared.ts';
+import { compareKey, stripEmphasis } from '../visible.ts';
+import { endingOf } from './shared.ts';
 
 // ── 英文的文法與變化（D-193 第 5、6 點、tasks/english-typed-order.md §1）：只在英文的卡組，從名稱的結尾認，問答題打字。 ──
 
@@ -13,8 +14,8 @@ function lastBracket(text: string): { before: string; inner: string } | null {
 }
 const BRACKETS = /[（）()]/;
 
-/** 配對用的鍵（§1-5）：字和意思各自照 pickKey 正規化，再接成 `字(意思)`；括號前的空白不算。 */
-const wordKey = (word: string, meaning: string | null): string => pickKey(word) + (meaning === null ? '' : '(' + pickKey(meaning) + ')');
+/** 配對用的鍵（§1-5）：字和意思各自照 compareKey 正規化，再接成 `字(意思)`；括號前的空白不算。 */
+const wordKey = (word: string, meaning: string | null): string => compareKey(word) + (meaning === null ? '' : '(' + compareKey(meaning) + ')');
 
 /** 拆成字與最後一組括號的意思（§1-4、§1-5）；前面還有括號、括號不成對時是 null。 */
 function splitMeaning(text: string): { word: string; meaning: string | null } | null {
@@ -30,7 +31,7 @@ function splitMeaning(text: string): { word: string; meaning: string | null } | 
  */
 export function readTyping(target: Pick<Target, 'name' | 'implicit' | 'direction'>): Typing | null {
   if (target.implicit || target.direction !== null || target.name.includes('==') || readGroup(target.name)) return null;
-  const name = unbold(target.name).trim();
+  const name = stripEmphasis(target.name, 'paired').trim();
   const ending = endingOf(name);
   if (ending === null || (ending !== '文法' && !INFLECTIONS.has(ending))) return null;
   const rest = name.slice(0, name.length - ending.length).trim();
@@ -47,8 +48,8 @@ export function readTyping(target: Pick<Target, 'name' | 'implicit' | 'direction
 
 /** 英翻中的 pairKey 配對用的寫法（§3-1）：exact 含意思，base 只有字；拆不開時兩個都是整段。 */
 export function pairWordOf(pairKey: string): { exact: string; base: string } {
-  const split = splitMeaning(unbold(pairKey));
-  if (!split) return { exact: pickKey(pairKey), base: pickKey(pairKey) };
+  const split = splitMeaning(stripEmphasis(pairKey, 'paired'));
+  if (!split) return { exact: compareKey(pairKey), base: compareKey(pairKey) };
   return { exact: wordKey(split.word, split.meaning), base: wordKey(split.word, null) };
 }
 
@@ -57,6 +58,6 @@ export function pairWordOf(pairKey: string): { exact: string; base: string } {
  * 題目其他地方出現同樣的字不算（「不要用比較級」）。
  */
 export function mentions(question: string, point: string): boolean {
-  const label = /^\s*[（(]([^（）()]*)[）)]/.exec(question.replace(/\*\*|==/g, ''));
-  return label !== null && pickKey(label[1]) === pickKey(point);
+  const label = /^\s*[（(]([^（）()]*)[）)]/.exec(stripEmphasis(question, 'marks'));
+  return label !== null && compareKey(label[1]) === compareKey(point);
 }

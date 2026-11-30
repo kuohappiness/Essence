@@ -30,7 +30,7 @@ export interface MarkdownProps {
   onSlot?: (slot: HTMLElement | null) => void;
   /** 比較卡的空格裡的東西（和 tail 一樣用 createPortal）。 */
   slotNode?: React.ReactNode;
-  /** 英文的句子排序：一句好幾格，text 裡第 i 格寫 slotMark(i)，放第 i 個（優先於 slotNode）。 */
+  /** 句子排序（各科）：一句好幾格，text 裡第 i 格寫 slotMark(i)，放第 i 個（優先於 slotNode）。 */
   slotNodes?: readonly React.ReactNode[];
   /** 句子排序的第一格就是英文句子的開頭：前面是中文時在第一格前換行（L2 R5）。 */
   breakFirst?: boolean;

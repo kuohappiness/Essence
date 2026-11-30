@@ -57,7 +57,7 @@ export interface Target {
  * - group：點選填空的比較卡（D-182、tasks/question-type-seam.md §3）。
  * - polyphone：多音字的點選填空（D-230 第 4 點、tasks/polyphone-pick.md §1）：選項是這個目標自己的，寫在名稱最後一個括號。
  * - order：排序。poem 是全詩順序卡（D-187、D-204）：名稱最後是「排序」、題目是一題好幾格的填空；
- *   sentence 是英文的句子排序卡（D-193 第 8 點）：名稱最後是「排序」、每一題都是好幾格的英文填空。
+ *   sentence 是句子排序卡（D-193 第 8 點；各科都能點是 D-243）：名稱最後是「排序」、每一題都是好幾格的填空；英文卡組一題也算，別科要好幾題，lang 標中文。
  * - typing：名稱結尾是「文法」或變化種類的目標（D-193 第 5、6 點）：問答題打字。
  * - couplet：接句卡（D-185 第 8 點）：名稱最後是「接句」、題目是一題剛好一格的填空。
  * - single：單選（D-249、tasks/matching-single-choice.md §3）：目標底下一行 `選項：`；同一篇選項組相同的幾個目標組卡時併成配對。
@@ -78,10 +78,11 @@ type Order = ({ style: 'poem' } & PoemOrder) | ({ style: 'sentence' } & Sentence
  */
 export interface Typing { style: 'grammar' | 'inflection'; hint: string | null; pair: { key: string; exact: boolean } | null }
 /**
- * 英文的句子排序卡（tasks/english-typed-order.md §4）：prompts 和目標的 prompts 一一對應。
+ * 句子排序卡（tasks/english-typed-order.md §4；各科好幾題的，D-243、題型模組任務說明 §2）：prompts 和目標的 prompts 一一對應。
  * 每一題：第一格前面的字、每一格的詞塊（拿掉結尾的標點、句首改小寫，比對與字鍵都用它）、每一格後面接的字（含拿掉的標點）、哪幾格在句首。
+ * lang 是畫面的語言，照卡組的科目、解析時定（§2-2〈呈現〉）：英文的卡組沒有這一欄（和以前一樣）；其他科是 zh-Hant，句首全是 false、不讀另一種排法。
  */
-export interface SentenceOrder { title: string; prompts: readonly SentenceCells[] }
+export interface SentenceOrder { title: string; lang?: 'zh-Hant'; prompts: readonly SentenceCells[] }
 /**
  * others：這一題底下認得的「另一種排法：」（D-238、tasks/sentence-order-alternatives.md §2），照寫的順序；沒有時不帶這一欄。
  * head、starts 只有一份，照題目那一行。

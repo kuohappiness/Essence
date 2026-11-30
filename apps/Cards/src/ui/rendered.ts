@@ -63,10 +63,10 @@ export function postProcess(container: HTMLElement, options: { mode: 'plain' | '
     }
   }
   const typedSlot = options.mode === 'typed' ? insertLines(container, options.lines) : null;
-  // 英文的句子排序（tasks/english-typed-order.md §6-1、L2 R1）：每一格照自己的記號放，不找 ＿＿；找不到的格放在句尾。
+  // 句子排序（tasks/english-typed-order.md §6-1、L2 R1；別科的同一種，english 是 false 時不換行）：每一格照自己的記號放，不找 ＿＿；找不到的格放在句尾。
   // 會變的格後面的字（tasks/sentence-order-alternatives.md §5）先放好位置，格的記號旁邊就沒有私用區的字。
   const tails = options.mode === 'pick' && options.tailMarkers ? insertTails(container, options.tailMarkers) : [];
-  const marked = options.mode === 'pick' && options.markers ? insertMarkedSlots(container, options.markers, !!options.breakFirst) : null;
+  const marked = options.mode === 'pick' && options.markers ? insertMarkedSlots(container, options.markers, !!options.breakFirst, options.english) : null;
   const pickSlot = options.mode === 'pick' && !marked ? insertPickSlot(container) : null;
   if (options.mode === 'pick') stripMarkAttributes(container, [...options.markers ?? [], ...options.tailMarkers ?? []]);
   const slotMissing = marked ? marked.some(each => !each) : options.mode === 'pick' && !pickSlot;
@@ -157,9 +157,10 @@ export function fillTails(tails: readonly (TailParts | null)[], texts: readonly 
 /**
  * 照記號的順序各放一格；找不到（記號在程式碼、公式等受保護的內容裡）或畫面上不只一個（別的寫法也渲染出同一個字）的是 null，
  * 那個記號從畫面上拿掉，不猜哪一個才是格（L2 第二輪）。
- * 第一格前面的英文換行：breakFirst（第一格就是英文句子的開頭，L2 R5）或旁邊有英文時做一次。
+ * 第一格前面的英文換行：breakFirst（第一格就是英文句子的開頭，L2 R5）或旁邊有英文時做一次；
+ * 別科的句子排序（english 是 false，題型模組任務說明 §2-2〈呈現〉）不看旁邊，`mL`、`pH` 不是英文句子。
  */
-function insertMarkedSlots(container: HTMLElement, markers: readonly string[], breakFirst: boolean): (HTMLElement | null)[] {
+function insertMarkedSlots(container: HTMLElement, markers: readonly string[], breakFirst: boolean, english: boolean): (HTMLElement | null)[] {
   const found = markers.map(marker => {
     if ((container.textContent ?? '').split(marker).length !== 2) {
       for (const node of allText(container)) if (node.textContent?.includes(marker)) node.textContent = node.textContent.replaceAll(marker, '');
@@ -181,7 +182,7 @@ function insertMarkedSlots(container: HTMLElement, markers: readonly string[], b
   if (first) {
     const inBlock = textNodes(blockOf(first.node, container));
     const at = inBlock.indexOf(first.after);
-    if (breakFirst || englishBeside(joined(inBlock.slice(0, at)), joined(inBlock.slice(at)))) breakBeforeEnglish(container, first.node);
+    if (breakFirst || english && englishBeside(joined(inBlock.slice(0, at)), joined(inBlock.slice(at)))) breakBeforeEnglish(container, first.node);
   }
   return found.map(each => each?.slot ?? null);
 }

@@ -431,8 +431,8 @@ export function parseDeck(text: string, options?: { layout?: boolean; subject?: 
       problems.push({ line, targetLine: root.line, level, code, message });
       if (level === 'error') target.ok = false;
     }
-    // 另一種排法寫在別的地方（§1 第 6 點）：句子排序的題目底下的在 readKind 讀了；其他卡型照背面補充顯示，新舊版一致。
-    const sentence = target.kind?.id === 'order' && target.kind.order.style === 'sentence';
+    // 另一種排法寫在別的地方（§1 第 6 點）：英文句子排序的題目底下的在 readKind 讀了；其他卡型與別科的句子排序（題型模組格式查核 F1）照背面補充顯示，新舊版一致。
+    const sentence = target.kind?.id === 'order' && target.kind.order.style === 'sentence' && target.kind.order.lang === undefined;
     for (const each of target.prompts) {
       if (!sentence && each.extras.some(extra => ALT_LIKE.test(extra))) problems.push({ line: each.line, targetLine: root.line, level: 'hint', code: 'order-alt-invalid', message: '另一種排法只有英文句子排序的題目底下認得，這裡不算對的順序，照這種卡原本的樣子顯示（翻面卡在背面補充，全詩排序的畫面不顯示）' });
     }
