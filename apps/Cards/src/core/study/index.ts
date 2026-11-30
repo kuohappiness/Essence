@@ -1,5 +1,5 @@
 export { formatTime, dayOf, dayStart, parseTime } from './time.ts';
-export { encodeEntry, parseLine } from './entries.ts';
+export { encodeEntry, INPUT_LIMIT, parseLine } from './entries.ts';
 export { LOG_FOLDER, logPath, createLogWriter } from './log.ts';
 export { appendLine, changesInOrder, isLogPath, mergeHistory, readablePieces, readHistory } from './history.ts';
 export { review, replay, intervalDays, dueAt, recall } from './fsrs.ts';

@@ -1,5 +1,5 @@
 import { typedHint } from '../core/deck/index.ts';
-import { checkTyped, typedKey } from '../core/study/index.ts';
+import { checkTyped, INPUT_LIMIT, typedKey } from '../core/study/index.ts';
 import type { Card, Rating } from '../core/study/index.ts';
 import { answerSpeech, canSpeak, openingSpeech, questionOf } from './english.ts';
 import type { Flow, PreviewFlow, ReviewLine } from './flow.ts';
@@ -64,6 +64,8 @@ export function allowedFor(first: StepResult | null): readonly Rating[] {
 
 /** 一張打字卡從第 1 步開始（D-121）。 */
 export function createTyped(card: Card, options: { now: () => number }): Flow {
+  /** 第 1 步拼錯時送出的原字，切到 INPUT_LIMIT 個 code point（D-256）；其他情況 null。 */
+  let wrongInput: string | null = null;
   const typed: TypedView = {
     step: 1, first: null, second: null, notice: false, hint: null, answer: answersOf(card)[0] ?? '', attempt: null, copy: null, live: null, firstAttempt: null, input: '', finished: false, canSkip: true,
   };
@@ -125,6 +127,7 @@ export function createTyped(card: Card, options: { now: () => number }): Flow {
       if (ok) { typed.first = 'right'; finish(matched, false); }
       else {
         typed.first = 'wrong';
+        wrongInput = [...text].slice(0, INPUT_LIMIT).join('');
         typed.firstAttempt = spelling(text, closest(text, answers));
         const hint = hintOf(card);
         if (hint !== null) { typed.step = 2; typed.hint = hint; typed.notice = true; typed.input = ''; }
@@ -178,7 +181,7 @@ export function createTyped(card: Card, options: { now: () => number }): Flow {
     },
     settle(rating) {
       const first = typed.first, second = typed.second;
-      const line = (r: Rating): ReviewLine => ({ lt: card.lt, r, v: card.prompt.fingerprint, ...(first ? { typed: first } : {}), ...(second ? { retry: second } : {}) });
+      const line = (r: Rating): ReviewLine => ({ lt: card.lt, r, v: card.prompt.fingerprint, ...(first ? { typed: first } : {}), ...(wrongInput !== null ? { input: wrongInput } : {}), ...(second ? { retry: second } : {}) });
       // 回看時要顯示第 1 步打的字與比對：拼對的就是答案本身；拼錯或按「沒印象」的是 attempt（對最接近答案的比對）。
       const firstCompare = typed.firstAttempt ?? spelling(typed.answer, typed.answer);
       return {
