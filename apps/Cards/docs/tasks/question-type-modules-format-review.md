@@ -1,6 +1,6 @@
 # 題型模組第 B 步：好幾題的排序各科都能點（格式查核）
 
-狀態：待審｜下一步：Fable 5.2 high（使用者 2026-11-30 在決定卡選，代替 Codex）查核、寫回報｜等誰：Codex
+狀態：已結案 → [回報](<../Claude Codex Discussion/2026-11-30-question-type-modules-format-review.md>)｜完成：Fable 5.2 high 2026-11-30 查完，Claude 已核對，處理在[任務說明 2-6](question-type-modules.md#2-6-格式查核的處理)｜等誰：—
 
 依 [D-140](../../../../docs/decisions.md#d-140-fable-規劃opus-執行codex-查核) 第 4 點與 [quality.md〈開工前的格式查核〉](../../../../docs/agents/quality.md#開工前的格式查核)：[任務說明](question-type-modules.md) §2 改 `排序` 的認法（[syntax §2-3](../syntax.md)）：非英文的卡組，名稱結尾 `排序`、沒寫 `全詩`、好幾題、每一題都讀得成句子的目標，從照翻面變成句子排序。§2 等這份查核通過才開工（任務說明 §2-5）。
 
