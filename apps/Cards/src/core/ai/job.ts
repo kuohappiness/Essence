@@ -80,7 +80,8 @@ export interface CardJob {
   copiedMs: number;
   form: CardForm;
   /** 複製時的科目（規則表之後可能改）。 */
-  subject: Pick<RuleSubject, 'key' | 'label' | 'subject' | 'r3'>;
+  /** core 是 D-259 才有的（三層核心的科目寫 true）：之前存的工作沒有這一欄，照舊的題數上限檢查。 */
+  subject: Pick<RuleSubject, 'key' | 'label' | 'subject' | 'r3'> & Partial<Pick<RuleSubject, 'core'>>;
   parts: SentPart[];
   promptSha: string;
   existing: ExistingTarget[];
@@ -134,9 +135,9 @@ function isForm(value: unknown): value is CardForm {
     && typeof value.supplement === 'boolean' && (value.pick === undefined || typeof value.pick === 'boolean') && isString(value.adjust) && isString(value.material);
 }
 function isExisting(value: unknown): value is ExistingTarget {
-  // options 是 `提示 v6` 才有的（tasks/matching-single-choice.md §6）：之前存的工作沒有這一欄也讀得回來。
+  // options 是 `提示 v6` 才有的（tasks/matching-single-choice.md §6）、unit 是 `提示 v7` 才有的（§5-2）：之前存的工作沒有這兩欄也讀得回來。
   return isObject(value) && isString(value.id) && isString(value.name) && isString(value.source) && isString(value.path) && (value.first === undefined || isString(value.first))
-    && (value.options === undefined || isString(value.options));
+    && (value.options === undefined || isString(value.options)) && (value.unit === undefined || isString(value.unit));
 }
 function isDeck(value: unknown): value is SavedDeck {
   return isObject(value) && isString(value.path) && isString(value.base) && isString(value.text) && isString(value.sha256) && strings(value.ids)
@@ -156,6 +157,7 @@ export function isJob(value: unknown): value is CardJob {
   const subject = value.subject;
   return isString(value.id) && isString(value.copiedAt) && typeof value.copiedMs === 'number' && Number.isFinite(value.copiedMs) && isForm(value.form)
     && isObject(subject) && isString(subject.key) && isString(subject.label) && (subject.subject === null || isString(subject.subject)) && typeof subject.r3 === 'boolean'
+    && (subject.core === undefined || typeof subject.core === 'boolean')
     && Array.isArray(value.parts) && value.parts.length > 0 && value.parts.every(isPart) && isString(value.promptSha)
     && Array.isArray(value.existing) && value.existing.every(isExisting) && (value.save === null || isSave(value.save)) && optObject(value.api);
 }

@@ -1,5 +1,5 @@
 import { abandonJob, beginSave, buildPrompt, directJob, inspectReply, NEWER_SAVE, planDraft, publish, publishedElsewhere, readJobs, rebuildDeck, reservedIds, RULE_SUBJECTS, sha256Hex, skipDeck, stamp, unitCode, withCode } from '../core/ai/index.ts';
-import type { CardForm, CardJob, DeckStop, DirectEvidence, DirectJob, EmbeddedRules, Inspection, PublishIo, PublishResult, RuleSubject, SavedDeck, SentFile } from '../core/ai/index.ts';
+import type { CardForm, CardJob, DeckStop, DirectEvidence, DirectJob, EmbeddedRules, Inspection, PromptSubject, PublishIo, PublishResult, SavedDeck, SentFile } from '../core/ai/index.ts';
 import { blockIds, codeKey, newId, parseDeck, termKey } from '../core/deck/index.ts';
 import { directRequest, evidenceOf, failureLog, materialProblem, modelOf, providerName, providerProblem, sendDirect, sendingLine, sentFiles } from '../core/connect/index.ts';
 import type { AiClient, Connection, DirectFailure, DirectLog, DirectProgress, KeyLookup, Material, ProviderSpec } from '../core/connect/index.ts';
@@ -116,7 +116,7 @@ export function createAiCards(deps: AiCardsDeps) {
   }
   const put = (job: CardJob): void => { persist([job, ...jobs.filter(each => each.id !== job.id)]); };
   const drop = (job: CardJob): void => { persist(jobs.filter(each => each.id !== job.id)); };
-  const subjectOf = (job: CardJob): Pick<RuleSubject, 'subject' | 'r3'> => job.subject;
+  const subjectOf = (job: CardJob): PromptSubject => job.subject;
   const GONE: Outcome = { kind: 'stop', message: '這次製卡已經結束或放棄了；要再做一份請重新複製提示' };
   const SAVING: Outcome = { kind: 'stop', message: '這一課還在存，沒有停下來；等一下再打開「AI 製卡」看結果' };
   /** 正在存、選擇或放棄的工作（L2-1）。視窗可以關掉重開，所以記在這裡、不記在視窗：同一個工作同時只有一個操作，放棄不會和還在跑的存檔交錯。 */
@@ -207,7 +207,7 @@ export function createAiCards(deps: AiCardsDeps) {
     const at = deps.now();
     const job: CardJob = {
       id: newId(deps.random ?? Math.random, new Set(jobs.map(each => each.id)), { letterFirst: true }),
-      copiedAt: stamp(at.ms, at.offset), copiedMs: at.ms, form, subject: { key: subject.key, label: subject.label, subject: subject.subject, r3: subject.r3 },
+      copiedAt: stamp(at.ms, at.offset), copiedMs: at.ms, form, subject: { key: subject.key, label: subject.label, subject: subject.subject, r3: subject.r3, core: subject.core },
       parts: prompt.parts, promptSha: prompt.sha256, existing: existing.map(each => ({ ...each })), save: null,
     };
     return { job, prompt };

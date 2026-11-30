@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { RULE_SUBJECTS, taskSection, type CardForm, type ExistingTarget } from '../src/core/ai/index.ts';
+import { leanList, RULE_SUBJECTS, taskSection, type CardForm, type ExistingTarget } from '../src/core/ai/index.ts';
 import { parseDeck } from '../src/core/deck/index.ts';
 import { embedRules } from '../tools/build.mjs';
 import { PLUGIN_TASK, readConfig } from '../tools/rule-test/config.ts';
@@ -14,7 +14,7 @@ import { freezeFolder, readFrozenSteps, verifyLock } from '../tools/rule-test/fr
 import { initFolder } from '../tools/rule-test/init.ts';
 import { expandOwn, fillReplies, REPO_ROOT, sectionText } from '../tools/rule-test/prompts.ts';
 import { parseSnapshotFile, snapshotOf } from '../tools/rule-test/snapshot.ts';
-import { applyTaskOptions, leanList } from '../tools/rule-test/tasks.ts';
+import { applyTaskOptions } from '../tools/rule-test/tasks.ts';
 
 const subject = (key: string) => RULE_SUBJECTS.find(each => each.key === key)!;
 const form = (over: Partial<CardForm> = {}): CardForm => ({ subject: 'english', term: '國二上', unit: 'L3 Going Places', purpose: '準備段考', supplement: false, pick: true, adjust: '', material: '', ...over });

@@ -6,7 +6,7 @@ import { copyFile, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildPrompt, RULE_MARKER, RULE_SUBJECTS, ruleText } from '../src/core/ai/index.ts';
+import { RULE_MARKER, RULE_SUBJECTS, ruleText } from '../src/core/ai/index.ts';
 import { buildPlugin, embedRules, RULES_FROM_ROOT, ruleFiles } from '../tools/build.mjs';
 
 // tasks/ai-cards-mvp.md §1：規則組嵌進外掛、記版號與雜湊。
@@ -31,8 +31,12 @@ void test('§1 表：五科全開（§0），規則照表的順序；card-rules 
     english: ['通用 v0.16', '英文 v0.18'],
     science: r3.map(name => name + ' R3 第二輪'),
     general: ['通用 v0.16', '一般知識 v0.5'],
-    social: [...r3.map(name => name + ' R3 第二輪'), '國小社會 v0.9'],
+    social: ['共用核心 v1.0', '製作 v1.0', '國小社會 v1.0'],
   });
+  // 加深另寫規則的只有社會（D-259：三層的社會加深照舊送 R3 與 v0.9，D-228 第 3 點）。
+  assert.deepEqual(RULE_SUBJECTS.filter(subject => subject.deepen).map(subject => [subject.key, subject.deepen!.map(file => `${file.name} ${file.version}`)]),
+    [['social', [...r3.map(name => name + ' R3 第二輪'), '國小社會 v0.9']]]);
+  assert.deepEqual(RULE_SUBJECTS.filter(subject => subject.core).map(subject => subject.key), ['social']);
   // 只挑 Cards 的製卡規則（R3 的實驗檔整份送、沒有標記）；挑不到時這一段會默默跳過，所以先確認有挑到。
   const marked = ruleFiles().filter(path => path.startsWith('apps/Cards/docs/card-rules/'));
   assert.ok(marked.length > 0, '一份 card-rules 都沒挑到');
@@ -41,6 +45,8 @@ void test('§1 表：五科全開（§0），規則照表的順序；card-rules 
     assert.equal(text.split(RULE_MARKER).length - 1, 1, path + ' 的標記');
   }
   const rules = await embedRules();
+  assert.deepEqual(Object.keys(rules), ['chinese', 'english', 'science', 'social', 'social/加深', 'general']);
+  assert.deepEqual(rules['social/加深'].map(rule => rule.name), RULE_SUBJECTS.find(subject => subject.key === 'social')!.deepen!.map(file => file.name));
   for (const subject of RULE_SUBJECTS) {
     assert.deepEqual(rules[subject.key].map(rule => rule.name), subject.files.map(file => file.name));
     for (const rule of rules[subject.key]) {
@@ -51,15 +57,6 @@ void test('§1 表：五科全開（§0），規則照表的順序；card-rules 
   // 狀態框裡給 AI 的那一段搬到標記下面，字不改（§1）。
   assert.ok(rules.english[1].text.startsWith('適用於國中英文，不限版本；國小之後用同一份接上。搭配通用規則（common.md）使用；與通用規則衝突時，以本檔為準。'));
   assert.ok(rules.english[0].text.startsWith('## 你的任務'));
-});
-
-void test('§3 社會的提示：規則寫的已有目標格式和任務段實際送出的相同（L2 規格核對）', async () => {
-  const social = RULE_SUBJECTS.find(subject => subject.key === 'social')!;
-  const rules = (await embedRules()).social;
-  const prompt = buildPrompt({ subject: 'social', term: '小五上', unit: '2-2 人口', purpose: '準備段考', supplement: true, adjust: '', material: '' }, social, rules, [{ id: 'k3m9qa', name: '能說出台灣東部海岸的地形', source: '小五上 2-1 p.30', path: 'a.md', first: '台灣東部海岸是什麼地形？ :: 斷層海岸' }]);
-  assert.ok(prompt.text.includes('收到的已有目標每項是 `ID 名稱｜出處｜第一題`'));
-  assert.ok(!prompt.text.includes('名稱｜ID｜出處'));
-  assert.ok(prompt.parts.at(-1)!.text.includes('  - k3m9qa 能說出台灣東部海岸的地形｜小五上 2-1 p.30｜第一題：台灣東部海岸是什麼地形？ :: 斷層海岸\n'));
 });
 
 void test('§1 建置：表上的檔讀不到就失敗，說出是哪一份', async t => {

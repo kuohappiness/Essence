@@ -527,11 +527,11 @@ void test('§B3 製卡規則送給 AI 的部分：表上的檔與路徑，標記
   await add('apps/Cards/docs/card-rules/english.md', rule);
   await add('apps/Cards/docs/card-rules/review-probe.md', rule);
   await add('apps/Cards/docs/other/x.md', rule);
-  // elementary-social.md 在表上，這裡只連 ../decisions.md 與中文檔名的短規則（解析器取到的是百分比編碼）：試作場的其他三條沒用到，要刪。
+  // elementary-social-v0.9.md 在表上，這裡只連 ../decisions.md 與中文檔名的短規則（解析器取到的是百分比編碼）：試作場的其他三條沒用到，要刪。
   await add('experiments/t4/arch/短規則.md', '# 短規則\n');
-  await add('apps/Cards/docs/card-rules/elementary-social.md', '# 社會\n\n<!-- 以下送給 AI -->\n\n[決定](../decisions.md#d-1)、[短規則](../../experiments/t4/arch/短規則.md)\n');
+  await add('apps/Cards/docs/card-rules/elementary-social-v0.9.md', '# 社會\n\n<!-- 以下送給 AI -->\n\n[決定](../decisions.md#d-1)、[短規則](../../experiments/t4/arch/短規則.md)\n');
   await add('apps/Cards/manifest.json', '{}\n');
-  const social = (path: string) => 'apps/Cards/docs/card-rules/elementary-social.md  ' + path + '  FROZEN_RULES 的這一項沒有用到（連結改好了或拿掉了），請刪掉';
+  const social = (path: string) => 'apps/Cards/docs/card-rules/elementary-social-v0.9.md  ' + path + '  FROZEN_RULES 的這一項沒有用到（連結改好了或拿掉了），請刪掉';
   // elementary-chinese.md 在 v0.11 改好連結、從表上拿掉了：標記以下照新位置查，舊位置的連結算錯。
   await add('apps/Cards/docs/card-rules/elementary-chinese.md', rule);
   assert.deepEqual(run(), [
@@ -559,7 +559,7 @@ void test('§B3 製卡規則整個資料夾搬走：表上的每一列都要刪�
   await add('apps/Cards/manifest.json', '{}\n');
   await add('apps/Cards/docs/rules/english.md', '# 英文\n');
   const gone = (file: string) => `apps/Cards/docs/card-rules/${file}  apps/Cards/docs/card-rules/${file}  FROZEN_RULES 的這一列的檔不在了（拿掉或改名），請刪掉這一列`;
-  assert.deepEqual(run(), [gone('elementary-social.md'), gone('english.md')]);
+  assert.deepEqual(run(), [gone('elementary-social-v0.9.md'), gone('english.md')]);
 });
 
 // D-214 第 2、3 點：「→」與反過來的「來自」都是往下游的邊；拆分列出每一支，退回的循環停在退回到的那一站。

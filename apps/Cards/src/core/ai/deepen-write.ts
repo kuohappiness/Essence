@@ -2,7 +2,7 @@ import { frontmatterLines, linesOf, listTree, parseDeck, TRAILING_ID } from '../
 import { blocksOf, calloutHead, fenceCloses } from './check.ts';
 import { linked } from './draft.ts';
 import { titlePrefix } from './prompt.ts';
-import type { CardForm } from './prompt.ts';
+import type { CardForm, PromptSubject } from './prompt.ts';
 import { introBoxes } from './intro.ts';
 import { checkPiece, nameLineIds, normalizeReply, quoteLine, segmentReply } from './reply.ts';
 import type { Normalized, ReplyIssue } from './reply.ts';
@@ -84,7 +84,7 @@ function withoutTitle(range: number[], lines: readonly string[], form: CardForm,
  * 檢查加深的回覆（§3-1）：整理與分段沿用製卡；卡組段不拆篇，框以外的是新的學習目標，AI 的三種框分開收。
  * 卡組段沒有任何目標也可以，只要有備註、或寫了「這一節目前沒有更深的內容」。
  */
-export function inspectDeepen(reply: string, form: CardForm, subject: Pick<RuleSubject, 'subject' | 'r3'>, deck: DeepenDeck): DeepenInspection {
+export function inspectDeepen(reply: string, form: CardForm, subject: PromptSubject, deck: DeepenDeck): DeepenInspection {
   const normalized = normalizeReply(reply);
   const { lines, raw } = normalized;
   const segments = segmentReply(normalized, subject.r3);

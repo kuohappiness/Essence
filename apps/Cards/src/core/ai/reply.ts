@@ -1,9 +1,8 @@
 import { codeKey, nameIds, parseDeck, pickWord, readTerm, termKey } from '../deck/index.ts';
 import { blocksOf, check, fenceCloses } from './check.ts';
 import type { CheckResult } from './check.ts';
-import type { RuleSubject } from './rules.ts';
 import { titlePrefix, unitCode } from './prompt.ts';
-import type { CardForm } from './prompt.ts';
+import type { CardForm, PromptSubject } from './prompt.ts';
 
 // 貼回與檢查（tasks/ai-cards-mvp.md §4）：整理（只改包裝）→ 分段與結束標記 → 拆篇 → 每一篇檢查。
 // 回報的行號一律是貼上的原文的行（從 1 算）：整理不增減中間的行，只拿掉最外層圍欄那兩行與它們外面的空行，以及 `<<<完>>>` 後面的圍欄與引用標記。
@@ -155,7 +154,7 @@ export interface Piece { title: string | null; line: number | null; name: string
  * 拆篇（§4）：篇名行只認卡組段裡最外層、獨立的段落，整行等於篇名開頭，或它加一個空白再加篇名（用表單的值比，不猜）。
  * 疑似篇名（認得的年級學期接著科目、空白、單元編號）和表單不同、寫成標題，都是錯誤。第一個篇名行前面只有給家長的備註時併進第一篇。
  */
-export function splitReply(normalized: Normalized, segments: Segments, form: CardForm, subject: Pick<RuleSubject, 'subject' | 'r3'>): { pieces: Piece[]; errors: ReplyIssue[] } {
+export function splitReply(normalized: Normalized, segments: Segments, form: CardForm, subject: PromptSubject): { pieces: Piece[]; errors: ReplyIssue[] } {
   const { lines, raw } = normalized;
   const errors: ReplyIssue[] = [];
   const prefix = titlePrefix(form, subject);
@@ -237,9 +236,9 @@ function pickMixed(result: CheckResult, issue: CheckResult['issues'][number]): s
 }
 
 /** 一篇的檢查（§4〈檢查〉）：check-syntax 算錯誤的擋住、算不符的提示，提醒不列；清單結構跑掉的合成一個錯誤。 */
-export function checkPiece(text: string, rawLine: (line: number) => number, subject: Pick<RuleSubject, 'subject' | 'r3'>, form: CardForm, skip: ReadonlySet<string> = new Set()): { errors: ReplyIssue[]; hints: ReplyIssue[]; result: CheckResult } {
+export function checkPiece(text: string, rawLine: (line: number) => number, subject: PromptSubject, form: CardForm, skip: ReadonlySet<string> = new Set()): { errors: ReplyIssue[]; hints: ReplyIssue[]; result: CheckResult } {
   const errors: ReplyIssue[] = [], hints: ReplyIssue[] = [], broken: number[] = [];
-  const result = check(text, { subject: subject.subject ?? '一般知識', unit: subject.subject === null ? null : unitCode(form.unit) });
+  const result = check(text, { subject: subject.subject ?? '一般知識', unit: subject.subject === null ? null : unitCode(form.unit), core: subject.core === true });
   for (const issue of result.issues) {
     if (issue.level === '提醒' || HANDLED.has(issue.code) || skip.has(issue.code)) continue;
     if (issue.code === 'target-name' && OWN_NAMES.has(subject.subject ?? '')) continue;

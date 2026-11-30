@@ -36,8 +36,8 @@ const part = (rule: EmbeddedRule): PromptPart => ({ name: rule.name, version: ru
 const embed = (name: string, version: string, text: string): EmbeddedRule => ({ name, version, text, sha256: sha256Hex(text) });
 
 /** 外掛來源的規則：工作樹的規則檔（凍結時另外確認這些檔沒有沒 commit 的修改）。 */
-function pluginRules(subject: RuleSubject, root = REPO_ROOT): EmbeddedRule[] {
-  return subject.files.map(file => embed(file.name, file.version, ruleText(readFileSync(join(root, file.path), 'utf8'), file)));
+function pluginRules(subject: RuleSubject, root = REPO_ROOT, files = subject.files): EmbeddedRule[] {
+  return files.map(file => embed(file.name, file.version, ruleText(readFileSync(join(root, file.path), 'utf8'), file)));
 }
 
 /** 只送 `<!-- 以下送給 AI -->` 以下、到第一個 `<!-- 以下只在…送 -->` 為止（候選規則 README〈檔案與組法〉）。 */
@@ -83,7 +83,9 @@ export function deepenRulesFor(group: Pick<Group, 'name' | 'steps' | 'deepenRule
   }
   const source = group.steps.find(step => step.deck)?.rules;
   if (source?.kind !== 'plugin') throw Error(`組「${group.name}」沒有加深規則`);
-  return pluginRules(subjectOf(source.subject), root);
+  // 加深另寫規則的科目（三層的社會加深照舊，D-259）送加深那一組，和外掛相同。
+  const subject = subjectOf(source.subject);
+  return pluginRules(subject, root, subject.deepen ?? subject.files);
 }
 
 /** 規則加任務段，和外掛同樣的接法（buildPrompt：部分之間空一行）。 */
