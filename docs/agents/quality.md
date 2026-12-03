@@ -8,7 +8,7 @@
 |---|---|
 | 規劃者 | Claude 的 Opus 5.5，推理等級 xhigh：任務說明、大的設計、L1 設計回顧（[D-144](../decisions.md#d-144-決策交給-opus-xhighfable-只在解不了的時候)）。重大決策點先寫討論稿和 Codex 討論；解不了才切 Fable 5.1 high。任務說明與決定先和「不做」比較（[D-153](../decisions.md#d-153-每個新決定與新任務先和不做比較)），討論稿請 Codex 專門站在「不做」那一方反駁，理由只能是優勢不明顯或代價解決不了（[D-177](../decisions.md#d-177-先問會不會明顯更好優勢明顯代價解決得了就該做)） |
 | 實作者 | Claude 的 Opus 5.5，推理等級 high（[D-131](../decisions.md#d-131-claude-實作codex-在關鍵點查核)、D-140）；例外轉出時是 Codex，任務說明照 `apps/Cards/docs/tasks/w3.md` 寫，交回照 code-quality 的「實作交回」檢查（[D-168](../decisions.md#d-168-拿掉-codex-brief請-codex-查核走-code-quality)） |
-| 獨立審查者（L2） | Codex（Sol），由 Claude 在本機用 `node tools/codex.ts` 呼叫，每次都是新 session（[D-212](../decisions.md#d-212-claude-直接呼叫本機-codex任務開始時分本機或雲端)），不能是寫程式的那一個。Codex 不能用時，由 Claude 開子代理（L3），做不到的部分明列 |
+| 獨立審查者（L2） | Codex（Sol），由 Claude 在本機用 `node tools/codex.ts` 呼叫，每次都是新 session（[D-212](../decisions.md#d-212-claude-直接呼叫本機-codex任務開始時分本機或雲端)），不能是寫程式的那一個。Codex 不能用時，由 Claude 開子代理（L3），做不到的部分明列；第二輪起的再審有環境變數 `ESSENCE_REVIEW_API_KEY` 時改用 `node tools/api-review.ts`，扣 API 額度、不扣對話的用量（見下方〈[用 API 金鑰審查](#用-api-金鑰審查)〉，[D-262](../decisions.md#d-262-l2-的再審可以用-api-金鑰跑不扣-claude-對話的用量)） |
 | 整合者 | Claude 的 Opus 5.5：L1 對照、核對 L2 的發現、合併 |
 
 成本：檢查不減；能交給自動檢查的就不靠人看。Claude 實作時的 L1 是自己對照規格，不算獨立審查，所以驗收條件要先寫成能用程式判斷的句子。困難的除錯照〈[卡關時的升級](#卡關時的升級)〉。
@@ -16,6 +16,17 @@
 推理等級：Claude 在任務開頭用一句話建議，使用者在模型選單切換（session 不能替自己改）。照規格的機械工作、改字、commit 用 medium；一般的設計討論與文件用 high；容易漏掉矛盾的工作（大範圍的一致性檢查、牽涉很多文件的改動、把結論寫成多條決定、困難的除錯）用 xhigh，做完提醒切回。測試或推薦模型時最高只到 xhigh，不用 max，結果寫成「xhigh 下的最好表現」。Claude 自己開的子代理或呼叫的 Codex 要用 xhigh、Fable 或 Astra 這類會用掉大量額度的，都先問使用者（2026-11-19）。
 
 換模型時（[D-197](../decisions.md#d-197-同一條發現鏈到第-3-代先重整換模型時重驗依舊行為寫的規則) 第 3 點）：上表寫的是目前的版本。常用角色的模型換版、改用別的模型或推理配置時，先改上表，再挑出依舊模型或工具行為寫的規則（上表的分工與它的理由、標「試行」的規則、Obsidian 截圖的工具限制等），有小探針或代表任務能核對的才重驗，結果記在各自的試行紀錄或依據；使用者只決定有證據的修改。臨時升級求援、單次試用不算。Claude 讀到本檔時，自己的模型和上表不同，先提醒使用者。
+
+### 用 API 金鑰審查
+
+[D-262](../decisions.md#d-262-l2-的再審可以用-api-金鑰跑不扣-claude-對話的用量)。照 iStock 的做法改寫。
+
+- 只用在 L2 第二輪起「只看修正的再審」、原本要開子代理的時候（Codex 能用就照舊用 Codex）：`node tools/api-review.ts --kind recheck --prompt-file <審查請求> --out <結果檔>`。模型與推理等級固定（Fable 5.2 high），單次預設 15 美元、最多 30（`--budget` 改這一次的上限）。第一輪全審照舊。
+- 金鑰：Console 裡獨立工作區的 API 金鑰，工作區設每月花費上限；放在環境變數 `ESSENCE_REVIEW_API_KEY`（雲端環境「Essence」的環境變數、使用者電腦的使用者環境變數）。沒有時 exit 3，照原本的做法開子代理。
+- 在審查對象的 worktree（repo 根目錄）跑。它用 `claude --bare`：只認 API 金鑰，不會退回帳號登入；但不讀 CLAUDE.md、不跑 hook，所以工具只有 `Read`、`Grep`、`Glob`，沒有 Bash（git 的 `--output` 能寫檔、`--no-index` 能讀任何檔）；讀檔只准工作資料夾與提示檔所在的資料夾，`.local`、`.env` 不准讀；skill、slash 指令與設定檔都不載入。
+- 提示檔、要審的 diff 與 commit 訊息放在同一個專用的暫存資料夾（例如系統暫存資料夾底下新開一個；那個資料夾整個讀得到，不要放別的東西，也不能放在 `.local` 底下），審查請求寫出檔的路徑；第一句寫「先讀 AGENTS.md 與 docs/agents/quality.md」，其餘照 code-quality 的 `review.md`〈審查請求範本〉與〈高風險範圍〉的再審寫法。
+- 失敗時結果檔會寫「沒有完成」，不留上一次的結果。exit 1（額度用完、到單次上限或 claude 出錯）看錯誤訊息；額度用完就改開子代理，並告訴使用者。
+- 金鑰只交給子程式的 `ANTHROPIC_API_KEY`，輸出裡出現就遮掉；登入用的 token 與 `ESSENCE_PRIVATE_WORDS` 都不交給子程式。結束時印出約略花費，準的數字看 Console 的 Cost 頁；回覆末端附這一行。
 
 ## 本機或雲端
 
