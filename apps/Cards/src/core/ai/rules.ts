@@ -104,7 +104,7 @@ export function ruleText(raw: string, file: Pick<RuleFile, 'path' | 'marker'>, w
     }
     const match = SWITCH.exec(trimmed);
     const condition = match?.[1];
-    if (!match || (condition !== undefined && !(condition in CONDITIONS))) {
+    if (!match || (condition !== undefined && !Object.hasOwn(CONDITIONS, condition))) {
       throw Error(`${file.path} 第 ${String(index + 1)} 行的區塊標記認不得：${trimmed}（條件只能是 ${Object.keys(CONDITIONS).join('、')}）`);
     }
     keep = condition === undefined || CONDITIONS[condition](when);
@@ -122,7 +122,7 @@ export interface EmbeddedRule { name: string; version: string; text: string; sha
 /** 每一科（key）的規則，照表的順序。 */
 export type EmbeddedRules = Readonly<Record<string, readonly EmbeddedRule[]>>;
 
-/** 加深送的規則：有另外嵌的用那一份，沒有就和製作相同。 */
 /** 加深用的科目：r3 換成加深自己的（deepenR3）。 */
 export const deepenSubjectOf = <T extends Pick<RuleSubject, 'r3' | 'deepenR3'>>(subject: T): T => ({ ...subject, r3: subject.deepenR3 ?? subject.r3 });
+/** 加深送的規則：有另外嵌的用那一份，沒有就和製作相同。 */
 export const deepenRulesOf = (rules: EmbeddedRules, key: string): readonly EmbeddedRule[] => rules[key + DEEPEN_KEY] ?? rules[key];

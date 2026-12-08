@@ -4,7 +4,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { buildPrompt, RULE_MARKER, RULE_SUBJECTS, ruleText, sha256Hex, taskSection, type CardForm, type EmbeddedRule, type RuleSubject } from '../../src/core/ai/index.ts';
+import { buildPrompt, deepenSubjectOf, RULE_MARKER, RULE_SUBJECTS, ruleText, sha256Hex, taskSection, type CardForm, type EmbeddedRule, type RuleSubject } from '../../src/core/ai/index.ts';
 import type { Group, LessonConfig, RuleSource } from './config.ts';
 import type { Snapshot } from './snapshot.ts';
 import { applyTaskOptions } from './tasks.ts';
@@ -130,6 +130,12 @@ function listLines(task: string): string {
 
 export interface PromptInput { lesson: LessonConfig; snapshot: Snapshot | null; testFolder: string; root?: string }
 
+/**
+ * 檔案與自備來源的任務段從「外掛原本的寫法」改起（next/README〈任務段〉）：三層核心的科目（社會，D-259）先當成不是，選項才找得到錨點（L2 F1）；
+ * 製作換三層、加深照舊的科目（英文，D-263）照加深那一組的單段寫法，「三段」由這一組的設定決定（PR #204 Codex P2）。
+ */
+export const taskBaseOf = (subject: RuleSubject): RuleSubject => ({ ...deepenSubjectOf(subject), core: false });
+
 /** 一個規則來源在一課組出的提示。 */
 export function buildFor(source: RuleSource, input: PromptInput): BuiltPrompt {
   const { lesson, snapshot, root = REPO_ROOT } = input;
@@ -142,8 +148,7 @@ export function buildFor(source: RuleSource, input: PromptInput): BuiltPrompt {
     const prompt = buildPrompt(form, subject, pluginRules(subject, root), existing, words);
     return { text: prompt.text, parts: prompt.parts.slice(0, -1).map(each => ({ name: each.name, version: each.version, chars: charsOf(each.text), sha256: each.sha256 })), rulesChars: prompt.parts.slice(0, -1).reduce((sum, each) => sum + charsOf(each.text), 0), pending: [] };
   }
-  // 檔案與自備來源的任務段從「外掛原本的寫法」改起（next/README〈任務段〉）：三層核心的科目（社會，D-259）先當成不是，選項才找得到錨點（L2 F1）。
-  const base = { ...subject, core: false };
+  const base = taskBaseOf(subject);
   if (source.kind === 'files') {
     const task = applyTaskOptions(taskSection(form, base, existing, words), source.task, { subject: base, existing });
     return assemble(commitRules(source.commit, source.files, root), task);

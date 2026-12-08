@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
 import { createPortal } from 'react-dom';
 import type { QuestionType, Rating } from '../core/study/index.ts';
-import { anchorBreak, blankCount, extraLabel, lineSpeech, otherAnswers, questionOf, RATING_LABELS, RATINGS, sourceLabel, sourceLinks, translationRows, typedSentence } from '../review/index.ts';
+import { anchorBreak, blankCount, extraLabel, lineSpeech, otherAnswers, questionOf, RATING_LABELS, RATINGS, sourceLabel, sourceLinks, splitTranslation, translationRows, typedSentence } from '../review/index.ts';
 import type { CardView, Spelling, TypedView } from '../review/index.ts';
 import { Icon } from './Icon.tsx';
 import { Markdown } from './Markdown.tsx';
@@ -36,6 +36,7 @@ const spelled = (letters: Spelling['expected']): string => letters.map(letter =>
 
 /** 背面補充裡的記憶錨點（D-184）：不寫這四個字，改成燈泡。 */
 const ANCHOR_LABEL = '記憶錨點';
+const EXAMPLE_LABEL = '例句';
 
 const sayWith = (speech: Speech) => (texts: readonly string[]): void => { speech.say(texts); };
 const speakWith = (view: CardView) => (text: string): string[] => view.speakable ? lineSpeech(text) : [];
@@ -109,7 +110,7 @@ function QaCard({ props, parts }: { props: BodyProps; parts: QaParts }): React.J
         // 記憶錨點在冒號後面換行（D-184 補充，使用者 2026-11-06），喇叭在第二行最後、念整項的英文（一項一個喇叭）。
         const broken = label === ANCHOR_LABEL ? anchorBreak(body) : null;
         // 英文句子和中文翻譯各一行（D-174），喇叭留在英文那一行；例句寫成子項目的，每一項各自分（english-three-layer-plugin §3）。
-        const sentences = translationRows(body);
+        const sentences = label === EXAMPLE_LABEL ? translationRows(body) : [splitTranslation(body)];
         const lines = notesAt.get(index);
         const rows = lines
           ? <>{lines.map((note, at) => <div key={at} className="ec-ex-row ec-couplet-note">

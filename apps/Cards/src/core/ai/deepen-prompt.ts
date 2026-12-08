@@ -91,7 +91,8 @@ export function deepenTask(input: DeepenInput): string {
     ...input.gone.map(each => `  - ${each.id} ${each.name}`),
     ...wordsLine(input.words),
     '',
-    ...input.map
+    // 不交三段的加深（英文照舊單段，D-263）不放地圖：放了帶段標記的地圖，AI 可能照抄標記，單段的檢查就擋（PR #204 L2）。
+    ...input.map && subject.r3
       ? ['最新的學習地圖（上一次的全貌與架構，照原文）：', '', '<<<全貌>>>', input.map.whole, '', '<<<架構>>>', input.map.structure, '']
       : ['最新的學習地圖：無。請先依教材補一份全貌與架構，再照它往下一層出。', ''],
     ...deepenRules(subject.r3),

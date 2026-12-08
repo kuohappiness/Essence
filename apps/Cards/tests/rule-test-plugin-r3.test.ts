@@ -38,3 +38,13 @@ void test('對照的設定差別：外掛英文的規則檔是三層的三份、
     '加深規則來源：甲 外掛 english（凍結時的工作樹）、乙 檔案（commit 288ba1ef）',
   ]);
 });
+
+void test('檔案來源的英文照這一組的「三段」：沒寫是不要，任務段不交三段；寫了要才交（PR #204 Codex P2）', () => {
+  const { groups, lessons } = config();
+  const source = groups[1].steps[0].rules;
+  if (source.kind !== 'files') throw Error('舊英文應該是檔案來源');
+  assert.equal(source.task.threeSections, false);
+  assert.ok(!buildFor(source, { lesson: lessons[0], snapshot: null, testFolder: '' }).text.includes('<<<卡組>>>'), '三段不要時任務段不該交三段');
+  const three = { ...source, task: { ...source.task, threeSections: true } };
+  assert.ok(buildFor(three, { lesson: lessons[0], snapshot: null, testFolder: '' }).text.includes('<<<卡組>>>'));
+});
