@@ -233,14 +233,16 @@ void test('L2 F1 比較測試工具的檔案來源：社會的任務段從原本
   assert.ok(plain.text.endsWith(taskSection(form(), { ...social, core: false }, [])));
 });
 
-void test('英文加深照舊單段：快照有地圖也不放進提示，免得 AI 照抄段標記（PR #204 L2）；三層的社會照放', () => {
+void test('英文加深照舊單段：快照有地圖照原文當參考、不用段標記（PR #204 L2）；三層的社會照段標記放', () => {
   const map = { whole: '全貌內容', structure: '架構內容' };
   const input = (key: string) => {
     const found = RULE_SUBJECTS.find(each => each.key === key)!;
     return { form: form({ subject: key }), subject: deepenSubjectOf(found), targets: [{ id: 'ccccc2', name: '甲', mastery: 'stable' as const, first: 'Q :: A' }], siblings: [], map, gone: [], words: null };
   };
   const english = buildDeepenPrompt(input('english'), []).text;
-  assert.ok(!english.includes('<<<全貌>>>') && !english.includes('全貌內容'));
+  assert.ok(!english.includes('<<<全貌>>>') && !english.includes('<<<架構>>>'));
+  assert.ok(english.includes('全貌：\n全貌內容') && english.includes('架構：\n架構內容') && english.includes('不交地圖、不寫段標記'));
+  assert.ok(!english.includes('最新的學習地圖：無'));
   const social = buildDeepenPrompt(input('social'), []).text;
   assert.ok(social.includes('<<<全貌>>>') && social.includes('全貌內容'));
 });

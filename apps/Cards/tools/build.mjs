@@ -90,10 +90,10 @@ export async function embedRules(rulesRoot = resolve(defaultRoot, RULES_FROM_ROO
     for (const file of files) {
       let raw;
       try { raw = await readFile(resolve(rulesRoot, file.path), 'utf8'); } catch (error) { throw Error(`AI 製卡的規則檔讀不到：${file.path}`, { cause: error }); }
-      // 外掛只嵌「點選填空要」的一份；有「點選填空不要」區塊時要先做第二份嵌入（english-three-layer-plugin §2），否則沒勾的家長會默默少送（PR #204 L2）。
-      if (/^<!-- 以下只在點選填空不要時送 -->$/m.test(raw)) throw Error(`${file.path} 有「點選填空不要」的區塊，外掛還沒嵌沒勾點選填空的那一份`);
-      // 沒另寫加深的科目，加深送製作那一份：規則檔不能有只給加深的區塊。
-      if (task === '製作' && !RULE_SUBJECTS.find(each => each.key === key)?.deepen && /^<!-- 以下只在加深時送 -->$/m.test(raw)) throw Error(`${file.path} 有只在加深時送的區塊，但「${key}」沒有另寫加深的規則組`);
+      // 比結果、不比字串（PR #204 L2 第 2 輪）：外掛只嵌「點選填空要」的一份，沒勾的切出來不同就是還要第二份嵌入（english-three-layer-plugin §2），否則沒勾的家長會默默少送；
+      // 沒另寫加深的科目，加深送製作那一份，製作與加深切出來不同就擋。
+      if (ruleText(raw, file, { task, pick: false }) !== ruleText(raw, file, { task, pick: true })) throw Error(`${file.path} 沒勾點選填空時送的不同，外掛還沒嵌沒勾的那一份`);
+      if (task === '製作' && !RULE_SUBJECTS.find(each => each.key === key)?.deepen && ruleText(raw, file, { task: '加深', pick: true }) !== ruleText(raw, file, { task, pick: true })) throw Error(`${file.path} 加深時送的和製作不同，但「${key}」沒有另寫加深的規則組`);
       const text = ruleText(raw, file, { task, pick: true });
       rules[key].push({ name: file.name, version: file.version, text, sha256: createHash('sha256').update(text, 'utf8').digest('hex') });
     }

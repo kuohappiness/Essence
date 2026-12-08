@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFile, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { appendFile, copyFile, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,6 +34,8 @@ void test('切換式的區塊標記（english-three-layer-plugin §2）：照任
   assert.equal(ruleText(doc, file, { task: '錯題分析', pick: true }), '共用\n\n又共用\n\n錯題');
   assert.throws(() => ruleText('# x\n' + RULE_MARKER + '\n一\n<!-- 以下只在小考時送 -->\n二\n', { path: 'b.md', marker: true }), /b\.md 第 4 行.*小考/);
   assert.throws(() => ruleText('# x\n' + RULE_MARKER + '\n一\n<!-- 以下只在製作時送 --> 多的字\n二\n', { path: 'c.md', marker: true }), /c\.md 第 4 行/);
+  // Object 原型上的名字不算條件（PR #204 L2 第 1 輪）。
+  assert.throws(() => ruleText('# x\n' + RULE_MARKER + '\n一\n<!-- 以下只在constructor時送 -->\n二\n', { path: 'e.md', marker: true }), /e\.md 第 4 行.*constructor/);
   // 整段都拿掉時照舊丟「送出的部分是空的」。
   assert.throws(() => ruleText('# x\n' + RULE_MARKER + '\n<!-- 以下只在加深時送 -->\n二\n', { path: 'd.md', marker: true }), /d\.md 送出的部分是空的/);
 });
@@ -95,4 +97,22 @@ void test('D-208 第二步 §A5 規則檔的基準和 Cards 的根分開：預�
   }
   assert.deepEqual(await embedRules(copy), expected);
   await assert.rejects(buildPlugin({ root, rulesRoot: empty, outdir: empty }), /AI 製卡的規則檔讀不到/, 'buildPlugin 照 rulesRoot 讀');
+});
+
+void test('建置擋還沒嵌的切換（PR #204 L2）：規則檔有「點選填空不要」的區塊、或沒另寫加深的科目有只給加深的區塊，都停下', async () => {
+  const repo = resolve(root, RULES_FROM_ROOT);
+  const tmp = await mkdtemp(join(tmpdir(), 'ec-guard-'));
+  try {
+    for (const path of ruleFiles()) { await mkdir(dirname(join(tmp, path)), { recursive: true }); await copyFile(join(repo, path), join(tmp, path)); }
+    const add = async (path: string, block: string): Promise<void> => {
+      await appendFile(join(tmp, path), `\n${block}\n- 多的一句\n`);
+    };
+    const chinese = RULE_SUBJECTS.find(each => each.key === 'chinese')!.files.at(-1)!.path;
+    await add(chinese, '<!-- 以下只在點選填空不要時送 --> ');
+    await assert.rejects(embedRules(tmp), /沒勾點選填空時送的不同/);
+    await copyFile(join(repo, chinese), join(tmp, chinese));
+    const science = RULE_SUBJECTS.find(each => each.key === 'science')!.files.at(-1)!.path;
+    await add(science, '<!-- 以下只在加深時送 -->');
+    await assert.rejects(embedRules(tmp), /加深時送的和製作不同/);
+  } finally { await rm(tmp, { recursive: true, force: true }); }
 });
