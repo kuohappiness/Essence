@@ -16,7 +16,7 @@ import { RUBRIC } from './helpers/rule-test.ts';
 const GOOD = '````markdown\n國二上英文 L3 單字\n- borrow 英翻中\n    - borrow :: v. 借入\n- lend 英翻中\n    - lend :: v. 借出\n<<<完>>>\n````';
 const BROKEN = '- borrow 英翻中\n    - borrow ::\n<<<完>>>';
 
-async function folderWith(groups: string[], count: number, gates = '{ 基準: 甲, 候選: [乙], 生成器: [claude], 收益: [{ 指標: 判錯, 至少: 1% }] }', rubric?: string, prompts: Record<string, string> = {}): Promise<Folder> {
+async function folderWith(groups: string[], count: number, gates = '{ 基準: 甲, 候選: [乙], 生成器: [claude], 收益: [{ 指標: 傷到學習, 至少: 1% }] }', rubric?: string, prompts: Record<string, string> = {}): Promise<Folder> {
   const root = mkdtempSync(join(tmpdir(), 'rule-test-blind-'));
   mkdirSync(join(root, '課', 'L3'), { recursive: true });
   writeFileSync(join(root, '課', 'L3', '教材.pdf'), '%PDF-1.4 假的');
@@ -174,7 +174,7 @@ void test('凍結與匿名：評分表格式不合就停下、不鎖（2026-11-2
 });
 
 void test('blind：組名叫「候選」時，外掛規定的「候選卡片」框標題不算洩漏，其他地方的組名照樣停下（2026-11-25 使用者電腦）', async () => {
-  const gates = '{ 基準: 現行, 候選: [候選], 生成器: [claude], 收益: [{ 指標: 判錯, 至少: 1% }] }';
+  const gates = '{ 基準: 現行, 候選: [候選], 生成器: [claude], 收益: [{ 指標: 傷到學習, 至少: 1% }] }';
   const boxed = GOOD.replace('<<<完>>>', '> [!note]- 候選卡片\n> - give 英翻中\n>     - 理由：課本 p.4 有\n>     - give :: v. 給\n<<<完>>>');
   const folder = await folderWith(['現行', '候選'], 1, gates, RUBRIC);
   await runQueue(folder, { adapters: { claude: reply(() => boxed) }, log: () => {} });

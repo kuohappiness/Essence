@@ -38,7 +38,7 @@ export async function blinded(replies: Partial<Record<'甲' | '乙', string>> = 
 ${groups.map(name => `  - { 名稱: ${name}, 規則: { 自備: { L3: ${name}.md } } }`).join('\n')}
 生成: [{ 生成器: claude, 模型: claude-opus-5-5, 份數: 1 }]
 評審: [{ 評審: codex, 模型: gpt-6.2-sol }, { 評審: claude, 模型: claude-fable-5-2 }]
-門檻: { 基準: ${groups[0]}, 候選: [${groups[1]}], 生成器: [claude], 收益: [{ 指標: 判錯, 至少: 1% }] }
+門檻: { 基準: ${groups[0]}, 候選: [${groups[1]}], 生成器: [claude], 收益: [{ 指標: 傷到學習, 至少: 1% }] }
 ${more}`);
   // 範本（評分說明）的例子用了 borrow、字義，和這些測試的評分表撞到；例子比對另有測試（rule-test-examples.test.ts），這裡接受。
   await freezeFolder(openFolder(root), { log: () => {}, acceptExamples: true });

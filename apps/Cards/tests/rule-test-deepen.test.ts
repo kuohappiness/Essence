@@ -76,7 +76,7 @@ async function generated(replies: Partial<Record<'甲' | '乙', string>> = {}, u
   - { 名稱: 乙, 規則: { 自備: { L3: 乙.md } }, ${rules} }
 生成: [{ 生成器: claude, 模型: claude-opus-5-5, 推理: high, 份數: 1 }]
 評審: [{ 評審: codex, 模型: gpt-6.2-sol }, { 評審: claude, 模型: claude-fable-5-2 }]
-門檻: { 基準: 甲, 候選: [乙], 生成器: [claude], 收益: [{ 指標: 判錯, 至少: 1% }] }
+門檻: { 基準: 甲, 候選: [乙], 生成器: [claude], 收益: [{ 指標: 傷到學習, 至少: 1% }] }
 加深: { 生成器: [claude] }
 `);
   // 範本（評分說明）的例子用了 borrow、字義，和這些測試的評分表撞到；例子比對另有測試（rule-test-examples.test.ts），這裡接受。
@@ -364,7 +364,8 @@ void test('加深裁定改記的去重（§3，L2 第 3 輪 2）：沒寫項的�
   } }, log: () => {} });
   checkFolder(folder, () => {});
   const first = unblindFolder(folder, { log: () => {} }).decks.find(deck => deck.group === '甲')!;
-  assert.deepEqual([first.deepen?.major, first.deepen?.harm], [0, 1]);
+  // 改記的判錯和 Fable 的判錯算同一筆；判錯只報告，不算進加深的傷到學習（D-264）。
+  assert.deepEqual([first.deepen?.major, first.deepen?.harm, first.deepen?.judgedWrong], [0, 0, 1]);
 });
 
 void test('加深的指標（§6-3、§2-1）：加深機會漏掉、確定接錯、歧見；只有一位記的加深重大照裁定；卡組存不了的份加深機會全漏、確定接錯不算', async () => {
@@ -403,15 +404,15 @@ void test('加深的指標（§6-3、§2-1）：加深機會漏掉、確定接�
   checkFolder(folder, () => {});
   const report = unblindFolder(folder, { log: () => {} });
   const byGroup = Object.fromEntries(report.decks.map(deck => [deck.group, deck]));
-  assert.deepEqual(byGroup.甲.deepen, { pieces: 1, abandoned: 0, unsavable: 0, items: 3, undeepened: false, missed: 1, wrong: 1, disputed: 1, major: 0, harm: 1, whyMissing: 1 });
+  assert.deepEqual(byGroup.甲.deepen, { pieces: 1, abandoned: 0, unsavable: 0, items: 3, undeepened: false, missed: 1, wrong: 1, disputed: 1, major: 0, harm: 0, judgedWrong: 1, whyMissing: 1 });
   // 學習面的沒講為什麼＝卡組的 0＋加深的 1。
   assert.deepEqual([byGroup.甲.whyMissing, learningValue(byGroup.甲, '沒講為什麼')], [0, 1]);
-  assert.deepEqual(byGroup.乙.deepen, { pieces: 0, abandoned: 0, unsavable: 0, items: 0, undeepened: true, missed: 2, wrong: null, disputed: 0, major: 0, harm: 0, whyMissing: 0 });
+  assert.deepEqual(byGroup.乙.deepen, { pieces: 0, abandoned: 0, unsavable: 0, items: 0, undeepened: true, missed: 2, wrong: null, disputed: 0, major: 0, harm: 0, judgedWrong: 0, whyMissing: 0 });
   const summary = readFileSync(join(folder.root, '結果', '摘要.md'), 'utf8'), detail = readFileSync(join(folder.root, '結果', '明細.md'), 'utf8');
-  // 學習面的表：甲的傷到學習是加深裁定改記的判錯 1；乙存不了，加深機會全漏 2、確定接錯不算（—）。只報告的表：甲接對率 1／3。
-  assert.ok(summary.includes('| 甲 | 1 | 0.0 | 1.0 | 0.0 | 0.0 | 0.0 | 0.0 | 1.0 | 2.0 | 0.0 | 1.0 | — | — | 1.0 | 1.0 | 1.0 |'));
-  assert.ok(summary.includes('| 乙 | 1 | 1.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 1.0 | 0.0 | 0.0 | 0.0 | 0.0 | 2.0 | — | 0.0 |'));
-  assert.ok(summary.includes('| 甲 | 0.0 | 1.0 | 1.0 | 0.0 | 2.0 | 2.0 | 0／1 | 1.0（0） | 3.0 | 33% | 0.0 |'));
+  // 學習面的表：甲加深裁定改記的判錯 1 只報告，傷到學習 0（D-264）；乙存不了，加深機會全漏 2、確定接錯不算（—）。只報告的表：甲判錯 1、接對率 1／3。
+  assert.ok(summary.includes('| 甲 | 1 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 2.0 | 0.0 | 1.0 | — | — | 1.0 | 1.0 | 1.0 |'));
+  assert.ok(summary.includes('| 乙 | 1 | 1.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 1.0 | 0.0 | 0.0 | 0.0 | 0.0 | 2.0 | — | 0.0 |'));
+  assert.ok(summary.includes('| 甲 | 1.0 | 0.0 | 1.0 | 1.0 | 0.0 | 2.0 | 2.0 | 0／1 | 1.0（0） | 3.0 | 33% | 0.0 |'));
   assert.ok(!summary.includes('兩種讀法'));
   assert.match(detail, /### 地圖與加深的拿不準（不送裁定，只列出來）\n\n- L3-B01 加深，claude：1-3 是換句話問，還是往下一層，兩種讀法都說得通\n/);
 });

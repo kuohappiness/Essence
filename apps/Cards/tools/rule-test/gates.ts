@@ -1,7 +1,7 @@
 // 比較測試工具：門檻（任務說明 tasks/rule-test-d236.md §7，取代 rule-test-tool.md §6-3 的收益與不能變差）。逐課、逐生成器、逐候選組各判一次：
 // 重大（不比基準多或零）、不多漏必備（逐列、總數、多餘的題）、傷到學習（三態）、收益（學習面，至少一項明顯）、不能變差（學習面全部，明顯變差才沒過），
 // 都過而收益沒有明顯時看打平與次要指標。候選只和同一個區組裡的基準配對，收進來以後兩組混在一起做置換判定（stats.ts）。所有指標都是越少越好。
-import { LEARNING_METRICS, type Gates, type LearningMetric, type SecondaryMetric, type Tolerance } from './config.ts';
+import { LEARNING_METRICS, type Gates, type LearningMetric, type ReportMetric, type SecondaryMetric, type Tolerance } from './config.ts';
 import { permutationP, wins } from './stats.ts';
 import type { DeckMetrics } from './unblind.ts';
 
@@ -44,7 +44,6 @@ export type Value = number | 'na' | 'unknown' | 'drop';
 export function learningValue(deck: DeckMetrics, metric: LearningMetric): Value {
   switch (metric) {
     case '傷到學習': return deck.harm.total + (deck.deepen?.harm ?? 0);
-    case '判錯': return deck.harm.判錯;
     case '每個必備平均幾題': return deck.perRequired;
     case '多餘的題': return deck.extraPrompts;
     case '沒講為什麼': return deck.whyMissing + (deck.deepen?.whyMissing ?? 0);
@@ -52,6 +51,14 @@ export function learningValue(deck: DeckMetrics, metric: LearningMetric): Value 
     case '地圖問題': return deck.map ? deck.map.issues : 'na';
     case '加深機會漏掉': return deck.deepen ? deck.deepen.missed : 'na';
     case '確定接錯': return deck.deepen ? deck.deepen.wrong ?? 'drop' : 'na';
+  }
+}
+/** 判錯（D-264 只報告）：卡組的加上加深的。 */
+export const judgedWrong = (deck: DeckMetrics): number => deck.harm.判錯 + (deck.deepen?.judgedWrong ?? 0);
+/** 只報告的指標（D-264）：對照照列，門檻不看。 */
+export function reportValue(deck: DeckMetrics, metric: ReportMetric): Value {
+  switch (metric) {
+    case '判錯': return judgedWrong(deck);
   }
 }
 export function secondaryValue(deck: DeckMetrics, metric: SecondaryMetric): Value {

@@ -2,7 +2,7 @@
 // 漏與部分的列、問題與裁定、評審 × 生成器的分項。摘要.md：只有數字（每組每份的平均），沒有教材、評分表與題目的原文，可以貼進 repo。
 import type { Folder } from './folder.ts';
 import { allContrasts } from './contrast.ts';
-import { allGates, type GateResult } from './gates.ts';
+import { allGates, judgedWrong, type GateResult } from './gates.ts';
 import { EVALUATION } from './levels.ts';
 import { rejudgeStats } from './judge.ts';
 import type { BatchReport, DeckMetrics } from './unblind.ts';
@@ -51,11 +51,11 @@ const deepenHarm = (deck: DeckMetrics): number => deck.deepen?.harm ?? 0;
 const whyMissing = (deck: DeckMetrics): number => deck.whyMissing + (deck.deepen?.whyMissing ?? 0);
 
 /** 三張表（rule-test-d236.md §3、§9）：學習面（門檻用的）、次要（打平時才看）、只報告。 */
-const LEARNING_HEAD = ['組', '份數', '重大（含存不了）', '傷到學習', '判錯', '洩漏', '漏的必備', '其他傷到學習', '加深的傷到學習', '每個必備平均幾題', '多餘的題', '沒講為什麼', '地圖漏的必備', '地圖問題', '加深機會漏掉', '確定接錯', '加深歧見'];
+const LEARNING_HEAD = ['組', '份數', '重大（含存不了）', '傷到學習', '洩漏', '漏的必備', '其他傷到學習', '加深的傷到學習', '每個必備平均幾題', '多餘的題', '沒講為什麼', '地圖漏的必備', '地圖問題', '加深機會漏掉', '確定接錯', '加深歧見'];
 function learningCells(decks: readonly DeckMetrics[]): (string | number)[] {
   return [
     decks.length, avg(decks, deck => deck.majorTotal), avg(decks, deck => deck.harm.total + deepenHarm(deck)),
-    avg(decks, deck => deck.harm.判錯), avg(decks, deck => deck.harm.洩漏), avg(decks, deck => deck.harm.漏的必備), avg(decks, deck => deck.harm.其他), avg(decks, deepenHarm),
+    avg(decks, deck => deck.harm.洩漏), avg(decks, deck => deck.harm.漏的必備), avg(decks, deck => deck.harm.其他), avg(decks, deepenHarm),
     avg(decks, deck => deck.perRequired), avg(decks, deck => deck.extraPrompts), avg(decks, whyMissing),
     avgOf(decks, deck => deck.map?.missed ?? null), avgOf(decks, deck => deck.map?.issues ?? null),
     avgOf(decks, deck => deck.deepen?.missed ?? null), avgOf(decks, deck => deck.deepen?.wrong ?? null), avgOf(decks, deck => deck.deepen?.disputed ?? null),
@@ -71,12 +71,12 @@ function secondaryCells(decks: readonly DeckMetrics[]): (string | number)[] {
     decks.some(deck => deck.generationMs === null) ? '—' : minutes(mean(decks.map(deck => deck.generationMs!))),
   ];
 }
-const REPORT_HEAD = ['組', '部分的必備', '確定考到的必備', '加分（有）', '小問題', '孩子要複習的題', '目標', '存不了', '加深篇數（放棄）', '加深項數', '接對率', '值得學'];
+const REPORT_HEAD = ['組', '判錯（含加深）', '部分的必備', '確定考到的必備', '加分（有）', '小問題', '孩子要複習的題', '目標', '存不了', '加深篇數（放棄）', '加深項數', '接對率', '值得學'];
 function reportCells(decks: readonly DeckMetrics[]): (string | number)[] {
   const deepened = decks.filter(deck => deck.deepen && !deck.deepen.undeepened);
   const items = deepened.reduce((total, deck) => total + deck.deepen!.items, 0), right = deepened.reduce((total, deck) => total + deck.deepen!.items - (deck.deepen!.wrong ?? 0) - deck.deepen!.disputed, 0);
   return [
-    avg(decks, deck => deck.required.部分), avg(decks, deck => deck.sureRequired), avg(decks, deck => deck.bonus.有), avg(decks, deck => deck.minor),
+    avg(decks, judgedWrong), avg(decks, deck => deck.required.部分), avg(decks, deck => deck.sureRequired), avg(decks, deck => deck.bonus.有), avg(decks, deck => deck.minor),
     avg(decks, deck => deck.childPrompts), avg(decks, deck => deck.targets), `${String(decks.filter(deck => deck.unsaveable).length)}／${String(decks.length)}`,
     deepened.length ? `${avgOf(deepened, deck => deck.deepen!.pieces)}（${String(deepened.reduce((total, deck) => total + deck.deepen!.abandoned, 0))}）` : '—',
     deepened.length ? avgOf(deepened, deck => deck.deepen!.items) : '—',
@@ -106,7 +106,7 @@ export function summaryLines(folder: Folder, reports: readonly BatchReport[], mo
     `# ${folder.config.name}：${mode === 'summary' ? '結果摘要' : '結果明細'}`, '',
     mode === 'summary' ? '只有數字（每組每份的平均），沒有教材、評分表與題目的原文（§5-9）；明細在同一個資料夾的 明細.md。' : '私人：含評分表的列與評審的說明，不貼進 repo。',
     '', ...batchLines(reports), '',
-    `評估版本 ${EVALUATION}。錯誤分三級（重大、傷到學習、小問題，rule-test-d236.md §3）；孩子的時間看每個必備平均幾題與多餘的題（§4）。`, '',
+    `評估版本 ${EVALUATION}。錯誤分三級（重大、傷到學習、小問題，rule-test-d236.md §3），判錯只報告、不算進傷到學習與門檻（D-264）；孩子的時間看每個必備平均幾題與多餘的題（§4）。`, '',
   ];
   for (const section of sections(folder, unique)) {
     lines.push(
