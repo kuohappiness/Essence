@@ -152,6 +152,16 @@ void test('§5-2 題數上限：三層核心的科目 6 題（只提示），其
   assert.ok(codes(deck(1, '課文和圖不一致，請附上圖'), false).includes('note-image'));
 });
 
+void test('english-three-layer-plugin §3：英文模組另有的三種備註（AI 補的比較組理由、分不開的組、加深要另一篇）只在英文認', () => {
+  const deck = (note: string): string => ['> [!note] 給家長的備註', `> - ${note}`, '', '- 能說出甲', '    - 出處：p.1', '    - 問題？ :: 答案', ''].join('\n');
+  const kinds = (text: string, subject: string): boolean => check(text, { subject, unit: subject === '英文' ? 'L3' : '3-1', core: true }).issues.some(each => each.code === 'note-kind');
+  for (const note of ['AI 補的比較組 borrow／lend：國中常考、這一課正在學 borrow', 'sorry 和 excuse me 分不開，沒有建比較組，分辨寫在記憶錨點', '需要文法的目標時，請從文法篇再發起加深']) {
+    assert.equal(kinds(deck(note), '英文'), false, note);
+    assert.equal(kinds(deck(note), '社會'), true, `社會不認：${note}`);
+  }
+  assert.equal(kinds(deck('建議另外練習拼字'), '英文'), true, '英文也不寫建議另外練習');
+});
+
 void test('§5-2 存著的工作：科目多記 core、已有目標多記 unit；之前存的沒有這兩欄也讀得回來，寫錯型別的不讀', () => {
   const job = (id: string, subject: Record<string, unknown>, existing: unknown[]) => ({
     id, copiedAt: 'x', copiedMs: 0, form: form(), subject: { key: 'social', label: '社會（國小）', subject: '社會', r3: true, ...subject },
