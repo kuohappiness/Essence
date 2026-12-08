@@ -239,10 +239,14 @@ void test('英文加深照舊單段：快照有地圖照原文當參考、不用
     const found = RULE_SUBJECTS.find(each => each.key === key)!;
     return { form: form({ subject: key }), subject: deepenSubjectOf(found), targets: [{ id: 'ccccc2', name: '甲', mastery: 'stable' as const, first: 'Q :: A' }], siblings: [], map, gone: [], words: null };
   };
-  const english = buildDeepenPrompt(input('english'), []).text;
+  const englishPrompt = buildDeepenPrompt(input('english'), []);
+  assert.equal(englishPrompt.parts.at(-1)?.version, '加深 v5');
+  const english = englishPrompt.text;
   assert.ok(!english.includes('<<<全貌>>>') && !english.includes('<<<架構>>>'));
   assert.ok(english.includes('全貌：\n全貌內容') && english.includes('架構：\n架構內容') && english.includes('不交地圖、不寫段標記'));
   assert.ok(!english.includes('最新的學習地圖：無'));
-  const social = buildDeepenPrompt(input('social'), []).text;
+  const socialPrompt = buildDeepenPrompt(input('social'), []);
+  assert.equal(socialPrompt.parts.at(-1)?.version, '加深 v4');
+  const social = socialPrompt.text;
   assert.ok(social.includes('<<<全貌>>>') && social.includes('全貌內容'));
 });

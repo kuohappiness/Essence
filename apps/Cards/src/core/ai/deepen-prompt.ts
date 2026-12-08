@@ -9,6 +9,8 @@ import type { EmbeddedRule } from './rules.ts';
 
 /** 任務段的版號：改字就加一。 */
 const DEEPEN_VERSION = '加深 v4'; // v4：目標帶選項（tasks/matching-single-choice.md §6）
+/** 有地圖、不交三段時那一支的字是新的（英文換三層，PR #204）；其他情況的字和 v4 相同，照舊記 v4。 */
+const DEEPEN_VERSION_MAP_REFERENCE = '加深 v5';
 
 /** 這一篇的一個學習目標：ID、名稱、記穩了的判斷（§2-1）、第一題（寫法同 `提示 v3`）與單選的選項（同 `提示 v6`）。 */
 interface DeepenTarget { id: string; name: string; mastery: Mastery; first?: string; options?: string }
@@ -116,7 +118,7 @@ export function buildDeepenPrompt(input: DeepenInput, rules: readonly EmbeddedRu
   const task = deepenTask(input);
   const parts: SentPart[] = [
     ...rules.map(rule => ({ name: rule.name, version: rule.version, text: rule.text, sha256: rule.sha256 })),
-    { name: '任務段', version: DEEPEN_VERSION, text: task, sha256: sha256Hex(task) },
+    { name: '任務段', version: input.map && !input.subject.r3 ? DEEPEN_VERSION_MAP_REFERENCE : DEEPEN_VERSION, text: task, sha256: sha256Hex(task) },
   ];
   const text = parts.map(part => part.text).join('\n\n');
   return { parts, text, sha256: sha256Hex(text) };
