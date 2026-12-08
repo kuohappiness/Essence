@@ -78,7 +78,11 @@ export function allContrasts(config: Pick<Config, 'contrasts' | 'groups' | 'less
 /** 一份規則來源攤成可以比的樣子：外掛來源照外掛那一科的檔案路徑（凍結時讀工作樹）、任務段照外掛原樣。 */
 interface Flat { label: string; files: string[]; task: TaskOptions | null }
 function flat(source: RuleSource): Flat {
-  if (source.kind === 'plugin') return { label: `外掛 ${source.subject}（凍結時的工作樹）`, files: subjectOf(source.subject).files.map(file => file.path), task: PLUGIN_TASK };
+  if (source.kind === 'plugin') {
+    // 三層的科目（英文，D-263）外掛交三段：任務段的「三段」照那一科。
+    const subject = subjectOf(source.subject);
+    return { label: `外掛 ${source.subject}（凍結時的工作樹）`, files: subject.files.map(file => file.path), task: { ...PLUGIN_TASK, threeSections: subject.r3 } };
+  }
   if (source.kind === 'files') return { label: `檔案（commit ${source.commit.slice(0, 8)}）`, files: source.files, task: source.task };
   return { label: '自備', files: Object.entries(source.files).map(([lesson, file]) => `${lesson}：提示/${file}`), task: null };
 }
@@ -106,7 +110,10 @@ function compareSources(at: string, a: Flat, b: Flat, what = '規則'): string[]
 function deepenFlat(group: Group): Flat | null {
   if (group.deepenRules) return { label: `檔案（commit ${group.deepenRules.commit.slice(0, 8)}）`, files: group.deepenRules.files, task: null };
   const source = group.steps.find(step => step.deck)?.rules;
-  return source?.kind === 'plugin' ? { ...flat(source), task: null } : null;
+  if (source?.kind !== 'plugin') return null;
+  // 加深另寫規則的科目（英文加深照舊用 v0.18，社會照舊，D-259）送加深那一組，和 deepenRulesFor 相同。
+  const subject = subjectOf(source.subject);
+  return { ...flat(source), files: (subject.deepen ?? subject.files).map(file => file.path), task: null };
 }
 
 /** 兩組設定上的所有差別（§8）：步數、每一步的對話與卡組、規則來源與檔、任務段選項、加深規則。 */

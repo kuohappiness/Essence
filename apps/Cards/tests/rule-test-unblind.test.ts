@@ -1,5 +1,6 @@
 // 比較測試工具的解開與結果（tasks/rule-test-tool.md §5-9、§6-1、§8 第 12、16 條）：鎖定、裁定都填了才讀對照表；
 // 照裁定另算、算每一份的指標；摘要裡沒有評分表、卡組與教材的原文。
+import './helpers/legacy-english.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';

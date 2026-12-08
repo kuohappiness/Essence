@@ -1,5 +1,6 @@
 // 比較測試工具的對照（tasks/rule-test-d236.md §8、§13 第 11 條）：自編的逐份指標，預期值是手算的字面值；
 // 「現行英文＋五步」用檔案來源寫得出來：設定讀得懂、提示與加深規則組得出來。
+import './helpers/legacy-english.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';

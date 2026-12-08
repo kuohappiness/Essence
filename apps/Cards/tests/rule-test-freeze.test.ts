@@ -1,4 +1,5 @@
 // 比較測試工具的凍結（tasks/rule-test-tool.md §4-2 規則的四種來源與任務段選項、§5-3、§8 第 2 條）。
+import './helpers/legacy-english.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';

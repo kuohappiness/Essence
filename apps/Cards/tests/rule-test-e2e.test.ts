@@ -1,5 +1,6 @@
 // 比較測試工具的端到端（tasks/rule-test-d236.md §13 第 13 條）：用假的 CLI，從 init 跑到 unblind。
 // 一課三組、每組兩份驗流程（含地圖與模擬加深、對照、評估規格）；再做三份對三份、指定好的資料，驗出精確的總結果：過、沒過、未定、打平各一個例子。
+import './helpers/legacy-english.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';

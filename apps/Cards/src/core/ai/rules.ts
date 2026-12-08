@@ -26,6 +26,8 @@ export interface RuleSubject {
   files: readonly RuleFile[];
   /** 加深送的規則；沒寫就和製作相同。三層的科目加深照舊（D-228 第 3 點），所以分開寫。 */
   deepen?: readonly RuleFile[];
+  /** 加深照不照三段交；沒寫就和 r3 相同。英文製作換三層、加深照舊送 v0.18（沒有三段），所以是 false（english-three-layer-plugin §1）。 */
+  deepenR3?: boolean;
 }
 
 /** 嵌進外掛時加深的規則另存一份，鍵是科目的 key 接這個字尾（只有 deepen 有寫的科目才有）。 */
@@ -55,7 +57,10 @@ const COMMON: RuleFile = { path: 'apps/Cards/docs/card-rules/common.md', name: '
 
 export const RULE_SUBJECTS: readonly RuleSubject[] = [
   { key: 'chinese', label: '國語（國小）', subject: '國語', r3: true, supplement: true, pick: true, core: false, files: [...R3, { path: 'apps/Cards/docs/card-rules/elementary-chinese.md', name: '國小國語', version: 'v0.12', marker: true }] },
-  { key: 'english', label: '英文（國中）', subject: '英文', r3: false, supplement: false, pick: true, core: false, files: [COMMON, { path: 'apps/Cards/docs/card-rules/english.md', name: '英文', version: 'v0.18', marker: true }] },
+  // 英文換三層（D-263，tasks/english-three-layer-plugin.md §1）：加深照舊送通用＋英文 v0.18（D-228 第 3 點）。
+  { key: 'english', label: '英文（國中）', subject: '英文', r3: true, supplement: false, pick: true, core: true,
+    files: [...CORE, { path: 'apps/Cards/docs/card-rules/english-v1.md', name: '英文', version: 'v1.0', marker: true }],
+    deepen: [COMMON, { path: 'apps/Cards/docs/card-rules/english.md', name: '英文', version: 'v0.18', marker: true }], deepenR3: false },
   { key: 'science', label: '自然', subject: '自然', r3: true, supplement: true, pick: false, core: false, files: R3 },
   { key: 'social', label: '社會（國小）', subject: '社會', r3: true, supplement: true, pick: false, core: true,
     files: [...CORE, { path: 'apps/Cards/docs/card-rules/elementary-social.md', name: '國小社會', version: 'v1.0', marker: true }],
@@ -118,4 +123,6 @@ export interface EmbeddedRule { name: string; version: string; text: string; sha
 export type EmbeddedRules = Readonly<Record<string, readonly EmbeddedRule[]>>;
 
 /** 加深送的規則：有另外嵌的用那一份，沒有就和製作相同。 */
+/** 加深用的科目：r3 換成加深自己的（deepenR3）。 */
+export const deepenSubjectOf = <T extends Pick<RuleSubject, 'r3' | 'deepenR3'>>(subject: T): T => ({ ...subject, r3: subject.deepenR3 ?? subject.r3 });
 export const deepenRulesOf = (rules: EmbeddedRules, key: string): readonly EmbeddedRule[] => rules[key + DEEPEN_KEY] ?? rules[key];

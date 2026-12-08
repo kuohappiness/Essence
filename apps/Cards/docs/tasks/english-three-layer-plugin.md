@@ -1,6 +1,6 @@
 # 英文換三層的外掛程式（給 Claude）
 
-狀態：規劃中｜下一步：§1 的規則檔等「找出學習目標過多的規則來源」串的英文 v0.9 驗證（有改就換成改後那一版）；§2～§4 可以先做｜等誰：Claude
+狀態：實作中｜下一步：§1～§4 做完（分支 `claude/english-three-layer-1796751164`），開 PR、L2；§5 的 Obsidian 實存與契約查核｜等誰：Claude
 
 來自：[D-263](../../../../docs/decisions.md#d-263-英文不再比現行直接換成三層)、[Cards backlog〈三層接進外掛前的程式工作〉](../backlog.md#三層接進外掛前的程式工作)（B12～B14）、[一課製卡的輸出減半](<../Claude Codex Discussion/2026-12-09-halve-lesson-output.md>) §5 第 1 步
 
@@ -10,9 +10,10 @@ B12～B14 的原文在[優化三層製卡架構](<../Claude Codex Discussion/202
 
 ## 1. 規則檔
 
-- 英文的製作改送 `CORE`（核心 v1.0、製作 v1.0）＋英文模組 v1.0。英文模組 v1.0 是 `next/english.md` 當時最新一版（現在 v0.9）送出的字，逐字相同。核心與製作 v1.0 和 `next/` 的 v0.11、v0.5 送出的字相同（2026-12-09 用 diff 比過，沒有差異）。
-- 現在的 `card-rules/english.md`（v0.18）改名 `english-v0.18.md`，只給加深用（D-228 第 3 點，和社會的 `elementary-social-v0.9.md` 同一個做法）；`common.md` 照舊給加深與「其他」。連到舊檔名的文件跟著改。
-- `RULE_SUBJECTS` 的英文：`r3: true`、`core: true`、`files: [...CORE, 英文 v1.0]`、`deepen: [COMMON, 英文 v0.18]`。`pick`、`supplement` 照舊。
+- 英文的製作改送 `CORE`（核心 v1.0、製作 v1.0）＋英文模組 v1.0。英文模組 v1.0 是 `next/english.md` v0.10（main dc7d4abc）送出的字，逐字相同，檔名 `card-rules/english-v1.md`。核心與製作 v1.0 和 `next/` 的 v0.11、v0.5 送出的字相同（2026-12-09 用 diff 比過，沒有差異）。
+- 現在的 `card-rules/english.md`（v0.18）不改名，只給加深用（D-228 第 3 點）：連到它的文件有二十多份、很多帶錨點，改名會全斷；新的一版另取檔名。`common.md` 照舊給加深與「其他」。
+- `RULE_SUBJECTS` 的英文：`r3: true`、`core: true`、`files: [...CORE, 英文 v1.0]`、`deepen: [COMMON, 英文 v0.18]`、`deepenR3: false`。`pick`、`supplement` 照舊。
+- **加深不交三段**：v0.18 沒有三段的寫法，加深的提示照舊是 `r3: false`（`deepenR3`，`deepenSubjectOf` 換掉 r3）；加深的工作紀錄也記 false，貼回照舊切。三層做的英文卡組有地圖時，加深提示照樣附上最新的地圖當參考。
 - `next/README.md`、`card-rules/README.md` 的表照實改。
 
 ## 2. 切換式的區塊標記（B14 第 1 點）
@@ -60,3 +61,14 @@ B12～B14 的原文在[優化三層製卡架構](<../Claude Codex Discussion/202
 - 英文的加深換三層（D-228 第 3 點，要另外有證據）。
 - 國語、自然換三層。
 - 正式 vault 已經做好的英文卡要不要重做（D-263 第 3 點：先問使用者）。
+
+## 結果
+
+### §1～§4（2026-12-09，分支 `claude/english-three-layer-1796751164`）
+
+- §2 切換式標記（1d5b8e08）：21 份嵌進外掛的規則檔，新舊 `ruleText` 送出的字逐位元組相同（用改之前的 rules.ts 對照跑過）。點選填空的第二份嵌入照 §2 等規則檔真的有那個區塊才做。
+- §3：錨點半形字兩個算一字（2507769e）、例句子項目各自分英中兩行（42032425，畫面只在替身與測試看過，iPhone 併 0.7.0 實機）、英文三種備註（fbcf1c32）。
+- §1：英文換 v1.0（核心、製作同社會；英文 13,101 字、SHA-256 `abeb4762…`，和 dc7d4abc 的 next/english.md 切到加深之前逐字相同，只有兩個決策紀錄的相對連結少一層 `../`（文件檢查擋指到 repo 外的連結））；英文製作的提示雜湊照計畫改變，其他四科與英文加深的提示和施工前逐字相同（`ai-rules-core.test.ts`）。
+- 加深：`deepenR3: false` 加 `deepenSubjectOf`，英文加深照舊送通用＋v0.18、不交三段（`obsidian/deepen.ts`）。
+- 測試遷移：直接測單段英文流程的測試把英文的 `r3`、`core` 關掉；整條製卡路的回覆改成三段。比較測試工具跟著外掛：外掛英文組出三層提示，對照分列製作與加深的檔，模擬加深照外掛的加深設定（`rule-test-plugin-r3.test.ts`）；工具其他測試的夾具是單段原稿，用 `tests/helpers/legacy-english.ts` 換回單段英文。
+- 還沒做：§4 第 5 點用 U3 三層原稿跑 `check`（原稿在使用者電腦）；§5 全部。

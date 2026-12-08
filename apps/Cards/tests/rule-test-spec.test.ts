@@ -1,5 +1,6 @@
 // 比較測試工具的〈評估規格〉（tasks/rule-test-d236.md §11、§13 第 2 條）：照固定設定產生的全文和預期檔相同；
 // freeze 鎖住它、再跑不改；--confirmed 在事件裡記它的雜湊；份數讓收益永遠不會明顯時警告。
+import './helpers/legacy-english.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';

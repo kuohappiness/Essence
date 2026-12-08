@@ -1,4 +1,5 @@
 // 比較測試工具的設定（tasks/rule-test-tool.md §4-2）：範例照任務說明，錯誤要一次列完。
+import './helpers/legacy-english.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';

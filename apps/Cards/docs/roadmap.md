@@ -12,7 +12,7 @@ v1 開發中（2026-10-20 開始寫程式）。開工只讀這一節；還沒開
 |---|---|---|---|---|
 | 國小國語預設 | 實作中 | 三層的國語模組 v0.1 草稿已寫（[討論稿](<Claude Codex Discussion/2026-11-29-elementary-chinese-module.md>)），等國語下一次段考的考卷和現行比；跑跨課比對（翰林五上 L9 的新舊兩版對照已做，[試用紀錄](card-rules/trials.md) 2026-11-25）；v0.11 的多音字與 v0.12 跟著外掛 0.7.0 上線（[任務說明](tasks/polyphone-pick.md)） | 使用者、Claude | [預設草稿](card-rules/elementary-chinese.md) |
 | 入口與目錄 | 討論中 | 決定第三批（管理模式）要不要進 v1 | 使用者 | [四批](plans/entry-and-catalog.md) |
-| 英文的學習地圖與預設 | 待實機 | 下一次 iPhone 實機測試看換行、句首大寫與朗讀 | 實機 | [英文預設](card-rules/english.md) |
+| 英文的學習地圖與預設 | 待實機 | 下一次 iPhone 實機測試看換行、句首大寫與朗讀；外掛的英文製作改送三層的 [english-v1.md](card-rules/english-v1.md)，這一份只給英文的加深 | 實機 | [英文預設](card-rules/english.md) |
 | 自家孩子的提早試用 | 實作中 | 用 AI 製卡做 Unit 4～6 的卡組；12 月 2 日起開始算數字 | 使用者、Claude | [計畫](plans/early-trial.md) |
 | 家長的手機也能製卡與啟用 | 實作中 | 第一步（手機製卡、存成草稿）L2 四輪審完（[報告](<Claude Codex Discussion/2026-11-24-phone-cards-l2.md>)），使用者同意第四輪的 P1 記成限制並合併；開關文字使用者 2026-11-25 同意（「在這台裝置製卡」）；iPhone 實機測試在提早試用之後；第二步（手機啟用）另開；格式查核已做（[回報](<Claude Codex Discussion/2026-11-24-phone-cards-format-review.md>)，第二步開工前再查一次 §3） | 使用者 | [任務說明](tasks/phone-cards.md) |
 | 驗證卡片評估機制（先確定 AI 評審判得出好卡片，才比規則） | 實作中 | U3 比較的第一部分做完（§8-7：使用者評等兩組打平，v1 驗證沒過）；詳解的五條使用者同意，和版面第 1、3、4 條一起寫成三層 v0.6（現行贏的話搬進英文預設）；下週段考考卷核對評分表（第 1 層）後評整份卡組、地圖與加深，照 §8-6 判定（D-251：現行明顯更好才留，否則英文改用三層）；Codex 週額度 12-03 17:11（台北）重置後補跑 Codex（11-30 查到週期改了，沒有重置） | 使用者、Claude | [討論稿](<Claude Codex Discussion/2026-11-27-validate-evaluation.md>) |

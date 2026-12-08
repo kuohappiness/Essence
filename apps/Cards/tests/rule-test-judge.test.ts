@@ -1,4 +1,5 @@
 // 比較測試工具的評分（tasks/rule-test-tool.md §5-2 評分表、§5-7 評分、驗證、補正與鎖定）。
+import './helpers/legacy-english.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';

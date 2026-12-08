@@ -1086,7 +1086,8 @@ void test('第二輪 F5 正常結束時取消總時限', async () => {
 
 const AI_RULES: EmbeddedRules = { english: [{ name: '通用', version: 'v0.15', text: '# 通用', sha256: sha256Hex('# 通用') }, { name: '英文', version: 'v0.14', text: '# 英文', sha256: sha256Hex('# 英文') }] };
 const AI_FORM: CardForm = { subject: 'english', term: '國二上', unit: 'L3 Sports', purpose: '準備段考', supplement: false, adjust: '', material: '' };
-const AI_REPLY = ['國二上英文 L3 單字', '', '## 單字', '', '- borrow 英翻中', '    - 出處：p.40', '    - borrow :: 借入', '<<<完>>>'].join('\n');
+// 英文 2026-12-09 換三層，照三段交（english-three-layer-plugin §1）。
+const AI_REPLY = ['<<<全貌>>>', '無', '<<<架構>>>', '無', '<<<卡組>>>', '國二上英文 L3 單字', '', '## 單字', '', '- borrow 英翻中', '    - 出處：p.40', '    - borrow :: 借入', '<<<完>>>'].join('\n');
 const AI_SNAP = `${R}/紀錄/AI 輸出/2026-11-07 國二上英文 L3 Sports.md`;
 const STRAY = `${R}/英文/紀錄`;
 

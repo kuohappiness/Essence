@@ -1,4 +1,5 @@
 // 比較測試工具的裁定（tasks/rule-test-tool.md §5-8）：鎖定後才合併；只有一位記的重大錯誤一筆一個隔離對話，拿不準彙成一個對話。
+import './helpers/legacy-english.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';

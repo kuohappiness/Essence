@@ -262,7 +262,8 @@ void test('Files 契約 C5、C18、C19 在 Obsidian 版（要先建上層資料�
 
 const rules: EmbeddedRules = { english: [{ name: '通用', version: 'v0.15', text: '# 通用', sha256: sha256Hex('# 通用') }, { name: '英文', version: 'v0.14', text: '# 英文', sha256: sha256Hex('# 英文') }] };
 const form: CardForm = { subject: 'english', term: '國二上', unit: 'L3 Sports', purpose: '準備段考', supplement: false, adjust: '', material: '' };
-const REPLY = ['國二上英文 L3 單字', '', '## 單字', '', '- borrow 英翻中', '    - 出處：p.40', '    - borrow :: 借入', '<<<完>>>'].join('\n');
+// 英文 2026-12-09 換三層，照三段交（english-three-layer-plugin §1）。
+const REPLY = ['<<<全貌>>>', '無', '<<<架構>>>', '無', '<<<卡組>>>', '國二上英文 L3 單字', '', '## 單字', '', '- borrow 英翻中', '    - 出處：p.40', '    - borrow :: 借入', '<<<完>>>'].join('\n');
 const FOLDER = 'Essence Cards/學業/國二上/英文';
 const WORD = `${FOLDER}/國二上英文 L3 單字.md`;
 const SYNCED = 'Essence Cards/同步來的/單字.md';

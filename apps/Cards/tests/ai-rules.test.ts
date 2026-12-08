@@ -43,15 +43,15 @@ void test('§1 表：五科全開（§0），規則照表的順序；card-rules 
   const r3 = ['格式', '短規則', '判斷邊界', '五步'];
   assert.deepEqual(Object.fromEntries(RULE_SUBJECTS.map(subject => [subject.key, subject.files.map(file => `${file.name} ${file.version}`)])), {
     chinese: [...r3.map(name => name + ' R3 第二輪'), '國小國語 v0.12'],
-    english: ['通用 v0.16', '英文 v0.18'],
+    english: ['共用核心 v1.0', '製作 v1.0', '英文 v1.0'],
     science: r3.map(name => name + ' R3 第二輪'),
     general: ['通用 v0.16', '一般知識 v0.5'],
     social: ['共用核心 v1.0', '製作 v1.0', '國小社會 v1.0'],
   });
-  // 加深另寫規則的只有社會（D-259：三層的社會加深照舊送 R3 與 v0.9，D-228 第 3 點）。
+  // 加深另寫規則的是三層的科目（D-259、D-263：加深照舊，D-228 第 3 點）。
   assert.deepEqual(RULE_SUBJECTS.filter(subject => subject.deepen).map(subject => [subject.key, subject.deepen!.map(file => `${file.name} ${file.version}`)]),
-    [['social', [...r3.map(name => name + ' R3 第二輪'), '國小社會 v0.9']]]);
-  assert.deepEqual(RULE_SUBJECTS.filter(subject => subject.core).map(subject => subject.key), ['social']);
+    [['english', ['通用 v0.16', '英文 v0.18']], ['social', [...r3.map(name => name + ' R3 第二輪'), '國小社會 v0.9']]]);
+  assert.deepEqual(RULE_SUBJECTS.filter(subject => subject.core).map(subject => subject.key), ['english', 'social']);
   // 只挑 Cards 的製卡規則（R3 的實驗檔整份送、沒有標記）；挑不到時這一段會默默跳過，所以先確認有挑到。
   const marked = ruleFiles().filter(path => path.startsWith('apps/Cards/docs/card-rules/'));
   assert.ok(marked.length > 0, '一份 card-rules 都沒挑到');
@@ -60,7 +60,7 @@ void test('§1 表：五科全開（§0），規則照表的順序；card-rules 
     assert.equal(text.split(RULE_MARKER).length - 1, 1, path + ' 的標記');
   }
   const rules = await embedRules();
-  assert.deepEqual(Object.keys(rules), ['chinese', 'english', 'science', 'social', 'social/加深', 'general']);
+  assert.deepEqual(Object.keys(rules), ['chinese', 'english', 'english/加深', 'science', 'social', 'social/加深', 'general']);
   assert.deepEqual(rules['social/加深'].map(rule => rule.name), RULE_SUBJECTS.find(subject => subject.key === 'social')!.deepen!.map(file => file.name));
   for (const subject of RULE_SUBJECTS) {
     assert.deepEqual(rules[subject.key].map(rule => rule.name), subject.files.map(file => file.name));
@@ -70,8 +70,8 @@ void test('§1 表：五科全開（§0），規則照表的順序；card-rules 
     }
   }
   // 狀態框裡給 AI 的那一段搬到標記下面，字不改（§1）。
-  assert.ok(rules.english[1].text.startsWith('適用於國中英文，不限版本；國小之後用同一份接上。搭配通用規則（common.md）使用；與通用規則衝突時，以本檔為準。'));
-  assert.ok(rules.english[0].text.startsWith('## 你的任務'));
+  assert.ok(rules['english/加深'][1].text.startsWith('適用於國中英文，不限版本；國小之後用同一份接上。搭配通用規則（common.md）使用；與通用規則衝突時，以本檔為準。'));
+  assert.ok(rules['english/加深'][0].text.startsWith('## 你的任務'));
 });
 
 void test('§1 建置：表上的檔讀不到就失敗，說出是哪一份', async t => {

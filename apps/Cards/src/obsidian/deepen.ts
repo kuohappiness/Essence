@@ -1,5 +1,5 @@
 import {
-  baselineOf, beginDeepen, buildDeepenPrompt, chooseBase, composeBatch, deepenPending, deepenRulesOf, deepenRow, deepenTargets, directJob, goneTargets, inspectDeepen, latestMap, ownSnapshots, readDeepenJobs, readSkips, readSnapshot, remindOf, RULE_SUBJECTS, skipFor, runDeepen, settleUnclear, sha256Hex, stamp, unitSiblings,
+  baselineOf, beginDeepen, buildDeepenPrompt, chooseBase, composeBatch, deepenPending, deepenRulesOf, deepenRow, deepenSubjectOf, deepenTargets, directJob, goneTargets, inspectDeepen, latestMap, ownSnapshots, readDeepenJobs, readSkips, readSnapshot, remindOf, RULE_SUBJECTS, skipFor, runDeepen, settleUnclear, sha256Hex, stamp, unitSiblings,
 } from '../core/ai/index.ts';
 import type { CardForm, Purpose, DeepenInspection, DeepenJob, DeepenResult, DeepenRow, DeepenStop, DirectEvidence, EmbeddedRules, SentFile, SnapshotInfo } from '../core/ai/index.ts';
 import { directRequest, evidenceOf, failureLog, materialProblem, providerName, providerProblem, sendDirect, sendingLine, sentFiles } from '../core/connect/index.ts';
@@ -341,7 +341,8 @@ export function createDeepen(deps: DeepenDeps) {
       build(direction, material, pick) {
         const made = formOf(now.deck, path, direction, material, pick);
         if (!made) return { error: '這一科還沒有規則，不能加深' };
-        const subject = RULE_SUBJECTS.find(each => each.key === made.key)!;
+        // 加深照不照三段照 deepenR3（英文製作換三層、加深照舊，english-three-layer-plugin §1）。
+        const subject = deepenSubjectOf(RULE_SUBJECTS.find(each => each.key === made.key)!);
         const at = deps.now();
         const map = latestMap(snapshots, at.ms)?.map ?? null;
         const prompt = buildDeepenPrompt({ form: made.form, subject, targets, siblings, map, gone: goneTargets(snapshots, ids),

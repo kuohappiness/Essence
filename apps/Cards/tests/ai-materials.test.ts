@@ -52,7 +52,11 @@ void test('§1-2 同一批卡組、去重、照第一次出現的順序、只看
 });
 
 const form = (over: Partial<CardForm> = {}): CardForm => ({ subject: 'english', term: '國二上', unit: 'L3', purpose: '準備段考', supplement: false, pick: true, adjust: '', material: '', ...over });
-const subject = (key: string): RuleSubject => RULE_SUBJECTS.find(each => each.key === key)!;
+// 英文 2026-12-09 換三層（english-three-layer-plugin §1）；這份測的是現行規則的任務段，英文照換之前的（三層的英文任務段在 ai-rules-core.test.ts）。
+const subject = (key: string): RuleSubject => {
+  const found = RULE_SUBJECTS.find(each => each.key === key)!;
+  return key === 'english' ? { ...found, r3: false, core: false } : found;
+};
 const lines = (text: string): string[] => text.split('\n');
 
 void test('§1-3 英文的已有單字接在已有目標後面；沒有寫無；其他科沒有這一行', () => {
