@@ -1,8 +1,8 @@
 // 比較測試工具：對照（任務說明 tasks/rule-test-d236.md §8）。把結構和內容分開：每一個對照（甲對乙）逐課、逐生成器、逐批報
 // 每個學習面與次要指標兩組的平均、差、兩兩比的場數、明不明顯；只報告，不判過不過。配對用門檻的同一個函式（同一個區組才收），
 // 缺一邊的列出來；另外列出兩組設定上的所有差別（規則檔、任務段選項、加深規則），看得出只差五步還是一整套都不同。
-import { LEARNING_METRICS, PLUGIN_TASK, SECONDARY_METRICS, type Config, type Group, type LearningMetric, type RuleSource, type SecondaryMetric, type TaskOptions } from './config.ts';
-import { isSeries, learningValue, pairUp, secondaryValue, series, type Value } from './gates.ts';
+import { LEARNING_METRICS, PLUGIN_TASK, REPORT_METRICS, SECONDARY_METRICS, type Config, type Group, type LearningMetric, type ReportMetric, type RuleSource, type SecondaryMetric, type TaskOptions } from './config.ts';
+import { isSeries, learningValue, pairUp, reportValue, secondaryValue, series, type Value } from './gates.ts';
 import { subjectOf } from './prompts.ts';
 import { permutationP, wins } from './stats.ts';
 import type { DeckMetrics } from './unblind.ts';
@@ -11,7 +11,8 @@ const ENOUGH = 3;
 const ALPHA = 0.05;
 const FIXED: readonly SecondaryMetric[] = ['規則字數', '整份提示字數'];
 
-interface ContrastMetric { metric: LearningMetric | SecondaryMetric; text: string }
+type Metric = LearningMetric | ReportMetric | SecondaryMetric;
+interface ContrastMetric { metric: Metric; text: string }
 interface ContrastResult { lesson: string; generator: string; batch: number; counts: { a: number; b: number }; metrics: ContrastMetric[] }
 export interface Contrast {
   name: string; a: string; b: string;
@@ -28,7 +29,7 @@ const percent = (value: number): string => `${(value * 100).toFixed(1).replace(/
 const sides = (text: string): string => text.replace(/候選/g, '甲').replace(/基準/g, '乙');
 
 /** 一個指標：平均、差、甲贏幾場；兩組都有 3 份以上才判明顯（單邊，照平均比較少的那一邊，5%）。 */
-function metricLine(metric: LearningMetric | SecondaryMetric, a: readonly DeckMetrics[], b: readonly DeckMetrics[], pick: (deck: DeckMetrics) => Value): ContrastMetric {
+function metricLine(metric: Metric, a: readonly DeckMetrics[], b: readonly DeckMetrics[], pick: (deck: DeckMetrics) => Value): ContrastMetric {
   const s = series(a, b, pick, metric);
   if (!isSeries(s)) return { metric, text: 'skip' in s ? `${metric}：跳過（${sides(s.skip)}）` : `${metric}：沒有資料（${sides(s.unknown)}）` };
   const diff = s.meanC - s.meanB;
@@ -65,6 +66,7 @@ export function allContrasts(config: Pick<Config, 'contrasts' | 'groups' | 'less
             lesson, generator, batch, counts: { a: pair.a.length, b: pair.b.length },
             metrics: [
               ...LEARNING_METRICS.map(metric => metricLine(metric, pair.a, pair.b, deck => learningValue(deck, metric))),
+              ...REPORT_METRICS.map(metric => metricLine(metric, pair.a, pair.b, deck => reportValue(deck, metric))),
               ...SECONDARY_METRICS.map(metric => metricLine(metric, pair.a, pair.b, deck => secondaryValue(deck, metric))),
             ],
           });

@@ -66,7 +66,7 @@ function simulatedDeck(random: () => number, group: string, copy: number, map: b
   const sure = ASSUMED.必備 - missed.length;
   const childPrompts = sure * ASSUMED.每個必備的題 + poisson(random, 2);
   const harm = { 判錯: poisson(random, ASSUMED.判錯), 洩漏: poisson(random, ASSUMED.洩漏), 漏的必備: missed.length, 其他: poisson(random, ASSUMED.其他傷到學習), total: 0 };
-  harm.total = harm.判錯 + harm.洩漏 + harm.漏的必備 + harm.其他;
+  harm.total = harm.洩漏 + harm.漏的必備 + harm.其他;
   return {
     batch: 1, lesson: '模擬', block: `B${String(copy)}`, code: `${group}${String(copy)}`, group, generator: '模擬', copy, replacement: false, late: false,
     required: { 有: sure, 部分: 0, 沒有: missed.length }, missed, partial: [], bonus: { 有: 0, 部分: 0, 沒有: 0 }, disagreements: 0,
@@ -77,7 +77,7 @@ function simulatedDeck(random: () => number, group: string, copy: number, map: b
     targets: poisson(random, ASSUMED.目標), prompts: childPrompts, candidates: 0, adds: 0, unsaveable: false, rulesChars: 1000, promptChars: 5000, generationMs: 60_000, costUsd: null,
     tokens: { input: 1000, output: 100 }, deepenTokens: null,
     map: map ? { missing: false, missed: poisson(random, ASSUMED.地圖漏的必備), issues: poisson(random, ASSUMED.地圖問題) } : null,
-    deepen: deepen ? { pieces: 2, abandoned: 0, unsavable: 0, items: 6, undeepened: false, missed: poisson(random, ASSUMED.加深機會漏掉), wrong: poisson(random, ASSUMED.確定接錯), disputed: poisson(random, ASSUMED.加深歧見), major: 0, harm: poisson(random, ASSUMED.加深的傷到學習), whyMissing: poisson(random, ASSUMED.加深沒講為什麼) } : null,
+    deepen: deepen ? { pieces: 2, abandoned: 0, unsavable: 0, items: 6, undeepened: false, missed: poisson(random, ASSUMED.加深機會漏掉), wrong: poisson(random, ASSUMED.確定接錯), disputed: poisson(random, ASSUMED.加深歧見), major: 0, harm: poisson(random, ASSUMED.加深的傷到學習), judgedWrong: 0, whyMissing: poisson(random, ASSUMED.加深沒講為什麼) } : null,
     leakCandidates: [], worthLearning: 0, byJudge: {}, issues: [],
   };
 }
@@ -98,8 +98,8 @@ function chances(config: Config, candidate: string, n: number, maps: readonly st
 
 const STATIC_METRICS = [
   ['重大', '卡組的重大錯誤（兩位都記，或一位記、裁定成立）＋卡組存不了（每份 1）＋加深的重大錯誤＋加深存不了的篇'],
-  ['傷到學習', '判錯＋洩漏＋漏的必備＋其他算傷到學習的種類（照分級）＋加深的傷到學習'],
-  ['判錯', '卡組裡判錯的筆數（兩位記的、一位記的都算；同一題同一種算一筆）'],
+  ['傷到學習', '洩漏＋漏的必備＋其他算傷到學習的種類（照分級）＋加深的傷到學習；判錯不算（D-264）'],
+  ['判錯', '卡組的加上加深的判錯筆數（兩位記的、一位記的都算；同一題同一種算一筆）；只報告，不進門檻（D-264）'],
   ['每個必備平均幾題', '孩子要複習的題（正式目標的題＋加題底下的每一題）÷ 確定考到的必備（兩位都判有）；確定考到 0 列時分母當 0.5。評分表沒有的「值得學」題也算成負擔，刪掉它們反而算省時間（照「最精華的卡」）'],
   ['多餘的題', '近義重複併成組，每組題數減一加總'],
   ['沒講為什麼', '答案有道理可講（規則、因果、條件、字的組成）、背面卻沒有一句理由的題，卡組的加上加深的（兩位合併；卡組同一題算一筆，加深和其他種類一樣同一項算一筆）；不進三級，§17'],
@@ -137,7 +137,7 @@ export function evaluationSpec(config: Config, steps: readonly FrozenStep[]): st
       ...ISSUE_KINDS.flatMap(kind => { const level = levelOf(kind, config.levels); return level ? [[kind, level]] : []; }),
       ['存不了', '重大'], ['漏的必備', '傷到學習'],
     ]), '',
-    '近義重複算孩子的時間（多餘的題），沒講為什麼是自己的學習面指標（§4），值得學不是錯。', '',
+    '近義重複算孩子的時間（多餘的題），沒講為什麼是自己的學習面指標（§4），值得學不是錯。判錯照記、照列，但只報告，不算進傷到學習與門檻（D-264）。', '',
     '## 4. 指標', '',
     ...STATIC_METRICS.map(([name, text]) => `- ${name}：${text}。`), '',
     '## 5. 門檻', '',

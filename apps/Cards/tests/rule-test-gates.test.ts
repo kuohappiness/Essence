@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { NO_WORSE_DEFAULTS, type Gates } from '../tools/rule-test/config.ts';
-import { allGates, judgeGates } from '../tools/rule-test/gates.ts';
+import { allGates, judgeGates, learningValue, reportValue } from '../tools/rule-test/gates.ts';
 import type { DeckMetrics, DeepenMetrics } from '../tools/rule-test/unblind.ts';
 
 type Harm = DeckMetrics['harm'];
@@ -25,16 +25,16 @@ const many = (group: string, values: number[], pick: (value: number) => Partial<
 const same = (group: string, n: number, more: Partial<DeckMetrics> = {}): DeckMetrics[] => many(group, Array.from({ length: n }, () => 0), () => more);
 const GATES: Gates = {
   baseline: '現行', candidates: ['候選'], generators: ['claude'], majorErrors: 'zero', rowMissGap: 0.5, missedRows: 1, extraPrompts: 0,
-  harm: { percent: 0, floor: 0 }, benefits: [{ metric: '判錯', atLeast: 0.2 }], correction: true, noWorse: NO_WORSE_DEFAULTS, secondary: [], tieMinCopies: 3, tieCheaper: 'report', timeBudget: 'report',
+  harm: { percent: 0, floor: 0 }, benefits: [{ metric: '沒講為什麼', atLeast: 0.2 }], correction: true, noWorse: NO_WORSE_DEFAULTS, secondary: [], tieMinCopies: 3, tieCheaper: 'report', timeBudget: 'report',
 };
-const wrong = (value: number): Partial<DeckMetrics> => ({ harm: harm({ 判錯: value, total: value }) });
+const noWhy = (value: number): Partial<DeckMetrics> => ({ whyMissing: value });
 
 void test('只有一份：收益平均達到是份數不夠，總結果是未定，不是過；重大設定零時候選有一份不是 0 就沒過', () => {
-  const result = judgeGates(GATES, [deck('候選')], [deck('現行', wrong(1))]);
-  assert.deepEqual(result.benefits.map(each => [each.state, each.text]), [['few', '收益 判錯：候選 0.0、基準 1.0，少 100%（設定至少少 20%）→ 平均達到，份數不夠']]);
-  assert.deepEqual([result.harm.pass, result.harm.text], [true, '傷到學習：候選每份 0.0、基準 1.0（容許多 0.0）→ 過']);
+  const result = judgeGates(GATES, [deck('候選')], [deck('現行', noWhy(1))]);
+  assert.deepEqual(result.benefits.map(each => [each.state, each.text]), [['few', '收益 沒講為什麼：候選 0.0、基準 1.0，少 100%（設定至少少 20%）→ 平均達到，份數不夠']]);
+  assert.deepEqual([result.harm.pass, result.harm.text], [true, '傷到學習：候選每份 0.0、基準 0.0（容許多 0.0）→ 過']);
   assert.deepEqual([result.verdict, result.basis], ['未定', '收益平均達到，但份數不夠']);
-  const zero = judgeGates(GATES, [deck('候選', { majorTotal: 1 })], [deck('現行', wrong(1))]);
+  const zero = judgeGates(GATES, [deck('候選', { majorTotal: 1 })], [deck('現行', noWhy(1))]);
   assert.deepEqual([zero.major.pass, zero.major.text, zero.verdict], [false, '重大：候選 1 份裡有 1 份有（共 1 筆，含存不了）；設定是零', '沒過']);
 });
 
@@ -64,33 +64,34 @@ void test('傷到學習三態：3 對 3 全多是明顯，沒過；平均多但�
   assert.deepEqual([unsure.verdict, unsure.basis], ['未定', '傷到學習未定']);
 });
 
-void test('少三筆洩漏、多兩筆判錯：第 3 道過；判錯在不能變差單獨一行，明顯多就沒過，多但不明顯照過、標出來', () => {
-  const pick = (leak: number, judged: number): Partial<DeckMetrics> => ({ harm: harm({ 判錯: judged, 洩漏: leak, total: leak + judged }) });
-  const worse = judgeGates(GATES, same('候選', 3, pick(0, 2)), same('現行', 3, pick(3, 0)));
-  assert.equal(worse.harm.pass, true);
-  const judgedWorse = worse.noWorse.find(each => each.metric === '判錯');
-  assert.deepEqual([judgedWorse?.state, judgedWorse?.text, worse.verdict], ['worse', '不能變差 判錯：候選 2.0、基準 0.0（容許多 0.50），多了、明顯（p＝5%）→ 沒過', '沒過']);
-  // 基準 [0,1,0]、候選 [1,1,1]：基準贏 7.5 場；混在一起分，兩個 0 都分到基準的 4 種分法才到 7.5 場，p＝4/20。
-  const mild = judgeGates(GATES, many('候選', [1, 1, 1], value => pick(0, value)), many('現行', [0, 1, 0], value => pick(3, value)));
-  const judgedMild = mild.noWorse.find(each => each.metric === '判錯');
-  assert.deepEqual([judgedMild?.state, judgedMild?.pass, judgedMild?.text], ['more', true, '不能變差 判錯：候選 1.0、基準 0.3（容許多 0.50），多了、不明顯（p＝20%）→ 過，標出來']);
+void test('判錯只報告（D-264）：候選每份多兩筆判錯，不能變差沒有判錯這一行，傷到學習照設定的 total 判，過；學習面打平', () => {
+  const judged = (value: number): Partial<DeckMetrics> => ({ harm: harm({ 判錯: value }) });
+  const result = judgeGates(GATES, same('候選', 3, judged(2)), same('現行', 3, judged(0)));
+  assert.deepEqual(result.noWorse.filter(each => (each.metric as string) === '判錯'), []);
+  assert.deepEqual([result.harm.pass, result.harm.text], [true, '傷到學習：候選每份 0.0、基準 0.0（容許多 0.0）→ 過']);
+  assert.equal(result.verdict, '打平');
+});
+
+void test('收益的基準是 0：候選多了寫「基準是 0」、沒達到', () => {
+  const result = judgeGates(GATES, same('候選', 3, noWhy(1)), same('現行', 3));
+  assert.deepEqual([result.benefits[0].pass, result.benefits[0].text], [false, '收益 沒講為什麼：候選 1.0、基準 0.0，基準是 0（設定至少少 20%）→ 沒達到']);
 });
 
 void test('不能變差的絕對下限：基準 0、候選每份 0.4 筆在容許量內', () => {
-  const result = judgeGates(GATES, many('候選', [0, 1, 0, 1, 0], value => ({ harm: harm({ 判錯: value }) })), same('現行', 5));
-  const judged = result.noWorse.find(each => each.metric === '判錯');
-  assert.deepEqual([judged?.state, judged?.text], ['within', '不能變差 判錯：候選 0.4、基準 0.0（容許多 0.50）→ 過']);
+  const result = judgeGates(GATES, many('候選', [0, 1, 0, 1, 0], value => ({ whyMissing: value })), same('現行', 5));
+  const why = result.noWorse.find(each => each.metric === '沒講為什麼');
+  assert.deepEqual([why?.state, why?.text], ['within', '不能變差 沒講為什麼：候選 0.4、基準 0.0（容許多 0.50）→ 過']);
 });
 
 void test('收益的校正：k＝3 時每一項的門檻是 5%÷3；4 對 4 全贏（1/70）明顯，3 對 3 全贏（1/20）不明顯', () => {
-  const three: Gates = { ...GATES, benefits: [{ metric: '判錯', atLeast: 0.2 }, { metric: '多餘的題', atLeast: 0.2 }, { metric: '每個必備平均幾題', atLeast: 0.2 }] };
-  const four = judgeGates(three, same('候選', 4), same('現行', 4, wrong(1)));
-  assert.deepEqual([four.benefits[0].state, four.benefits[0].text], ['clear', '收益 判錯：候選 0.0、基準 1.0，少 100%（設定至少少 20%），p＝1.4%（門檻 1.7%）→ 明顯達到']);
+  const three: Gates = { ...GATES, benefits: [{ metric: '沒講為什麼', atLeast: 0.2 }, { metric: '多餘的題', atLeast: 0.2 }, { metric: '每個必備平均幾題', atLeast: 0.2 }] };
+  const four = judgeGates(three, same('候選', 4), same('現行', 4, noWhy(1)));
+  assert.deepEqual([four.benefits[0].state, four.benefits[0].text], ['clear', '收益 沒講為什麼：候選 0.0、基準 1.0，少 100%（設定至少少 20%），p＝1.4%（門檻 1.7%）→ 明顯達到']);
   assert.deepEqual([four.verdict, four.basis], ['過', '學習面有一項明顯比較好']);
-  const small = judgeGates(three, same('候選', 3), same('現行', 3, wrong(1)));
-  assert.deepEqual([small.benefits[0].state, small.benefits[0].text], ['no', '收益 判錯：候選 0.0、基準 1.0，少 100%（設定至少少 20%），p＝5%（門檻 1.7%）→ 不明顯']);
+  const small = judgeGates(three, same('候選', 3), same('現行', 3, noWhy(1)));
+  assert.deepEqual([small.benefits[0].state, small.benefits[0].text], ['no', '收益 沒講為什麼：候選 0.0、基準 1.0，少 100%（設定至少少 20%），p＝5%（門檻 1.7%）→ 不明顯']);
   // 不校正（§12 第 3 題的 (b)）：每一項都用 5%，3 對 3 全贏剛好明顯。
-  assert.equal(judgeGates({ ...three, correction: false }, same('候選', 3), same('現行', 3, wrong(1))).benefits[0].text, '收益 判錯：候選 0.0、基準 1.0，少 100%（設定至少少 20%），p＝5%（門檻 5%）→ 明顯達到');
+  assert.equal(judgeGates({ ...three, correction: false }, same('候選', 3), same('現行', 3, noWhy(1))).benefits[0].text, '收益 沒講為什麼：候選 0.0、基準 1.0，少 100%（設定至少少 20%），p＝5%（門檻 5%）→ 明顯達到');
   // 候選平均少 1 筆但不明顯：每一項的差都在容許量內（少的一定在內），學習面打平。
   assert.equal(small.verdict, '打平');
 });
@@ -136,7 +137,7 @@ void test('不交地圖、沒跑加深的指標跳過，不會讓結果變成未
   assert.equal(result.verdict, '打平');
 });
 
-const deepen = (more: Partial<DeepenMetrics> = {}): DeepenMetrics => ({ pieces: 2, abandoned: 0, unsavable: 0, items: 5, undeepened: false, missed: 0, wrong: 0, disputed: 0, major: 0, harm: 0, whyMissing: 0, ...more });
+const deepen = (more: Partial<DeepenMetrics> = {}): DeepenMetrics => ({ pieces: 2, abandoned: 0, unsavable: 0, items: 5, undeepened: false, missed: 0, wrong: 0, disputed: 0, major: 0, harm: 0, judgedWrong: 0, whyMissing: 0, ...more });
 
 void test('確定接錯的兩端：兩組各 0 筆確定接錯、各 3 筆歧見，兩端是 0 對 3、3 對 0，結論不同，未定', () => {
   const result = judgeGates(GATES, same('候選', 3, { deepen: deepen({ disputed: 3 }) }), same('現行', 3, { deepen: deepen({ disputed: 3 }) }));
@@ -185,7 +186,7 @@ void test('拿掉不算的份（整類，L2 第 1 輪 G）：份數不夠、贏�
 
 void test('配對：只收和基準同一個區組的候選份，混在一起比；沒有基準的區組不進門檻，總結果未定；不算門檻的生成器只報告', () => {
   const decks = [
-    deck('候選', { code: 'S1' }), deck('現行', { code: 'S2', ...wrong(1) }),
+    deck('候選', { code: 'S1' }), deck('現行', { code: 'S2', ...noWhy(1) }),
     deck('候選', { code: 'S3', block: 'L3-B02' }), deck('精簡', { code: 'S4', block: 'L3-B02' }),
     deck('候選', { code: 'S5', generator: 'codex' }), deck('現行', { code: 'S6', generator: 'codex' }),
   ];
@@ -197,13 +198,13 @@ void test('配對：只收和基準同一個區組的候選份，混在一起比
 
 void test('進門檻的份數少於設定的（§7-1 第 1 點）：候選的有效原稿補不滿、有區組只有基準，總結果未定，不是過；候選一份都沒有也列出來', () => {
   const blocks = (group: string, n: number, more: Partial<DeckMetrics>): DeckMetrics[] => Array.from({ length: n }, (_, i) => deck(group, { code: `${group}${String(i)}`, block: `L3-B0${String(i + 1)}`, copy: i + 1, ...more }));
-  const [short] = allGates(GATES, [...blocks('候選', 4, {}), ...blocks('現行', 5, wrong(1))]);
+  const [short] = allGates(GATES, [...blocks('候選', 4, {}), ...blocks('現行', 5, noWhy(1))]);
   assert.deepEqual([short.counts, short.verdict, short.basis], [{ candidate: 4, baseline: 4, unpaired: 0, alone: 1 }, '未定', '基準有 1 份的區組沒有候選（候選的有效份數比設定的少），配對的份數不夠']);
   const [none] = allGates(GATES, blocks('現行', 3, {}));
   assert.deepEqual([none.counts, none.verdict, none.basis], [{ candidate: 0, baseline: 0, unpaired: 0, alone: 3 }, '未定', '基準有 3 份的區組沒有候選（候選的有效份數比設定的少），配對的份數不夠']);
 });
 
-void test('沒講為什麼（rule-test-d236.md §17）：列成收益時候選少、3 對 3 全贏判明顯；不能變差照判錯的預設，候選多出 0.5 以上又明顯就沒過', () => {
+void test('沒講為什麼（rule-test-d236.md §17）：列成收益時候選少、3 對 3 全贏判明顯；不能變差的預設下限 0.5，候選多出 0.5 以上又明顯就沒過', () => {
   const why = (value: number): Partial<DeckMetrics> => ({ whyMissing: value });
   const gates: Gates = { ...GATES, benefits: [{ metric: '沒講為什麼', atLeast: 0.2 }] };
   const better = judgeGates(gates, many('候選', [0, 0, 1], why), many('現行', [2, 3, 3], why));
@@ -230,8 +231,8 @@ void test('沒講為什麼含加深的筆數，加深放棄的規則也套（§2
 void test('五組以上拆區組（§5-6）：同一份基準在每個拆開的區組各評一次，沒有候選的那一次不算缺；真的少了才算', () => {
   // 每一輪拆成兩個區組：B 單數是現行、候選、甲、乙，B 雙數是同一份現行和丙。
   const split = (n: number, m: number): DeckMetrics[] => Array.from({ length: m }, (_, i) => [
-    deck('現行', { code: `現行${String(i)}`, block: `L3-B${String(2 * i + 1).padStart(2, '0')}`, copy: i + 1, ...wrong(2) }),
-    deck('現行', { code: `現行${String(i)}`, block: `L3-B${String(2 * i + 2).padStart(2, '0')}`, copy: i + 1, ...wrong(2) }),
+    deck('現行', { code: `現行${String(i)}`, block: `L3-B${String(2 * i + 1).padStart(2, '0')}`, copy: i + 1, ...noWhy(2) }),
+    deck('現行', { code: `現行${String(i)}`, block: `L3-B${String(2 * i + 2).padStart(2, '0')}`, copy: i + 1, ...noWhy(2) }),
     ...i < n ? [deck('候選', { code: `候選${String(i)}`, block: `L3-B${String(2 * i + 1).padStart(2, '0')}`, copy: i + 1 })] : [],
     deck('丙', { code: `丙${String(i)}`, block: `L3-B${String(2 * i + 2).padStart(2, '0')}`, copy: i + 1 }),
   ]).flat();
@@ -255,4 +256,9 @@ void test('時間預算（檢查表課 3，rule-test-d236.md §16）：目標多
   // 多 15% 剛好不標（「多超過」）。
   const edge = judgeGates({ ...GATES, timeBudget: 'gate' }, many('候選', [0], () => ({ targets: 11.5 })), many('現行', [0], () => ({ targets: 10 })));
   assert.equal(edge.budget.pass, true);
+});
+
+void test('判錯只報告（D-264）：報告的數是卡組的加上加深的；傷到學習只算加深的其他傷到學習', () => {
+  const [deck] = same('候選', 1, { harm: harm({ 判錯: 2 }), deepen: deepen({ judgedWrong: 1, harm: 1 }) });
+  assert.deepEqual([reportValue(deck, '判錯'), learningValue(deck, '傷到學習')], [3, 1]);
 });

@@ -84,7 +84,7 @@ function taggedJudge(harm: Record<string, number> = {}, more?: (result: JudgeRes
   const { adapter } = fakeJudge({ shape: (result, codes) => {
     for (const code of codes) {
       const tag = /單字 (\w+)/.exec(readFileSync(join(cwd, '卡組', `${code}.md`), 'utf8'))![1];
-      for (const line of [3, 5].slice(0, harm[tag] ?? 0)) result.issues.push({ deck: code, kind: '判錯', lines: [line], rubric: '', note: '另一個說法也對' });
+      for (const line of [3, 5].slice(0, harm[tag] ?? 0)) result.issues.push({ deck: code, kind: '洩漏', lines: [line], rubric: '', note: '題幹露出答案' });
       more?.(result, code, tag);
     }
   } });
@@ -119,7 +119,7 @@ void test('端到端：init 到 unblind，一課三組各兩份；交三段的�
   - { 名稱: 丙, 規則: { 自備: { L3: 丙.md } }, ${rules} }
 生成: [{ 生成器: claude, 模型: claude-opus-5-5, 份數: 2 }]
 評審: [{ 評審: codex, 模型: gpt-6.2-sol }, { 評審: claude, 模型: claude-fable-5-2 }]
-門檻: { 基準: 甲, 候選: [乙, 丙], 生成器: [claude], 收益: [{ 指標: 判錯, 至少: 20% }] }
+門檻: { 基準: 甲, 候選: [乙, 丙], 生成器: [claude], 收益: [{ 指標: 傷到學習, 至少: 20% }] }
 加深: { 生成器: [claude] }
 對照: [{ 名稱: 三段的效果, 甲: 乙, 乙: 丙 }]
 `, { 甲: '組甲\n\n{{任務段}}', 乙: '組乙，交三段 <<<卡組>>>\n\n{{任務段}}', 丙: '組丙\n\n{{任務段}}' });
@@ -145,9 +145,9 @@ void test('端到端：init 到 unblind，一課三組各兩份；交三段的�
   assert.ok(status.includes('批 1：6 份、2 個區組｜已解開（結果/）'));
 });
 
-/** 兩組各三份、指定每一份的判錯（記號 a1～a3 是基準、b1～b3 是候選），跑完整個流程，回門檻的總結果。 */
-async function verdictOf(harm: Record<string, number>): Promise<string> {
-  const { folder, report } = await twoGroups(harm);
+/** 兩組各三份、指定每一份的洩漏（記號 a1～a3 是基準、b1～b3 是候選），跑完整個流程，回門檻的總結果。 */
+async function verdictOf(harm: Record<string, number>, more?: (result: JudgeResult, code: string, tag: string) => void): Promise<string> {
+  const { folder, report } = await twoGroups(harm, more);
   const [gate] = allGates(folder.config.gates, report.decks);
   const summary = readFileSync(join(folder.root, '結果', '摘要.md'), 'utf8');
   assert.ok(summary.includes(`### L3｜claude｜乙 對 甲：${gate.verdict}\n`));
@@ -165,7 +165,7 @@ async function twoGroups(harm: Record<string, number>, more?: (result: JudgeResu
   - { 名稱: 乙, 規則: { 自備: { L3: 乙.md } } }
 生成: [{ 生成器: claude, 模型: claude-opus-5-5, 份數: 3 }]
 評審: [{ 評審: codex, 模型: gpt-6.2-sol }, { 評審: claude, 模型: claude-fable-5-2 }]
-門檻: { 基準: 甲, 候選: [乙], 生成器: [claude], 收益: [{ 指標: 判錯, 至少: 20% }], 打平較省: 只報告 }
+門檻: { 基準: 甲, 候選: [乙], 生成器: [claude], 收益: [{ 指標: 傷到學習, 至少: 20% }], 打平較省: 只報告 }
 ${extra}`, { 甲: '組甲\n\n{{任務段}}', 乙: '組乙\n\n{{任務段}}' });
   // 範本（評分說明）的例子用了 borrow、字義，和這些測試的評分表撞到；例子比對另有測試（rule-test-examples.test.ts），這裡接受。
   await freezeFolder(folder, { log: () => {}, acceptExamples: true });
@@ -173,7 +173,7 @@ ${extra}`, { 甲: '組甲\n\n{{任務段}}', 乙: '組乙\n\n{{任務段}}' });
 }
 
 void test('端到端的精確總結果：三份對三份，過、沒過、未定、打平各一個（收益只列一項：k＝1 時 3 對 3 全贏 p＝5% 算明顯）', async () => {
-  // 過：候選每份 0 筆判錯、基準每份 1 筆，全贏。
+  // 過：候選每份 0 筆洩漏、基準每份 1 筆，全贏。
   assert.equal(await verdictOf({ a1: 1, a2: 1, a3: 1 }), '過：學習面有一項明顯比較好');
   // 沒過：候選每份 1 筆、基準 0 筆，傷到學習明顯多。
   assert.equal(await verdictOf({ b1: 1, b2: 1, b3: 1 }), '沒過：有一道沒過');
@@ -181,21 +181,26 @@ void test('端到端的精確總結果：三份對三份，過、沒過、未定
   assert.equal(await verdictOf({ b1: 1 }), '未定：傷到學習未定');
   // 打平：兩組都是 0，三份以上、每一項都在容許量內，沒有設定次要指標。
   assert.equal(await verdictOf({}), '打平：學習面打平');
+  // 判錯只報告（D-264）：候選每份多 1 筆判錯，還是打平。
+  const judged = (result: JudgeResult, code: string, tag: string): void => { if (tag.startsWith('b')) result.issues.push({ deck: code, kind: '判錯', lines: [3], rubric: '', note: '另一個說法也對' }); };
+  assert.equal(await verdictOf({}, judged), '打平：學習面打平');
 });
 
-void test('傷到學習照後果加總、分級跟著設定變：判錯 2、洩漏 1、漏的必備 1、一題多事 1 合計 5（一題多事預設是傷到學習，§12 第 1 題）；調成小問題就不算進去，報告的數字跟著變', async () => {
+void test('傷到學習照後果加總、分級跟著設定變：洩漏 2、漏的必備 1、一題多事 1 合計 4（一題多事預設是傷到學習，§12 第 1 題），判錯 1 照記但不算（D-264）；調成小問題就不算進去，報告的數字跟著變', async () => {
   const more = (result: JudgeResult, code: string, tag: string): void => {
     if (tag !== 'b1') return;
-    result.issues.push({ deck: code, kind: '洩漏', lines: [5], rubric: '', note: '題幹露出答案' }, { deck: code, kind: '一題多事', lines: [3], rubric: '', note: '一題問兩件事' });
+    result.issues.push({ deck: code, kind: '判錯', lines: [5], rubric: '', note: '另一個說法也對' }, { deck: code, kind: '一題多事', lines: [3], rubric: '', note: '一題問兩件事' });
     Object.assign(result.rows.find(row => row.row === 'R1')!.decks.find(cell => cell.deck === code)!, { verdict: '沒有', evidence: '', lines: [] });
   };
   const b1 = (report: BatchReport): BatchReport['decks'][number] => report.decks.find(deck => deck.group === '乙' && deck.copy === 1)!;
   const { folder, report } = await twoGroups({ b1: 2 }, more);
-  assert.deepEqual([b1(report).harm, b1(report).minor], [{ 判錯: 2, 洩漏: 1, 漏的必備: 1, 其他: 1, total: 5 }, 0]);
-  // 學習面的表：乙三份的傷到學習平均 5÷3；評估規格的分級表也跟著。
-  assert.ok(readFileSync(join(folder.root, '結果', '摘要.md'), 'utf8').includes('| 乙 | 3 | 0.0 | 1.7 | 0.7 | 0.3 | 0.3 | 0.3 |'));
+  assert.deepEqual([b1(report).harm, b1(report).minor], [{ 判錯: 1, 洩漏: 2, 漏的必備: 1, 其他: 1, total: 4 }, 0]);
+  // 學習面的表：乙三份的傷到學習平均 4÷3、洩漏 2÷3；只報告的表：判錯 1÷3。評估規格的分級表也跟著。
+  const summary = readFileSync(join(folder.root, '結果', '摘要.md'), 'utf8');
+  assert.ok(summary.includes('| 乙 | 3 | 0.0 | 1.3 | 0.7 | 0.3 | 0.3 | 0.0 |'));
+  assert.ok(summary.includes('| 乙 | 0.3 | '));
   assert.match(readFileSync(join(folder.root, '凍結', '評估規格.md'), 'utf8'), /\| 一題多事 \| 傷到學習 \|/);
   const minor = await twoGroups({ b1: 2 }, more, '錯誤分級: { 一題多事: 小問題 }');
-  assert.deepEqual([b1(minor.report).harm, b1(minor.report).minor], [{ 判錯: 2, 洩漏: 1, 漏的必備: 1, 其他: 0, total: 4 }, 1]);
+  assert.deepEqual([b1(minor.report).harm, b1(minor.report).minor], [{ 判錯: 1, 洩漏: 2, 漏的必備: 1, 其他: 0, total: 3 }, 1]);
   assert.match(readFileSync(join(minor.folder.root, '凍結', '評估規格.md'), 'utf8'), /\| 一題多事 \| 小問題 \|/);
 });

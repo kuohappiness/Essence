@@ -82,7 +82,7 @@ void test('readConfig：任務說明的範例讀得出來，同 沿用被指的�
     rowMissGap: 0.5, missedRows: 1, extraPrompts: 0, harm: { percent: 0.1, floor: 0.5 },
     benefits: [{ metric: '傷到學習', atLeast: 0.2 }, { metric: '每個必備平均幾題', atLeast: 0.1 }], correction: true,
     noWorse: {
-      判錯: { percent: 0, floor: 0.5 }, 每個必備平均幾題: { percent: 0.15, floor: 0.3 }, 多餘的題: { percent: 0, floor: 0.5 },
+      每個必備平均幾題: { percent: 0.15, floor: 0.3 }, 多餘的題: { percent: 0, floor: 0.5 },
       沒講為什麼: { percent: 0, floor: 0.5 }, 地圖漏的必備: { percent: 0, floor: 0.5 }, 地圖問題: { percent: 0, floor: 0.5 }, 加深機會漏掉: { percent: 0, floor: 0.5 }, 確定接錯: { percent: 0, floor: 0.5 },
     },
     secondary: [{ metric: 'token', atLeast: 0.1, tolerance: 0.1 }], tieMinCopies: 3, tieCheaper: 'report', timeBudget: 'gate',
@@ -173,6 +173,20 @@ void test('readConfig：收益與不能變差只收學習面的指標（D-236 �
     assert.match(at('錯誤分級 重大錯誤')[0], /只能調 一題多事、池裡判準不同、跨單元去向/);
     assert.match(at('錯誤分級 存不了')[0], /只能調/);
     assert.match(at('錯誤分級 池裡判準不同')[0], /「傷到學習」或「小問題」/);
+    return true;
+  });
+});
+
+void test('readConfig：判錯只報告（D-264），列成收益或不能變差都擋下', () => {
+  const config = EXAMPLE
+    .replace('收益: [{ 指標: 傷到學習, 至少: 20% }, { 指標: 每個必備平均幾題, 至少: 10% }]', '收益: [{ 指標: 判錯, 至少: 20% }]')
+    .replace('不能變差: [{ 指標: 每個必備平均幾題, 容許: "15", 下限: 0.3 }]', '不能變差: [{ 指標: 判錯, 容許: 10% }]');
+  assert.throws(() => readConfig(config), (error: Error) => {
+    const lines = error.message.split('\n').slice(1);
+    assert.deepEqual(lines, [
+      '- 門檻 不能變差 第 1 項：判錯只報告、不當門檻（D-264），不能列成收益或不能變差',
+      '- 門檻 收益 第 1 項：判錯只報告、不當門檻（D-264），不能列成收益或不能變差',
+    ]);
     return true;
   });
 });
@@ -282,7 +296,7 @@ void test('測試資料夾或課庫在 repo 裡就停下（repo 是公開的，�
 組: [{ 名稱: 甲, 規則: { 外掛: english } }]
 生成: [{ 生成器: claude, 模型: claude-opus-5-5, 份數: 1 }]
 評審: [{ 評審: codex, 模型: gpt-6.2-sol }, { 評審: claude, 模型: claude-fable-5-2 }]
-門檻: { 基準: 甲, 候選: [甲], 生成器: [claude], 收益: [{ 指標: 判錯, 至少: 1% }] }
+門檻: { 基準: 甲, 候選: [甲], 生成器: [claude], 收益: [{ 指標: 傷到學習, 至少: 1% }] }
 `);
   assert.throws(() => openFolder(root), /課庫在 repo 裡/);
 });

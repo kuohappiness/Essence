@@ -74,7 +74,7 @@ export interface DeckMetrics {
   /** 第 1 道的重大（rule-test-d236.md §7-2）：重大錯誤＋存不了（每份 1）＋加深的重大與加深存不了。 */
   majorTotal: number;
   quality: Record<QualityKind, number>; qualityTotal: number; qualityBoth: number; qualityOne: number;
-  /** 傷到學習（§3）：判錯、洩漏、漏的必備，其他是其餘算傷到學習的種類；total 是合計（加深的另外加在 deepen）。 */
+  /** 傷到學習（§3）：判錯、洩漏、漏的必備，其他是其餘算傷到學習的種類；total 是門檻用的合計，不含判錯（D-264：判錯只報告；加深的另外加在 deepen）。 */
   harm: { 判錯: number; 洩漏: number; 漏的必備: number; 其他: number; total: number };
   /** 小問題的筆數（只報告）。 */
   minor: number;
@@ -108,8 +108,8 @@ export interface DeepenMetrics {
   pieces: number; abandoned: number; unsavable: number; items: number;
   /** 卡組存不了、不能模擬加深（§2-1）：加深機會漏掉記全部列，確定接錯這一份不算（null）。 */
   undeepened: boolean;
-  /** 加深機會漏掉（兩位都判沒有的列數）；確定接錯、歧見（兩位不同）；加深的重大（含加深存不了）與傷到學習。 */
-  missed: number; wrong: number | null; disputed: number; major: number; harm: number;
+  /** 加深機會漏掉（兩位都判沒有的列數）；確定接錯、歧見（兩位不同）；加深的重大（含加深存不了）與傷到學習（不含判錯）；判錯只報告（D-264）。 */
+  missed: number; wrong: number | null; disputed: number; major: number; harm: number; judgedWrong: number;
   /** 加深的沒講為什麼（§17），和卡組的一起算成學習面指標。 */
   whyMissing: number;
 }
@@ -246,7 +246,7 @@ export function unblindFolder(folder: Folder, options: { batch?: number; log?: (
     const unsaveable = formats.some(record => record.errors.length > 0);
     const missed = count('必備', '沒有');
     const harm = { 判錯: quality.判錯, 洩漏: quality.洩漏, 漏的必備: missed.length, 其他: levelCount('傷到學習', ['判錯', '洩漏']), total: 0 };
-    harm.total = harm.判錯 + harm.洩漏 + harm.漏的必備 + harm.其他;
+    harm.total = harm.洩漏 + harm.漏的必備 + harm.其他;
     const pairs = issues.filter(issue => issue.kind === '近義重複').map(issue => issue.at);
     const duplicates = duplicateGroups(pairs);
     const sure = count('必備', '有').length;
@@ -261,7 +261,7 @@ export function unblindFolder(folder: Folder, options: { batch?: number; log?: (
     // 加深（§6-3、§2-1）：卡組存不了是加深機會全漏、確定接錯不算；只有一位記的重大照裁定，不成立改記的照那一種算級。
     const chances = deepenChances(rubrics.get(block.lesson)!).length;
     let deepenMetrics: DeckMetrics['deepen'] = null;
-    if (entry.deepen.kind === 'unsavable') deepenMetrics = { pieces: 0, abandoned: 0, unsavable: 0, items: 0, undeepened: true, missed: chances, wrong: null, disputed: 0, major: 0, harm: 0, whyMissing: 0 };
+    if (entry.deepen.kind === 'unsavable') deepenMetrics = { pieces: 0, abandoned: 0, unsavable: 0, items: 0, undeepened: true, missed: chances, wrong: null, disputed: 0, major: 0, harm: 0, judgedWrong: 0, whyMissing: 0 };
     else if (entry.deepen.kind === 'ok') {
       const { pieces, abandoned, unsavable, items } = entry.deepen;
       const kinds: string[] = [];
@@ -280,7 +280,8 @@ export function unblindFolder(folder: Folder, options: { batch?: number; log?: (
         missed: deepen ? Object.values(deepen.rows).filter(verdict => verdict === '沒有').length : 0,
         wrong: verdicts.filter(each => each === '錯').length, disputed: verdicts.filter(each => each === '歧見').length,
         major: deepenMajor + unsavable,
-        harm: kinds.filter(kind => levelOf(kind as QualityKind, folder.config.levels) === '傷到學習').length,
+        harm: kinds.filter(kind => kind !== '判錯' && levelOf(kind as QualityKind, folder.config.levels) === '傷到學習').length,
+        judgedWrong: kinds.filter(kind => kind === '判錯').length,
         whyMissing: kinds.filter(kind => kind === '沒講為什麼').length,
       };
     }

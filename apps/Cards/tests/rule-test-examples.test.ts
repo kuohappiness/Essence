@@ -208,7 +208,7 @@ function testFolder(own: string, extraLessons: Record<string, { rubric?: string;
 組: [{ 名稱: 甲, 規則: ${rules} }]
 生成: [{ 生成器: claude, 模型: claude-opus-5-5, 份數: 1 }]
 評審: [{ 評審: codex, 模型: gpt-6.2-sol }, { 評審: claude, 模型: claude-fable-5-2 }]
-門檻: { 基準: 甲, 候選: [甲], 生成器: [claude], 收益: [{ 指標: 判錯, 至少: 1% }] }
+門檻: { 基準: 甲, 候選: [甲], 生成器: [claude], 收益: [{ 指標: 傷到學習, 至少: 1% }] }
 `);
   return root;
 }

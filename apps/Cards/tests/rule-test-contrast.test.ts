@@ -27,7 +27,7 @@ function deck(group: string, more: Partial<DeckMetrics> = {}): DeckMetrics {
     leakCandidates: [], worthLearning: 0, byJudge: {}, issues: [], ...more,
   };
 }
-const wrong = (value: number): Partial<DeckMetrics> => ({ harm: harm({ 判錯: value, total: value }) });
+const wrong = (value: number): Partial<DeckMetrics> => ({ harm: harm({ 判錯: value }) });
 
 const YAML = (commit: string): string => `
 名稱: 對照測試
@@ -43,7 +43,7 @@ const YAML = (commit: string): string => `
     加深規則: { commit: ${commit}, 檔案: [apps/Cards/docs/card-rules/next/core.md, apps/Cards/docs/card-rules/next/english.md] }
 生成: [{ 生成器: claude, 模型: claude-opus-5-5, 份數: 3 }, { 生成器: codex, 模型: gpt-6.2-sol, 份數: 3 }]
 評審: [{ 評審: codex, 模型: gpt-6.2-sol }, { 評審: claude, 模型: claude-fable-5-2 }]
-門檻: { 基準: 現行, 候選: [候選], 生成器: [claude], 收益: [{ 指標: 判錯, 至少: 20% }] }
+門檻: { 基準: 現行, 候選: [候選], 生成器: [claude], 收益: [{ 指標: 傷到學習, 至少: 20% }] }
 對照: [{ 名稱: 五步的效果, 甲: 現行＋五步, 乙: 現行 }, { 名稱: 英文模組重寫的效果, 甲: 候選, 乙: 現行＋五步 }]
 `;
 const config = (): Config => readConfig(YAML('288ba1ef'));
@@ -78,7 +78,8 @@ void test('對照逐課、逐生成器、逐批：平均、差、兩兩比的場
   const line = (metric: string): string => result.metrics.find(each => each.metric === metric)!.text;
   // 3 對 3 全贏：1/C(6,3)＝5%，含等號算明顯。
   assert.equal(line('判錯'), '判錯：甲 0.0、乙 2.0，差 -2.0（甲少）；甲贏 9／9 場；p＝5%，明顯');
-  assert.equal(line('傷到學習'), '傷到學習：甲 0.0、乙 2.0，差 -2.0（甲少）；甲贏 9／9 場；p＝5%，明顯');
+  // 判錯只報告，不算進傷到學習（D-264）。
+  assert.equal(line('傷到學習'), '傷到學習：甲 0.0、乙 0.0，一樣');
   assert.equal(line('多餘的題'), '多餘的題：甲 0.0、乙 0.0，一樣');
   assert.equal(line('地圖漏的必備'), '地圖漏的必備：跳過（乙不適用（凍結時就知道））');
   assert.equal(line('規則字數'), '規則字數：甲 1500.0、乙 1000.0，差 +500.0（甲多）；固定的數，不判明顯');

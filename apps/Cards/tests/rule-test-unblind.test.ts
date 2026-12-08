@@ -94,7 +94,8 @@ void test('指標：照合併表與裁定另算；問題兩位聯集去重；教
   assert.deepEqual([second.required, second.missed, second.partial, second.disagreements], [{ 有: 1, 部分: 1, 沒有: 0 }, [], ['R1'], 1]);
   // 乙：判錯兩位都記（名稱行和題目行算同一題）；只有 Codex 記的重大錯誤裁定不成立、改記小問題；跨單元去向錯一列（預設算小問題）。
   assert.deepEqual([second.major, second.majorTotal, second.quality.判錯, second.quality.小問題, second.qualityBoth, second.qualityOne], [0, 0, 1, 1, 1, 1]);
-  assert.deepEqual([second.harm, second.minor, second.crossRows, second.crossWrong], [{ 判錯: 1, 洩漏: 0, 漏的必備: 0, 其他: 0, total: 1 }, 2, 1, 1]);
+  // 判錯照記，但只報告、不算進傷到學習的合計（D-264）。
+  assert.deepEqual([second.harm, second.minor, second.crossRows, second.crossWrong], [{ 判錯: 1, 洩漏: 0, 漏的必備: 0, 其他: 0, total: 0 }, 2, 1, 1]);
   // 孩子的時間：3 題、確定考到的必備 1 列（R1 是部分不算），每個必備平均 3 題。
   assert.deepEqual([second.targets, second.prompts, second.childPrompts, second.sureRequired, second.perRequired], [2, 3, 3, 1, 3]);
   assert.deepEqual(second.leakCandidates, []);
@@ -180,18 +181,20 @@ void test('結果：摘要沒有評分表、卡組與教材的原文；使用紀
   const summary = readFileSync(join(folder.root, '結果', '摘要.md'), 'utf8');
   for (const secret of ['borrow', 'lend', '借入', '借出', '字義', '假的', '詳解', '第 6 行']) assert.ok(!summary.includes(secret), `摘要裡有「${secret}」`);
   // 甲：多餘的題 1（近義重複一對）；乙：判錯 1、小問題 2，R1 是部分、確定考到的必備 0 列，每個必備平均幾題用最差值 3÷0.5。
-  // 三張表：學習面、次要、只報告（§3、§9）；沒有地圖、加深的是 —。
-  assert.ok(summary.includes('| 甲 | 1 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 2.0 | 1.0 | 0.0 | — | — | — | — | — |'));
-  assert.ok(summary.includes('| 乙 | 1 | 0.0 | 1.0 | 1.0 | 0.0 | 0.0 | 0.0 | 0.0 | 6.0 | 0.0 | 0.0 | — | — | — | — | — |'));
+  // 三張表：學習面、次要、只報告（§3、§9）；沒有地圖、加深的是 —。判錯在只報告那張，不算進傷到學習（D-264）。
+  assert.ok(summary.includes('| 甲 | 1 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 2.0 | 1.0 | 0.0 | — | — | — | — | — |'));
+  assert.ok(summary.includes('| 乙 | 1 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 6.0 | 0.0 | 0.0 | — | — | — | — | — |'));
   assert.ok(summary.includes('| 組 | 規則字數 | 整份提示字數 | 生成 token 輸入 | 生成 token 輸出 | 加深 token 輸入 | 加深 token 輸出 | 生成（分） |'));
-  assert.ok(summary.includes('| 甲 | 0.0 | 1.0 | 0.0 | 0.0 | 2.0 | 2.0 | 0／1 | — | — | — | 0.0 |'));
-  assert.ok(summary.includes('| 乙 | 1.0 | 0.0 | 1.0 | 2.0 | 3.0 | 2.0 | 0／1 | — | — | — | 0.0 |'));
+  assert.ok(summary.includes('| 組 | 判錯（含加深） | 部分的必備 |'));
+  assert.ok(summary.includes('| 甲 | 0.0 | 0.0 | 1.0 | 0.0 | 0.0 | 2.0 | 2.0 | 0／1 | — | — | — | 0.0 |'));
+  assert.ok(summary.includes('| 乙 | 1.0 | 1.0 | 0.0 | 1.0 | 2.0 | 3.0 | 2.0 | 0／1 | — | — | — | 0.0 |'));
   assert.ok(summary.includes('對話數（不含重試與重評）：生成 2、加深 0、卡組評分 2、地圖評分 0、加深評分 0'));
-  // 門檻：各一份，傷到學習多了但份數不夠，未定。
-  assert.match(summary, /### L3｜claude｜乙 對 甲：未定\n\n- 傷到學習未定\n- 份數：候選 1、基準 1（不到 3 份：不判明顯）/);
+  // 門檻：各一份；判錯不算，傷到學習打平；每個必備平均幾題多了但份數不夠，未定。
+  assert.match(summary, /### L3｜claude｜乙 對 甲：未定\n\n- 學習面沒有明顯的差，但有指標多過容許量或份數不到打平的要求\n- 份數：候選 1、基準 1（不到 3 份：不判明顯）/);
   assert.match(summary, /- ［過］ 重大：候選每份平均 0\.0、基準 0\.0（含存不了：候選 0 份、基準 0 份），不比基準多\n/);
-  assert.match(summary, /- ［未定］ 傷到學習：候選每份 1\.0、基準 0\.0（容許多 0\.0），多了→ 未定（份數不夠）\n/);
-  assert.match(summary, /- ［沒過］ 收益 判錯：候選 1\.0、基準 0\.0，基準是 0（設定至少少 1%）→ 沒達到\n/);
+  assert.match(summary, /- ［過］ 傷到學習：候選每份 0\.0、基準 0\.0（容許多 0\.0）→ 過\n/);
+  assert.match(summary, /- ［沒過］ 收益 傷到學習：候選 0\.0、基準 0\.0，一樣（設定至少少 1%）→ 沒達到\n/);
+  assert.match(summary, /判錯只報告、不算進傷到學習與門檻（D-264）/);
   const detail = readFileSync(join(folder.root, '結果', '明細.md'), 'utf8');
   assert.match(detail, /判錯 目標 1 第 1 題，codex、claude：借入、借用都對/);
   assert.match(detail, /M1：L3-B01 S\d 目標 2 第 1 題：不成立，改記小問題/);
