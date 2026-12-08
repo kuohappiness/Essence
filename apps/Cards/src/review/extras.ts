@@ -53,6 +53,16 @@ const STRUCTURE = /[[\]<>\\]|:\/\/|www\.|\$[\s\S]*\$|%%/;
 function closed(text: string): boolean {
   return plainOr(text, 'extras') !== null && text.split('(').length === text.split(')').length;
 }
+/**
+ * 例句寫成 `例句：` 底下的子項目、一句一項時（英文模組〈題目一行的順序〉），每一項各自照 splitTranslation 分英文與中文。
+ * 只認每一行都是同一層的 `- `、`* `、`+ ` 項目；有更深一層、空行或清單外的字，照 splitTranslation 處理整段（多半是一行）。
+ */
+export function translationRows(text: string): { line: string; translation: string | null }[] {
+  const lines = text.split('\n');
+  const items = lines.map(line => /^[-*+] (\S.*)$/.exec(line)?.[1]);
+  return lines.length > 1 && items.every(item => item !== undefined) ? items.map(item => splitTranslation(item)) : [splitTranslation(text)];
+}
+
 /** 括號、引號的開頭與結尾：裡面的冒號不算分行的地方。 */
 const OPENERS = '（(「『【〔[';
 const CLOSERS = '）)」』】〕]';
