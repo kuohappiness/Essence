@@ -23,6 +23,21 @@ void test('§1 送出範圍：只送標記以下，換行統一成 \\n、拿掉 
   assert.throws(() => ruleText('# x\n' + RULE_MARKER + '\n\n', { path: 'e.md', marker: true }), /e\.md 送出的部分是空的/);
 });
 
+void test('切換式的區塊標記（english-three-layer-plugin §2）：照任務與點選填空留或拿掉區塊，表外的條件丟錯', () => {
+  const doc = ['# x', RULE_MARKER, '', '共用', '', '<!-- 以下只在製作時送 -->', '', '製作', '', '<!-- 以下只在點選填空不要時送 -->', '不要的話',
+    '<!-- 以下每次送 -->', '又共用', '<!-- 以下只在加深時送 -->', '加深', '<!-- 以下只在錯題分析時送 -->', '錯題', ''].join('\n');
+  const file = { path: 'a.md', marker: true };
+  assert.equal(ruleText(doc, file), '共用\n\n製作\n\n又共用');
+  assert.equal(ruleText(doc, file, { task: '製作', pick: true }), '共用\n\n製作\n\n又共用');
+  assert.equal(ruleText(doc, file, { task: '製作', pick: false }), '共用\n\n製作\n\n不要的話\n\n又共用');
+  assert.equal(ruleText(doc, file, { task: '加深', pick: true }), '共用\n\n又共用\n\n加深');
+  assert.equal(ruleText(doc, file, { task: '錯題分析', pick: true }), '共用\n\n又共用\n\n錯題');
+  assert.throws(() => ruleText('# x\n' + RULE_MARKER + '\n一\n<!-- 以下只在小考時送 -->\n二\n', { path: 'b.md', marker: true }), /b\.md 第 4 行.*小考/);
+  assert.throws(() => ruleText('# x\n' + RULE_MARKER + '\n一\n<!-- 以下只在製作時送 --> 多的字\n二\n', { path: 'c.md', marker: true }), /c\.md 第 4 行/);
+  // 整段都拿掉時照舊丟「送出的部分是空的」。
+  assert.throws(() => ruleText('# x\n' + RULE_MARKER + '\n<!-- 以下只在加深時送 -->\n二\n', { path: 'd.md', marker: true }), /d\.md 送出的部分是空的/);
+});
+
 void test('§1 表：五科全開（§0），規則照表的順序；card-rules 的每一份剛好一個標記，狀態框不送', async () => {
   assert.deepEqual(RULE_SUBJECTS.map(subject => subject.label), ['國語（國小）', '英文（國中）', '自然', '社會（國小）', '其他']);
   const r3 = ['格式', '短規則', '判斷邊界', '五步'];

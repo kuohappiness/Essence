@@ -85,12 +85,12 @@ export function ruleFiles() {
 export async function embedRules(rulesRoot = resolve(defaultRoot, RULES_FROM_ROOT)) {
   const rules = {};
   // 加深另寫規則的科目多一組，鍵是 key 接 DEEPEN_KEY（rules.ts 的 deepenRulesOf 照這個讀）。
-  for (const { key, files } of RULE_SUBJECTS.flatMap(ruleSets)) {
+  for (const { key, files, task } of RULE_SUBJECTS.flatMap(ruleSets)) {
     rules[key] = [];
     for (const file of files) {
       let raw;
       try { raw = await readFile(resolve(rulesRoot, file.path), 'utf8'); } catch (error) { throw Error(`AI 製卡的規則檔讀不到：${file.path}`, { cause: error }); }
-      const text = ruleText(raw, file);
+      const text = ruleText(raw, file, { task, pick: true });
       rules[key].push({ name: file.name, version: file.version, text, sha256: createHash('sha256').update(text, 'utf8').digest('hex') });
     }
   }

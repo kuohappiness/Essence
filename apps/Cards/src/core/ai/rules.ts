@@ -30,9 +30,9 @@ export interface RuleSubject {
 
 /** 嵌進外掛時加深的規則另存一份，鍵是科目的 key 接這個字尾（只有 deepen 有寫的科目才有）。 */
 const DEEPEN_KEY = '/加深';
-/** 一科每一組要嵌的規則：製作照 key，加深另寫的照 key + DEEPEN_KEY（tools/build.mjs）。 */
-export const ruleSets = (subject: RuleSubject): { key: string; files: readonly RuleFile[] }[] =>
-  [{ key: subject.key, files: subject.files }, ...subject.deepen ? [{ key: subject.key + DEEPEN_KEY, files: subject.deepen }] : []];
+/** 一科每一組要嵌的規則：製作照 key，加深另寫的照 key + DEEPEN_KEY（tools/build.mjs）；task 決定切換式的區塊送哪些。 */
+export const ruleSets = (subject: RuleSubject): { key: string; files: readonly RuleFile[]; task: RuleWhen['task'] }[] =>
+  [{ key: subject.key, files: subject.files, task: '製作' }, ...subject.deepen ? [{ key: subject.key + DEEPEN_KEY, files: subject.deepen, task: '加深' as const }] : []];
 
 /** 送給 AI 的部分從這一行之後開始（§1〈送出範圍〉）。 */
 export const RULE_MARKER = '<!-- 以下送給 AI -->';
@@ -64,19 +64,49 @@ export const RULE_SUBJECTS: readonly RuleSubject[] = [
   { key: 'general', label: '其他', subject: null, r3: false, supplement: false, pick: false, core: false, files: [COMMON, { path: 'apps/Cards/docs/card-rules/general.md', name: '一般知識', version: 'v0.5', marker: true }] },
 ];
 
+/** 送哪些區塊（tasks/english-three-layer-plugin.md §2）：任務與點選填空的勾選。 */
+export interface RuleWhen { task: '製作' | '加深' | '錯題分析'; pick: boolean }
+/** 切換式的區塊標記：`<!-- 以下每次送 -->` 或 `<!-- 以下只在<條件>時送 -->`，管到下一個標記或檔尾。 */
+const SWITCH = /^<!-- 以下(?:每次送|只在(.+?)時送) -->$/;
+/** 條件表；之後拆段只在這裡加一列（輸出減半討論稿 §3）。 */
+const CONDITIONS: Readonly<Record<string, (when: RuleWhen) => boolean>> = {
+  製作: when => when.task === '製作',
+  加深: when => when.task === '加深',
+  錯題分析: when => when.task === '錯題分析',
+  點選填空不要: when => !when.pick,
+};
+
 /**
  * 嵌進外掛的文字（§1〈建置〉、〈送出範圍〉）：換行統一成 `\n`、拿掉 BOM；marker 的檔只留標記以下（去掉前後的空行），找不到標記丟錯；
+ * 切換式的區塊照 when 留或拿掉（標記本身不送），留下的區塊之間空一行；沒有切換標記的檔送出的字和以前相同；
  * 拿掉單獨一行的 `{{任務資料}}`；還有 `{{` 的變數沒填就丟錯（和試用時的檢查相同）。結尾不留空行。
  */
-export function ruleText(raw: string, file: Pick<RuleFile, 'path' | 'marker'>): string {
-  let text = raw.replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+export function ruleText(raw: string, file: Pick<RuleFile, 'path' | 'marker'>, when: RuleWhen = { task: '製作', pick: true }): string {
+  let lines = raw.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n');
+  let first = 0;
   if (file.marker) {
-    const lines = text.split('\n');
     const at = lines.findIndex(line => line.trim() === RULE_MARKER);
     if (at < 0) throw Error(`${file.path} 找不到標記 ${RULE_MARKER}`);
-    text = lines.slice(at + 1).join('\n');
+    first = at + 1;
   }
-  text = text.split('\n').filter(line => line.trim() !== TASK_SLOT).join('\n').replace(/^\n+/, '').replace(/\s+$/, '');
+  const blocks: string[][] = [[]];
+  let keep = true;
+  for (let index = first; index < lines.length; index++) {
+    const line = lines[index], trimmed = line.trim();
+    if (!trimmed.startsWith('<!-- 以下') || trimmed === RULE_MARKER) {
+      if (keep) blocks[blocks.length - 1].push(line);
+      continue;
+    }
+    const match = SWITCH.exec(trimmed);
+    const condition = match?.[1];
+    if (!match || (condition !== undefined && !(condition in CONDITIONS))) {
+      throw Error(`${file.path} 第 ${String(index + 1)} 行的區塊標記認不得：${trimmed}（條件只能是 ${Object.keys(CONDITIONS).join('、')}）`);
+    }
+    keep = condition === undefined || CONDITIONS[condition](when);
+    blocks.push([]);
+  }
+  lines = blocks.map(block => block.filter(line => line.trim() !== TASK_SLOT).join('\n').replace(/^\n+/, '').replace(/\s+$/, '')).filter(Boolean);
+  const text = lines.join('\n\n');
   if (text.includes('{{')) throw Error(`${file.path} 還有沒填的變數（{{）`);
   if (!text) throw Error(`${file.path} 送出的部分是空的`);
   return text;
