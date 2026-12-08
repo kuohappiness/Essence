@@ -286,7 +286,9 @@ function checkPick(text: string, deck: Deck, issue: Report, subject?: string): v
     if (!/\*\*[^*]+\*\*/.test(body)) issue(line, '不符', 'pick-anchor-no-bold', '記憶錨點沒有粗體：差別在哪個部件要寫粗體（預設〈相似字〉）');
     const at = body.lastIndexOf('：');
     const why = stripEmphasis(at < 0 ? body : body.slice(0, at), 'bold');
-    if ([...why].length > 15) issue(line, '提醒', 'pick-anchor-long', `記憶錨點冒號前面 ${String([...why].length)} 字，約 15 字以內手機上才一行讀完`);
+    // 半形字（英文字母、數字、空白、標點）兩個算一個字（english-three-layer-plugin §3）。
+    const width = [...why].reduce((sum, ch) => sum + (ch <= '\u007e' ? 0.5 : 1), 0);
+    if (width > 15) issue(line, '提醒', 'pick-anchor-long', `記憶錨點冒號前面約 ${String(Math.ceil(width))} 字（半形兩個算一字），約 15 字以內手機上才一行讀完`);
   }
   for (const members of groups.values()) {
     const { kind, line } = members[0];
