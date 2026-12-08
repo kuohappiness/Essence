@@ -15,7 +15,7 @@ v1 開發中（2026-10-20 開始寫程式）。開工只讀這一節；還沒開
 | 英文的學習地圖與預設 | 待實機 | 下一次 iPhone 實機測試看換行、句首大寫與朗讀 | 實機 | [英文預設](card-rules/english.md) |
 | 自家孩子的提早試用 | 實作中 | 用 AI 製卡做 Unit 4～6 的卡組；12 月 2 日起開始算數字 | 使用者、Claude | [計畫](plans/early-trial.md) |
 | 家長的手機也能製卡與啟用 | 實作中 | 第一步（手機製卡、存成草稿）L2 四輪審完（[報告](<Claude Codex Discussion/2026-11-24-phone-cards-l2.md>)），使用者同意第四輪的 P1 記成限制並合併；開關文字使用者 2026-11-25 同意（「在這台裝置製卡」）；iPhone 實機測試在提早試用之後；第二步（手機啟用）另開；格式查核已做（[回報](<Claude Codex Discussion/2026-11-24-phone-cards-format-review.md>)，第二步開工前再查一次 §3） | 使用者 | [任務說明](tasks/phone-cards.md) |
-| 驗證卡片評估機制（先確定 AI 評審判得出好卡片，才比規則） | 實作中 | 第 1 層通過（U3 評分表對 12/1 段考考卷不用補）；§8-6 的現行對三層不再比（D-263，英文直接換三層），見 §6-4；Codex 補跑在使用者電腦跑（使用者 2026-12-08 同意，gpt-6.2-sol high），跑完照 §3-5 把 Fable 與 Codex 合起來算，寫進 §6 | Claude | [討論稿](<Claude Codex Discussion/2026-11-27-validate-evaluation.md>) |
+| 驗證卡片評估機制（先確定 AI 評審判得出好卡片，才比規則） | 實作中 | Codex 補跑完，Fable 與 Codex 合起來第 2 層仍沒過、判錯也沒過（§6-5）；判錯在比較測試改成只報告、不當門檻（§3-6〈沒過的話〉，動到 D-236）等使用者選 | 使用者 | [討論稿](<Claude Codex Discussion/2026-11-27-validate-evaluation.md>) |
 | 找出學習目標過多的規則來源 | 實作中 | 英文 v0.10（§6-4）合併後，下一次用最新規則產 U3 時看 R24、R37、R98、R61 四列有沒有回來；這一串的規則修改到此為止 | Claude | [討論稿](<Claude Codex Discussion/2026-11-30-target-count-sources.md>) |
 | 一課製卡的輸出減半（拆段＋單字段用便宜模型；使用者 2026-12-09 要做完才上 0.7.0） | 實作中 | §5 第 1 步的英文換三層程式（換英文 v0.10）；§4 的 A（讀第 2 步明細）要使用者電腦，連上後做 | Claude | [討論稿](<Claude Codex Discussion/2026-12-09-halve-lesson-output.md>) |
 | 北極星的評估工具（什麼才能判斷製卡系統對準北極星） | 討論中 | 12-21 起使用者把手機給孩子做一次 U3 抽測（§6，手機頁已做好，01-04 前）；做完 Claude 讀結果，和 U3 的紀錄與 §5 的指標表對照 | 使用者 | [討論稿](<Claude Codex Discussion/2026-11-29-north-star-evaluation.md>) |
