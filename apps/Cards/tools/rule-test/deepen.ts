@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  buildDeepenPrompt, deepenTargets, inspectDeepen, inspectReply, issueText, learnedWords, planDraft, readSnapshot as readNote, unitSiblings, type CardForm, type DeepenInspection, type ExistingNow,
+  buildDeepenPrompt, deepenSubjectOf, deepenTargets, inspectDeepen, inspectReply, issueText, learnedWords, planDraft, readSnapshot as readNote, unitSiblings, type CardForm, type DeepenInspection, type ExistingNow,
 } from '../../src/core/ai/index.ts';
 import { buildIndex } from '../../src/core/catalog/index.ts';
 import { blockIds, newId, parseDeck, type Deck } from '../../src/core/deck/index.ts';
@@ -115,6 +115,9 @@ export function planCopy(folder: Folder, job: Job): { plan: DeepenPlan; prompts:
     words = learnedWords([...parsed, ...entries], subject.subject, lesson.form.term, skip);
   }
 
+  // 加深交不交三段：寫了加深規則的組照卡組步驟；外掛來源照外掛加深的科目設定（英文製作三層、加深照舊單段，D-263）。
+  const group = folder.config.groups.find(each => each.name === job.group)!;
+  const deepenR3 = (step: { threeSections: boolean }): boolean => group.deepenRules ? step.threeSections : deepenSubjectOf(subject).r3;
   const rules = readDeepenFrozen(folder).groups[job.group];
   if (!rules) throw Error(`凍結的加深規則沒有組「${job.group}」`);
   const prompts = new Map<string, string>();
@@ -128,11 +131,11 @@ export function planCopy(folder: Folder, job: Job): { plan: DeepenPlan; prompts:
       purpose: lesson.form.purpose, adjust: lesson.form.adjust, material: lesson.form.material, pick: lesson.form.pick,
     };
     const prompt = buildDeepenPrompt({
-      form, subject: { subject: subject.subject, r3: each.step.threeSections }, targets: deepenTargets(each.deck, mastery),
+      form, subject: { subject: subject.subject, r3: deepenR3(each.step) }, targets: deepenTargets(each.deck, mastery),
       siblings: unitSiblings(entries, each.path, each.deck), map, gone: [], words,
     }, rules);
     prompts.set(key, prompt.text);
-    return { n: i + 1, key, step: each.step.step, threeSections: each.step.threeSections, name: fileName(each.path), path: each.path, deck: each.text, ids: each.ids, chars: prompt.text.length, sha256: sha256Text(prompt.text) };
+    return { n: i + 1, key, step: each.step.step, threeSections: deepenR3(each.step), name: fileName(each.path), path: each.path, deck: each.text, ids: each.ids, chars: prompt.text.length, sha256: sha256Text(prompt.text) };
   });
   return { plan: { ...base, savable: true, why: [], map: map !== null, pieces }, prompts };
 }

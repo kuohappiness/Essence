@@ -1,4 +1,5 @@
 // 比較測試工具的生成（tasks/rule-test-tool.md §4-2 有效原稿、多步，§5-4 事件、佇列、額度、斷路器、行程鎖、手貼，§5-6 切法）。
+import './helpers/legacy-english.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';

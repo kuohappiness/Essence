@@ -85,12 +85,16 @@ export function ruleFiles() {
 export async function embedRules(rulesRoot = resolve(defaultRoot, RULES_FROM_ROOT)) {
   const rules = {};
   // 加深另寫規則的科目多一組，鍵是 key 接 DEEPEN_KEY（rules.ts 的 deepenRulesOf 照這個讀）。
-  for (const { key, files } of RULE_SUBJECTS.flatMap(ruleSets)) {
+  for (const { key, files, task } of RULE_SUBJECTS.flatMap(ruleSets)) {
     rules[key] = [];
     for (const file of files) {
       let raw;
       try { raw = await readFile(resolve(rulesRoot, file.path), 'utf8'); } catch (error) { throw Error(`AI 製卡的規則檔讀不到：${file.path}`, { cause: error }); }
-      const text = ruleText(raw, file);
+      // 比結果、不比字串（PR #204 L2 第 2 輪）：外掛只嵌「點選填空要」的一份，沒勾的切出來不同就是還要第二份嵌入（english-three-layer-plugin §2），否則沒勾的家長會默默少送；
+      // 沒另寫加深的科目，加深送製作那一份，製作與加深切出來不同就擋。
+      if (ruleText(raw, file, { task, pick: false }) !== ruleText(raw, file, { task, pick: true })) throw Error(`${file.path} 沒勾點選填空時送的不同，外掛還沒嵌沒勾的那一份`);
+      if (task === '製作' && !RULE_SUBJECTS.find(each => each.key === key)?.deepen && ruleText(raw, file, { task: '加深', pick: true }) !== ruleText(raw, file, { task, pick: true })) throw Error(`${file.path} 加深時送的和製作不同，但「${key}」沒有另寫加深的規則組`);
+      const text = ruleText(raw, file, { task, pick: true });
       rules[key].push({ name: file.name, version: file.version, text, sha256: createHash('sha256').update(text, 'utf8').digest('hex') });
     }
   }

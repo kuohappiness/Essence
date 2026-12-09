@@ -1,4 +1,5 @@
 // 比較測試工具的格式檢查、匿名與區組、進度（tasks/rule-test-tool.md §5-5、§5-6、§5 status）。
+import './helpers/legacy-english.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';

@@ -1,5 +1,6 @@
 // 比較測試工具的補跑（tasks/rule-test-tool.md §5-10、§8 第 12、15 條）：extend 寫進 追加.jsonl、不改 測試.yaml；
 // 追加的份成為新的一批；第二批還沒鎖定時可以解開第一批；解開後才加的批標出來。
+import './helpers/legacy-english.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

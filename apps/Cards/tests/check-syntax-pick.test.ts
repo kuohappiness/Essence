@@ -206,7 +206,7 @@ void test('提醒：有頓號的組裡，項目中間有漢字夾空白；英文
   }
 });
 
-void test('提醒：記憶錨點冒號前超過 15 字；粗體記號不算字，冒號後面不算', t => {
+void test('提醒：記憶錨點冒號前超過 15 字；粗體記號不算字，冒號後面不算，半形字兩個算一個', t => {
   const anchor = (text: string): string => pairOf(bare(`    - 記憶錨點：${text}`));
   const fifteen = '下面是**木**一二三四五六七八九十一';
   assert.deepEqual(run(t, anchor(`${fifteen}：山寨`)).pick, []);
@@ -214,6 +214,9 @@ void test('提醒：記憶錨點冒號前超過 15 字；粗體記號不算字�
   assert.deepEqual(long.pick, [['提醒', 1, 'pick-anchor-long']]);
   assert.equal(long.exit, 0);
   assert.deepEqual(run(t, anchor(`下面是**木**：${'詞'.repeat(30)}`)).pick, []);
+  // 英文字母、數字、空白與半形標點兩個算一個字（english-three-layer-plugin §3）：30 個算 15 字，31 個算超過。
+  assert.deepEqual(run(t, anchor(`make **up** for lost time abcdefgh：彌補`)).pick, []);
+  assert.deepEqual(run(t, anchor(`make **up** for lost time abcdefghi：彌補`)).pick, [['提醒', 1, 'pick-anchor-long']]);
 });
 
 void test('--selftest 過得了', () => {

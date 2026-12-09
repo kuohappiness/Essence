@@ -286,7 +286,9 @@ function checkPick(text: string, deck: Deck, issue: Report, subject?: string): v
     if (!/\*\*[^*]+\*\*/.test(body)) issue(line, '不符', 'pick-anchor-no-bold', '記憶錨點沒有粗體：差別在哪個部件要寫粗體（預設〈相似字〉）');
     const at = body.lastIndexOf('：');
     const why = stripEmphasis(at < 0 ? body : body.slice(0, at), 'bold');
-    if ([...why].length > 15) issue(line, '提醒', 'pick-anchor-long', `記憶錨點冒號前面 ${String([...why].length)} 字，約 15 字以內手機上才一行讀完`);
+    // 半形字（英文字母、數字、空白、標點）兩個算一個字（english-three-layer-plugin §3）。
+    const width = [...why].reduce((sum, ch) => sum + (ch <= '\u007e' ? 0.5 : 1), 0);
+    if (width > 15) issue(line, '提醒', 'pick-anchor-long', `記憶錨點冒號前面約 ${String(Math.ceil(width))} 字（半形兩個算一字），約 15 字以內手機上才一行讀完`);
   }
   for (const members of groups.values()) {
     const { kind, line } = members[0];
@@ -393,8 +395,11 @@ export function check(text: string, options: CheckOptions = {}): CheckResult {
     ? { count: 6, why: '最多 6 題（共用核心〈題目池〉：判準列了好幾項時每一項一題）' }
     : { count: 3, why: '初次製卡基本題之外最多 2 題（通用規則 6）' };
   // 給家長的備註：共用核心不寫「建議另外練習」，多了「課文和圖不一致」（「不一致」本來就認得；核心前提 5 寫的是「對不上」，也認，L2 F2）。
+  // 英文模組另有三種（核心：「科目模組另有的照科目模組」）：AI 補的比較組理由、分不開的組、加深要另一篇（english-three-layer-plugin §3）。
   const noteRule = options.core === true
-    ? { kinds: [NOTE_KINDS[0], /對不上/, NOTE_KINDS[2]], why: '給家長的備註只寫三種事：課本和一般說法不一致、課本可能印錯、課文和圖不一致（共用核心〈卡組的寫法〉）' }
+    ? subject === '英文'
+      ? { kinds: [NOTE_KINDS[0], /對不上/, NOTE_KINDS[2], /比較組|補的組|分不開|另一篇|另一類|再發起/], why: '給家長的備註只寫這幾種事：課本和一般說法不一致、課本可能印錯、課文和圖不一致，與英文模組的比較組理由、分不開的組、加深要另一篇（共用核心〈卡組的寫法〉）' }
+      : { kinds: [NOTE_KINDS[0], /對不上/, NOTE_KINDS[2]], why: '給家長的備註只寫三種事：課本和一般說法不一致、課本可能印錯、課文和圖不一致（共用核心〈卡組的寫法〉）' }
     : { kinds: NOTE_KINDS, why: '給家長的備註只寫三種事：說法不一致、建議另外練習的計算題、課本可能印錯（§2-9）' };
   const issues: CheckIssue[] = [];
   const issue: Report = (line, level, code, msg) => { issues.push({ line, level, code, msg }); };

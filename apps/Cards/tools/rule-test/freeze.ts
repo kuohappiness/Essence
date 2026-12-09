@@ -11,7 +11,7 @@ import { acceptedFile, compareExamples, configSources, guardsOf, hitLine, snapsh
 import { checkInherited, templateHashes } from './init.ts';
 import { lessonOf } from './lessons.ts';
 import { EVALUATION } from './levels.ts';
-import { APP_ROOT, buildFor, deepenRulesFor, REPO_ROOT, showFile, subjectOf, type PromptPart } from './prompts.ts';
+import { APP_ROOT, buildFor, deepenRulesFor, taskBaseOf, REPO_ROOT, showFile, subjectOf, type PromptPart } from './prompts.ts';
 import { checkRubricFile } from './rubric.ts';
 import { evaluationSpec, unreachable } from './spec.ts';
 import { appendEvent } from './jobs.ts';
@@ -216,7 +216,7 @@ export async function freezeFolder(folder: Folder, options: FreezeOptions = {}):
         if (step.rules.kind === 'own') record(join(folder.root, '提示', step.rules.files[lesson.code]));
         steps.push({
           group: group.name, lesson: lesson.code, step: i + 1, steps: group.steps.length, conversation: step.conversation, deck: step.deck,
-          threeSections: threeSectionsOf(step.rules, subject.r3, built.text), file, chars: built.text.length, sha256: sha256Text(built.text),
+          threeSections: threeSectionsOf(step.rules, step.rules.kind === 'plugin' ? subject.r3 : taskBaseOf(subject).r3, built.text), file, chars: built.text.length, sha256: sha256Text(built.text),
           rulesChars: built.rulesChars, parts: built.parts, pending: built.pending,
         });
       });

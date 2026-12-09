@@ -4,7 +4,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { buildPrompt, RULE_MARKER, RULE_SUBJECTS, ruleText, sha256Hex, taskSection, type CardForm, type EmbeddedRule, type RuleSubject } from '../../src/core/ai/index.ts';
+import { buildPrompt, deepenSubjectOf, RULE_MARKER, RULE_SUBJECTS, ruleText, sha256Hex, taskSection, type CardForm, type EmbeddedRule, type RuleSubject } from '../../src/core/ai/index.ts';
 import type { Group, LessonConfig, RuleSource } from './config.ts';
 import type { Snapshot } from './snapshot.ts';
 import { applyTaskOptions } from './tasks.ts';
@@ -36,8 +36,8 @@ const part = (rule: EmbeddedRule): PromptPart => ({ name: rule.name, version: ru
 const embed = (name: string, version: string, text: string): EmbeddedRule => ({ name, version, text, sha256: sha256Hex(text) });
 
 /** 外掛來源的規則：工作樹的規則檔（凍結時另外確認這些檔沒有沒 commit 的修改）。 */
-function pluginRules(subject: RuleSubject, root = REPO_ROOT, files = subject.files): EmbeddedRule[] {
-  return files.map(file => embed(file.name, file.version, ruleText(readFileSync(join(root, file.path), 'utf8'), file)));
+function pluginRules(subject: RuleSubject, root = REPO_ROOT, files = subject.files, task: '製作' | '加深' = '製作'): EmbeddedRule[] {
+  return files.map(file => embed(file.name, file.version, ruleText(readFileSync(join(root, file.path), 'utf8'), file, { task, pick: true })));
 }
 
 /** 只送 `<!-- 以下送給 AI -->` 以下、到第一個 `<!-- 以下只在…送 -->` 為止（候選規則 README〈檔案與組法〉）。 */
@@ -85,7 +85,7 @@ export function deepenRulesFor(group: Pick<Group, 'name' | 'steps' | 'deepenRule
   if (source?.kind !== 'plugin') throw Error(`組「${group.name}」沒有加深規則`);
   // 加深另寫規則的科目（三層的社會加深照舊，D-259）送加深那一組，和外掛相同。
   const subject = subjectOf(source.subject);
-  return pluginRules(subject, root, subject.deepen ?? subject.files);
+  return subject.deepen ? pluginRules(subject, root, subject.deepen, '加深') : pluginRules(subject, root);
 }
 
 /** 規則加任務段，和外掛同樣的接法（buildPrompt：部分之間空一行）。 */
@@ -130,6 +130,12 @@ function listLines(task: string): string {
 
 export interface PromptInput { lesson: LessonConfig; snapshot: Snapshot | null; testFolder: string; root?: string }
 
+/**
+ * 檔案與自備來源的任務段從「外掛原本的寫法」改起（next/README〈任務段〉）：三層核心的科目（社會，D-259）先當成不是，選項才找得到錨點（L2 F1）；
+ * 製作換三層、加深照舊的科目（英文，D-263）照加深那一組的單段寫法，「三段」由這一組的設定決定（PR #204 Codex P2）。
+ */
+export const taskBaseOf = (subject: RuleSubject): RuleSubject => ({ ...deepenSubjectOf(subject), core: false });
+
 /** 一個規則來源在一課組出的提示。 */
 export function buildFor(source: RuleSource, input: PromptInput): BuiltPrompt {
   const { lesson, snapshot, root = REPO_ROOT } = input;
@@ -142,8 +148,7 @@ export function buildFor(source: RuleSource, input: PromptInput): BuiltPrompt {
     const prompt = buildPrompt(form, subject, pluginRules(subject, root), existing, words);
     return { text: prompt.text, parts: prompt.parts.slice(0, -1).map(each => ({ name: each.name, version: each.version, chars: charsOf(each.text), sha256: each.sha256 })), rulesChars: prompt.parts.slice(0, -1).reduce((sum, each) => sum + charsOf(each.text), 0), pending: [] };
   }
-  // 檔案與自備來源的任務段從「外掛原本的寫法」改起（next/README〈任務段〉）：三層核心的科目（社會，D-259）先當成不是，選項才找得到錨點（L2 F1）。
-  const base = { ...subject, core: false };
+  const base = taskBaseOf(subject);
   if (source.kind === 'files') {
     const task = applyTaskOptions(taskSection(form, base, existing, words), source.task, { subject: base, existing });
     return assemble(commitRules(source.commit, source.files, root), task);

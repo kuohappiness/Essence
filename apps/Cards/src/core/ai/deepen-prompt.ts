@@ -9,6 +9,8 @@ import type { EmbeddedRule } from './rules.ts';
 
 /** 任務段的版號：改字就加一。 */
 const DEEPEN_VERSION = '加深 v4'; // v4：目標帶選項（tasks/matching-single-choice.md §6）
+/** 有地圖、不交三段時那一支的字是新的（英文換三層，PR #204）；其他情況的字和 v4 相同，照舊記 v4。 */
+const DEEPEN_VERSION_MAP_REFERENCE = '加深 v5';
 
 /** 這一篇的一個學習目標：ID、名稱、記穩了的判斷（§2-1）、第一題（寫法同 `提示 v3`）與單選的選項（同 `提示 v6`）。 */
 interface DeepenTarget { id: string; name: string; mastery: Mastery; first?: string; options?: string }
@@ -91,8 +93,11 @@ export function deepenTask(input: DeepenInput): string {
     ...input.gone.map(each => `  - ${each.id} ${each.name}`),
     ...wordsLine(input.words),
     '',
-    ...input.map
+    // 不交三段的加深（英文照舊單段，D-263）：地圖照原文當參考、不用段標記，免得 AI 照抄標記被單段的檢查擋（PR #204 L2）。
+    ...input.map && subject.r3
       ? ['最新的學習地圖（上一次的全貌與架構，照原文）：', '', '<<<全貌>>>', input.map.whole, '', '<<<架構>>>', input.map.structure, '']
+      : input.map
+      ? ['最新的學習地圖（上一次製作的全貌與架構，只當參考；這次照下面的規則交卡組，不交地圖、不寫段標記）：', '', '全貌：', input.map.whole, '', '架構：', input.map.structure, '']
       : ['最新的學習地圖：無。請先依教材補一份全貌與架構，再照它往下一層出。', ''],
     ...deepenRules(subject.r3),
     '另外：',
@@ -113,7 +118,7 @@ export function buildDeepenPrompt(input: DeepenInput, rules: readonly EmbeddedRu
   const task = deepenTask(input);
   const parts: SentPart[] = [
     ...rules.map(rule => ({ name: rule.name, version: rule.version, text: rule.text, sha256: rule.sha256 })),
-    { name: '任務段', version: DEEPEN_VERSION, text: task, sha256: sha256Hex(task) },
+    { name: '任務段', version: input.map && !input.subject.r3 ? DEEPEN_VERSION_MAP_REFERENCE : DEEPEN_VERSION, text: task, sha256: sha256Hex(task) },
   ];
   const text = parts.map(part => part.text).join('\n\n');
   return { parts, text, sha256: sha256Hex(text) };

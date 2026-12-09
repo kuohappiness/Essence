@@ -13,7 +13,9 @@ import { createMemoryFiles } from './helpers/memory-files.ts';
 const rules: EmbeddedRules = { english: [{ name: '通用', version: 'v0.15', text: '# 通用', sha256: sha256Hex('# 通用') }, { name: '英文', version: 'v0.14', text: '# 英文', sha256: sha256Hex('# 英文') }] };
 const OLD = 'Essence Cards/學業/國二上/英文/國二上英文 L1 單字.md';
 const OLD_TEXT = '---\n年級學期: 國二上\n科目: 英文\n單元: L1 Hi\n狀態: 啟用\n---\n\n## 單字\n\n- hello 英翻中 ^k3m9qa\n    - 出處：p.10\n    - hello :: 你好\n';
+// 英文換三層之後照三段交（english-three-layer-plugin §1）。
 const reply = (extra = '') => [
+  '<<<全貌>>>', '無', '<<<架構>>>', '無', '<<<卡組>>>',
   '國二上英文 L3 單字', '', '## 單字', '', '- borrow 英翻中', '    - 出處：p.40', '    - borrow :: 借入', '',
   '> [!note] 加進已有的學習目標', '> - k3m9qa hello 英翻中', '>     - 出處：p.41', '>     - hello there :: 你好啊', '',
   '國二上英文 L3 文法', '', '## 文法', '', '- 能用 be going to 說未來的計畫' + extra, '    - 出處：p.42', '    - 我明天要去游泳。I ＿＿ swim tomorrow. :: am going to', '<<<完>>>',
@@ -65,7 +67,7 @@ void test('§2～§5 複製 → 貼回 → 存成草稿：提示照存下的、�
   const copied = await cards.copy(form);
   assert.ok('job' in copied);
   assert.equal(clipboard[0], copied.job.parts.map(part => part.text).join('\n\n'));
-  assert.ok(clipboard[0].includes('  - k3m9qa hello 英翻中｜國二上 L1 p.10'));
+  assert.ok(clipboard[0].includes('  - hello｜英翻中 k3m9qa｜你好｜國二上 L1'), '三層的英文送精簡清單（D-229）');
   assert.deepEqual(box.saved.last, { subject: 'english', term: '國二上' });
   // D-210：英文送已有的單字；表單沒有 pick（舊的寫法）當成沒勾，複製成功才記住。
   assert.ok(clipboard[0].includes('- 孩子已有的英文單字（只用來挑記憶錨點的連結，不用來判斷加題）：hello'));
@@ -669,6 +671,6 @@ void test('§2-1 點選填空：沒記過照規則表的預設，複製成功才
   assert.deepEqual(box.saved.picks, { english: false });
   const again = await cards.copy({ ...form, pick: true });
   assert.ok('job' in again);
-  assert.ok(clipboard[1].includes('- 家長勾了點選填空：'));
+  assert.ok(clipboard[1].includes('- 點選填空：要'), '三層的英文只送勾選，說明在核心（next/README〈任務段〉第 1 點）');
   assert.equal(cards.pick('english'), true);
 });

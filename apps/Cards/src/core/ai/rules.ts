@@ -26,13 +26,15 @@ export interface RuleSubject {
   files: readonly RuleFile[];
   /** 加深送的規則；沒寫就和製作相同。三層的科目加深照舊（D-228 第 3 點），所以分開寫。 */
   deepen?: readonly RuleFile[];
+  /** 加深照不照三段交；沒寫就和 r3 相同。英文製作換三層、加深照舊送 v0.18（沒有三段），所以是 false（english-three-layer-plugin §1）。 */
+  deepenR3?: boolean;
 }
 
 /** 嵌進外掛時加深的規則另存一份，鍵是科目的 key 接這個字尾（只有 deepen 有寫的科目才有）。 */
 const DEEPEN_KEY = '/加深';
-/** 一科每一組要嵌的規則：製作照 key，加深另寫的照 key + DEEPEN_KEY（tools/build.mjs）。 */
-export const ruleSets = (subject: RuleSubject): { key: string; files: readonly RuleFile[] }[] =>
-  [{ key: subject.key, files: subject.files }, ...subject.deepen ? [{ key: subject.key + DEEPEN_KEY, files: subject.deepen }] : []];
+/** 一科每一組要嵌的規則：製作照 key，加深另寫的照 key + DEEPEN_KEY（tools/build.mjs）；task 決定切換式的區塊送哪些。 */
+export const ruleSets = (subject: RuleSubject): { key: string; files: readonly RuleFile[]; task: RuleWhen['task'] }[] =>
+  [{ key: subject.key, files: subject.files, task: '製作' }, ...subject.deepen ? [{ key: subject.key + DEEPEN_KEY, files: subject.deepen, task: '加深' as const }] : []];
 
 /** 送給 AI 的部分從這一行之後開始（§1〈送出範圍〉）。 */
 export const RULE_MARKER = '<!-- 以下送給 AI -->';
@@ -55,7 +57,10 @@ const COMMON: RuleFile = { path: 'apps/Cards/docs/card-rules/common.md', name: '
 
 export const RULE_SUBJECTS: readonly RuleSubject[] = [
   { key: 'chinese', label: '國語（國小）', subject: '國語', r3: true, supplement: true, pick: true, core: false, files: [...R3, { path: 'apps/Cards/docs/card-rules/elementary-chinese.md', name: '國小國語', version: 'v0.12', marker: true }] },
-  { key: 'english', label: '英文（國中）', subject: '英文', r3: false, supplement: false, pick: true, core: false, files: [COMMON, { path: 'apps/Cards/docs/card-rules/english.md', name: '英文', version: 'v0.18', marker: true }] },
+  // 英文換三層（D-263，tasks/english-three-layer-plugin.md §1）：加深照舊送通用＋英文 v0.18（D-228 第 3 點）。
+  { key: 'english', label: '英文（國中）', subject: '英文', r3: true, supplement: false, pick: true, core: true,
+    files: [...CORE, { path: 'apps/Cards/docs/card-rules/english-v1.md', name: '英文', version: 'v1.0', marker: true }],
+    deepen: [COMMON, { path: 'apps/Cards/docs/card-rules/english.md', name: '英文', version: 'v0.18', marker: true }], deepenR3: false },
   { key: 'science', label: '自然', subject: '自然', r3: true, supplement: true, pick: false, core: false, files: R3 },
   { key: 'social', label: '社會（國小）', subject: '社會', r3: true, supplement: true, pick: false, core: true,
     files: [...CORE, { path: 'apps/Cards/docs/card-rules/elementary-social.md', name: '國小社會', version: 'v1.0', marker: true }],
@@ -64,19 +69,49 @@ export const RULE_SUBJECTS: readonly RuleSubject[] = [
   { key: 'general', label: '其他', subject: null, r3: false, supplement: false, pick: false, core: false, files: [COMMON, { path: 'apps/Cards/docs/card-rules/general.md', name: '一般知識', version: 'v0.5', marker: true }] },
 ];
 
+/** 送哪些區塊（tasks/english-three-layer-plugin.md §2）：任務與點選填空的勾選。 */
+export interface RuleWhen { task: '製作' | '加深' | '錯題分析'; pick: boolean }
+/** 切換式的區塊標記：`<!-- 以下每次送 -->` 或 `<!-- 以下只在<條件>時送 -->`，管到下一個標記或檔尾。 */
+const SWITCH = /^<!-- 以下(?:每次送|只在(.+?)時送) -->$/;
+/** 條件表；之後拆段只在這裡加一列（輸出減半討論稿 §3）。 */
+const CONDITIONS: Readonly<Record<string, (when: RuleWhen) => boolean>> = {
+  製作: when => when.task === '製作',
+  加深: when => when.task === '加深',
+  錯題分析: when => when.task === '錯題分析',
+  點選填空不要: when => !when.pick,
+};
+
 /**
  * 嵌進外掛的文字（§1〈建置〉、〈送出範圍〉）：換行統一成 `\n`、拿掉 BOM；marker 的檔只留標記以下（去掉前後的空行），找不到標記丟錯；
+ * 切換式的區塊照 when 留或拿掉（標記本身不送），留下的區塊之間空一行；沒有切換標記的檔送出的字和以前相同；
  * 拿掉單獨一行的 `{{任務資料}}`；還有 `{{` 的變數沒填就丟錯（和試用時的檢查相同）。結尾不留空行。
  */
-export function ruleText(raw: string, file: Pick<RuleFile, 'path' | 'marker'>): string {
-  let text = raw.replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+export function ruleText(raw: string, file: Pick<RuleFile, 'path' | 'marker'>, when: RuleWhen = { task: '製作', pick: true }): string {
+  let lines = raw.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n');
+  let first = 0;
   if (file.marker) {
-    const lines = text.split('\n');
     const at = lines.findIndex(line => line.trim() === RULE_MARKER);
     if (at < 0) throw Error(`${file.path} 找不到標記 ${RULE_MARKER}`);
-    text = lines.slice(at + 1).join('\n');
+    first = at + 1;
   }
-  text = text.split('\n').filter(line => line.trim() !== TASK_SLOT).join('\n').replace(/^\n+/, '').replace(/\s+$/, '');
+  const blocks: string[][] = [[]];
+  let keep = true;
+  for (let index = first; index < lines.length; index++) {
+    const line = lines[index], trimmed = line.trim();
+    if (!trimmed.startsWith('<!-- 以下') || trimmed === RULE_MARKER) {
+      if (keep) blocks[blocks.length - 1].push(line);
+      continue;
+    }
+    const match = SWITCH.exec(trimmed);
+    const condition = match?.[1];
+    if (!match || (condition !== undefined && !Object.hasOwn(CONDITIONS, condition))) {
+      throw Error(`${file.path} 第 ${String(index + 1)} 行的區塊標記認不得：${trimmed}（條件只能是 ${Object.keys(CONDITIONS).join('、')}）`);
+    }
+    keep = condition === undefined || CONDITIONS[condition](when);
+    blocks.push([]);
+  }
+  lines = blocks.map(block => block.filter(line => line.trim() !== TASK_SLOT).join('\n').replace(/^\n+/, '').replace(/\s+$/, '')).filter(Boolean);
+  const text = lines.join('\n\n');
   if (text.includes('{{')) throw Error(`${file.path} 還有沒填的變數（{{）`);
   if (!text) throw Error(`${file.path} 送出的部分是空的`);
   return text;
@@ -87,5 +122,7 @@ export interface EmbeddedRule { name: string; version: string; text: string; sha
 /** 每一科（key）的規則，照表的順序。 */
 export type EmbeddedRules = Readonly<Record<string, readonly EmbeddedRule[]>>;
 
+/** 加深用的科目：r3 換成加深自己的（deepenR3）。 */
+export const deepenSubjectOf = <T extends Pick<RuleSubject, 'r3' | 'deepenR3'>>(subject: T): T => ({ ...subject, r3: subject.deepenR3 ?? subject.r3 });
 /** 加深送的規則：有另外嵌的用那一份，沒有就和製作相同。 */
 export const deepenRulesOf = (rules: EmbeddedRules, key: string): readonly EmbeddedRule[] => rules[key + DEEPEN_KEY] ?? rules[key];

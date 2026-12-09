@@ -6,7 +6,11 @@ import type { CardForm, EmbeddedRule, ExistingNow, ExistingTarget, RuleSubject }
 
 // tasks/ai-cards-mvp.md §3、§4、§5 的核心（不寫檔的部分）。只用自編的內容。
 
-const subject = (key: string): RuleSubject => RULE_SUBJECTS.find(each => each.key === key)!;
+// 英文 2026-12-09 換三層（english-three-layer-plugin §1）；這份測的是單段的貼回與拆篇，英文照換之前的單段（換之前存的工作也照這樣讀）。
+const subject = (key: string): RuleSubject => {
+  const found = RULE_SUBJECTS.find(each => each.key === key)!;
+  return key === 'english' ? { ...found, r3: false, core: false } : found;
+};
 const rule = (name: string, version: string, text: string): EmbeddedRule => ({ name, version, text, sha256: sha256Hex(text) });
 const form = (over: Partial<CardForm> = {}): CardForm => ({ subject: 'science', term: '國二上', unit: '2-2 水溶液', purpose: '準備段考', supplement: true, adjust: '', material: '', ...over });
 const nobody = (): ExistingNow => ({ kind: 'none' });

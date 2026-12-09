@@ -406,6 +406,17 @@ void test('D-174 例句的英文和中文翻譯各一行，喇叭在英文那一
   assert.deepEqual(speakers(o.ui), ['朗讀 I went to the park yesterday.', '朗讀 went', '朗讀 She went home.']);
 });
 
+void test('例句寫成子項目（english-three-layer-plugin §3）：每一句各自分英中兩行；「詳解：」底下的清單照舊整段一個清單（PR #204 L2）', async t => {
+  const deck = ['---', '科目: 英文', '單元: L2', '---', '- go 中翻英 ^g1', '    - 我昨天去了公園。I ＿＿ to the park yesterday. :: went',
+    '    - 例句：', '        - She went home. 她回家了。', '        - We went out. 我們出去了。', '    - 詳解：', '        - 過去式不規則', '        - go 變 went', ''].join('\n');
+  const o = await open(t, { subject: '英文' }, { texts: { [ENGLISH]: deck } });
+  o.session.input('went'); o.ui.key('Enter', 'input');
+  await o.ui.settle();
+  const texts = ofType(o.ui, 'markdown').map(node => String(node.props.text));
+  assert.deepEqual(texts.filter(text => ['She went home.', '她回家了。', 'We went out.', '我們出去了。'].includes(text)), ['She went home.', '她回家了。', 'We went out.', '我們出去了。']);
+  assert.ok(texts.includes('- 過去式不規則\n- go 變 went'), '詳解的子項目不拆');
+});
+
 // Codex L2 的待釐清，使用者選「只有英文那行有」：翻譯裡有英文也不多一顆喇叭。
 void test('D-174 翻譯裡有英文：翻譯那一行沒有喇叭', async t => {
   const deck = ['---', '科目: 英文', '單元: L2', '---', '- go 中翻英 ^g1', '    - 我昨天去了公園。I ＿＿ to the park yesterday. :: went', '    - 例句：She went home. 她和 Tom 回家了。', ''].join('\n');

@@ -16,8 +16,9 @@ const OLD_TEXT = '---\n年級學期: 國二上\n科目: 英文\n單元: L1 Hi\n�
 /** 手寫、還沒補 ID 的卡組：手機不能替它補（D-134 照舊）。 */
 const HAND = 'Essence Cards/學業/國二上/英文/手寫.md';
 const HAND_TEXT = '---\n年級學期: 國二上\n科目: 英文\n單元: L2 Go\n狀態: 啟用\n---\n\n- go 英翻中\n    - go :: 去\n';
+// 英文 2026-12-09 換三層，照三段交（english-three-layer-plugin §1）。
 const REPLY = [
-  '國二上英文 L3 單字', '', '## 單字', '', '- borrow 英翻中', '    - 出處：p.40', '    - borrow :: 借入', '',
+  '<<<全貌>>>', '無', '<<<架構>>>', '無', '<<<卡組>>>', '國二上英文 L3 單字', '', '## 單字', '', '- borrow 英翻中', '    - 出處：p.40', '    - borrow :: 借入', '',
   '國二上英文 L3 文法', '', '## 文法', '', '- 能用 be going to 說未來的計畫', '    - 出處：p.42', '    - 我明天要去游泳。I ＿＿ swim tomorrow. :: am going to', '<<<完>>>',
 ].join('\n');
 const form: CardForm = { subject: 'english', term: '國二上', unit: 'L3 Sports', purpose: '準備段考', supplement: false, adjust: '', material: '' };

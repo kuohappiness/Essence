@@ -6,7 +6,8 @@ import type { CardForm, CardJob, CreateResult, EmbeddedRule, ExistingNow, Publis
 
 // tasks/ai-cards-mvp.md §5 的順序、中斷與重試、ID 的預留（F2、F3、R2-1、R2-2、R3-1、R4-1）。檔案在記憶體裡，當掉用丟錯模擬：恢復資料只留最後一次存成功的。
 
-const english = RULE_SUBJECTS.find(each => each.key === 'english')!;
+// 英文 2026-12-09 換三層（english-three-layer-plugin §1）；這裡測單段的貼回，英文照換之前的單段（換之前存的工作也照這樣讀）。
+const english = { ...RULE_SUBJECTS.find(each => each.key === 'english')!, r3: false, core: false };
 const rule = (name: string, version: string, text: string): EmbeddedRule => ({ name, version, text, sha256: sha256Hex(text) });
 const form: CardForm = { subject: 'english', term: '國二上', unit: 'L3 Sports: Week 1', purpose: '準備段考', supplement: false, adjust: '', material: '課本 p.40～45 的照片' };
 const REPLY = [

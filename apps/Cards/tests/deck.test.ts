@@ -1207,7 +1207,8 @@ for (const text of addTexts()) deckCases.add(text);
 // after 保證在所有範例登錄後驗證，不依賴往後新增測試的位置。
 // AI 製卡存成的草稿（tasks/ai-cards-mvp.md §8 的 R2-5）：疑似篇名的每一種寫法擋下或照常讀之後，能存的草稿全文也受上面的往返與冪等保護。
 void test('AI 製卡的草稿：篇名行拆成的篇、## 小標題照常的篇，存成的全文登錄進往返範例', () => {
-  const english = RULE_SUBJECTS.find(each => each.key === 'english')!;
+  // 英文 2026-12-09 換三層（english-three-layer-plugin §1）；這裡測單段的貼回，英文照換之前的單段（換之前存的工作也照這樣讀）。
+  const english = { ...RULE_SUBJECTS.find(each => each.key === 'english')!, r3: false, core: false };
   const form = { subject: 'english', term: '國二上', unit: 'L3 Sports: Week 1', purpose: '準備段考' as const, supplement: false, adjust: '', material: '' };
   const replies = [
     ['國二上英文 L3 單字', '', '## 單字', '', '- borrow 英翻中', '    - borrow :: 借入', '', '> [!note]- 候選卡片', '> - lend 英翻中', '>     - 理由：x', '>     - lend :: 借出', '',

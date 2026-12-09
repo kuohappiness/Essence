@@ -1,4 +1,5 @@
 // 比較測試工具的模擬首次加深（tasks/rule-test-d236.md §6-1、§6-2）：凍結加深規則與單字卡組、假 ID、和外掛同樣組法的提示、事件與重跑、blind 要等。
+import './helpers/legacy-english.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';

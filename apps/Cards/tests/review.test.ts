@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { parseDeck } from '../src/core/deck/index.ts';
 import { encodeEntry, mergeHistory, planToday } from '../src/core/study/index.ts';
 import type { Progress } from '../src/core/study/index.ts';
-import { allowedFor, anchorBreak, blankCount, closest, closingRun, copying, crumb, doneView, englishBeside, englishBreak, englishParts, extraLabel, fillBlank, gesture, glueArticles, keyboardFit, lineSpeech, lockAxis, openingRun, otherAnswers, sourceLinks, spelling, splitTranslation, tailStart, todayStats } from '../src/review/index.ts';
+import { allowedFor, anchorBreak, blankCount, closest, closingRun, copying, crumb, doneView, englishBeside, englishBreak, englishParts, extraLabel, fillBlank, gesture, glueArticles, keyboardFit, lineSpeech, lockAxis, openingRun, otherAnswers, sourceLinks, spelling, splitTranslation, tailStart, translationRows, todayStats } from '../src/review/index.ts';
 
 // W6 §5 的純函式：R6 畫線、R7 比對、R8 英文的部分、R9 手勢、R11 路徑、R12 出處，以及完成畫面的文字（§2-6）。
 
@@ -138,6 +138,17 @@ void test('D-184 記憶錨點：括號外恰好一個冒號、兩邊都有字才
   one('**go：went**');
   one('看 [說明](https://example.com)：go');
   one('第一行：a\n  + 第二行');
+});
+
+void test('D-174 例句寫成子項目（英文模組〈題目一行的順序〉）：每一項各自分英文與中文，不是清單的照 splitTranslation', () => {
+  assert.deepEqual(translationRows('- Hurry up! 快一點！\n- The bus is coming. 公車要來了。'), [
+    { line: 'Hurry up!', translation: '快一點！' }, { line: 'The bus is coming.', translation: '公車要來了。' }]);
+  assert.deepEqual(translationRows('- Hurry up! 快一點！\n- go 的過去式'), [{ line: 'Hurry up!', translation: '快一點！' }, { line: 'go 的過去式', translation: null }], '有一項不是句子加翻譯，那一項照原文');
+  assert.deepEqual(translationRows('She left. 她走了。'), [{ line: 'She left.', translation: '她走了。' }]);
+  // 有更深一層、或清單外面還有字的，判斷不了，照原文一行（一行不會壞）。
+  for (const text of ['- A. 一。\n    - B. 二。', '說明\n- A. 一。', '- A. 一。\n\n- B. 二。']) {
+    assert.deepEqual(translationRows(text), [{ line: text, translation: null }], text);
+  }
 });
 
 void test('D-174 英文句子後面緊接中文翻譯：分成兩行；其他照原文一行', () => {

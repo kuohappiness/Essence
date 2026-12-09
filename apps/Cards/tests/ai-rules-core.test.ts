@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildDeepenPrompt, buildPrompt, check, deepenRulesOf, inspectReply, LEAN_LINE, readJobs, RULE_SUBJECTS, sha256Hex, taskSection, type CardForm, type ExistingTarget } from '../src/core/ai/index.ts';
+import { buildDeepenPrompt, buildPrompt, check, deepenRulesOf, deepenSubjectOf, inspectReply, LEAN_LINE, readJobs, RULE_SUBJECTS, sha256Hex, taskSection, type CardForm, type ExistingTarget } from '../src/core/ai/index.ts';
 import { embedRules } from '../tools/build.mjs';
 import { buildFor } from '../tools/rule-test/prompts.ts';
 import { applyTaskOptions } from '../tools/rule-test/tasks.ts';
@@ -23,16 +23,55 @@ void test('§5-1 社會製作送的三份規則：字數與 SHA-256 等於 next/
   assert.deepEqual([v09.name, v09.version, v09.text.length, v09.sha256], ['國小社會', 'v0.9', 6339, 'bd64d4e0bc10fd65b3cbd8ec03088c86b63a1ed1e1eaf899ace063608d7e4ed1']);
 });
 
-// 施工前的提示雜湊：make 是 null 的（社會的製作）這次本來就要變。
+void test('english-three-layer-plugin §1 英文製作送的三份規則：核心、製作同社會，英文 v1.0 等於 next/english.md v0.10（dc7d4abc）切到加深之前，決策紀錄的相對連結少一層', async () => {
+  const rules = await embedRules();
+  assert.deepEqual(rules.english.map(rule => [rule.name, rule.version, rule.text.length, rule.sha256]), [
+    ['共用核心', 'v1.0', 6807, '523b6b62588afe2f6674c569029bfff24d27ff34d89728fdb3e3d67179bcfbae'],
+    ['製作', 'v1.0', 2781, '84311308cfc76c10a2bceffa07d5456ca7f0e906d3f686ed41a9bf26efe7de22'],
+    ['英文', 'v1.0', 13101, 'abeb476246542d51ace33de66313b5601e81db13e0f829859316c9206bc2c2af'],
+  ]);
+  assert.ok(!rules.english[2].text.includes('以下只在'), '加深與錯題分析兩段不送');
+  assert.deepEqual(rules['english/加深'].map(rule => `${rule.name} ${rule.version}`), ['通用 v0.16', '英文 v0.18']);
+  const english = RULE_SUBJECTS.find(each => each.key === 'english')!;
+  assert.deepEqual([english.r3, english.core, deepenSubjectOf(english).r3], [true, true, false]);
+});
+
+void test('english-three-layer-plugin §4 第 4 點 英文的任務段照 next/README：沒有點選填空說明、精簡清單、交三段', () => {
+  const english = RULE_SUBJECTS.find(each => each.key === 'english')!;
+  const en = (pick: boolean): CardForm => ({ subject: 'english', term: '國二上', unit: 'L3 Busy Days', purpose: '準備段考', supplement: false, pick, adjust: '', material: '' });
+  const words: ExistingTarget[] = [
+    { id: 'aaaaa2', name: 'borrow 英翻中', source: '國二上 L2 p.3', path: 'a.md', first: 'borrow :: v. 借入' },
+    { id: 'bbbbb2', name: 'borrow 中翻英', source: '國二上 L2 p.3', path: 'a.md', first: '我可以借你的筆嗎？ Can I ＿＿ your pen? :: borrow' },
+    { id: 'ccccc2', name: '過去進行式 文法', source: '國二上 L2 p.9', path: 'b.md' },
+  ];
+  for (const pick of [true, false]) {
+    for (const existing of [[], words]) {
+      const lines = taskSection(en(pick), english, existing, ['borrow']).split('\n');
+      assert.ok(lines.includes('- 照規則交三段，標記照抄（`<<<全貌>>>`、`<<<架構>>>`、`<<<卡組>>>`）。'));
+      assert.ok(lines.includes(`- 點選填空：${pick ? '要' : '不要'}`));
+      assert.ok(!lines.some(line => line.includes('家長沒勾點選填空') || line.includes('拿不準是不是同一個')));
+      assert.equal(lines.includes(LEAN_LINE), existing.length > 0);
+    }
+  }
+  const lines = taskSection(en(true), english, words, ['borrow']).split('\n');
+  const head = lines.indexOf('- 學生已有的學習目標：');
+  assert.deepEqual(lines.slice(head, head + 3), [
+    '- 學生已有的學習目標：',
+    '  - borrow｜英翻中 aaaaa2、中翻英 bbbbb2｜v. 借入｜國二上 L2',
+    '  - ccccc2 過去進行式 文法｜國二上 L2',
+  ]);
+});
+
+// 施工前的提示雜湊：make 是 null 的（社會的製作、英文的製作，english-three-layer-plugin §1）這次本來就要變。
 const BEFORE = new Map<string, { make: string | null; deepen: string }>([
   ['chinese pick=true ex=0', { make: '511614b7e4a5e83fb37db7f44780662458e3a01d55181d3364ae50d93d51bdaf', deepen: '80128623b95212bb8e79efdda78d0f64bd46ba4d9c5f9af73c32ae72fce94d45' }],
   ['chinese pick=true ex=2', { make: '7be52998d888cb0ab5f433c10dd1bcfe3ed5816987b91d8f4da635474cfbec96', deepen: '80128623b95212bb8e79efdda78d0f64bd46ba4d9c5f9af73c32ae72fce94d45' }],
   ['chinese pick=false ex=0', { make: '3a15696b229b1e90fd1f818a59ab564c74320f10f7451f139b23ef4f2cef7768', deepen: 'c6affd8a7f95cb097739efb37c61c7241edced4c8ea82a90eab927b9365a0a92' }],
   ['chinese pick=false ex=2', { make: '527ed19db76ded1316e0aac29202028c83e856b78b924e952beafe2239053bd6', deepen: 'c6affd8a7f95cb097739efb37c61c7241edced4c8ea82a90eab927b9365a0a92' }],
-  ['english pick=true ex=0', { make: '5ad44e646045a3ddceff90ff76f9c9e1d15e274406b2ba57035b6a7272226213', deepen: 'b70c99dd10fbb36241d9ebdf2483a14bae2cd8e8f4618cee382d0ad00abc45d1' }],
-  ['english pick=true ex=2', { make: '80051023bacd88c992b62ef5c4cd8b216b0aad0eb591b05581480300561f4ce0', deepen: 'b70c99dd10fbb36241d9ebdf2483a14bae2cd8e8f4618cee382d0ad00abc45d1' }],
-  ['english pick=false ex=0', { make: '91ee0eb5b15909148d6312befd3a4ea1b59b2c58b9b3f38e983762ea32de8214', deepen: '977a73b3859fbea9b1119a8d39a0bc6032a14f5c36c779951ed4fe011060c020' }],
-  ['english pick=false ex=2', { make: 'b7d9e221e5c63568f3c78d2487e11084537053a8305b60d31197cc5ed293a8b1', deepen: '977a73b3859fbea9b1119a8d39a0bc6032a14f5c36c779951ed4fe011060c020' }],
+  ['english pick=true ex=0', { make: null, deepen: 'b70c99dd10fbb36241d9ebdf2483a14bae2cd8e8f4618cee382d0ad00abc45d1' }],
+  ['english pick=true ex=2', { make: null, deepen: 'b70c99dd10fbb36241d9ebdf2483a14bae2cd8e8f4618cee382d0ad00abc45d1' }],
+  ['english pick=false ex=0', { make: null, deepen: '977a73b3859fbea9b1119a8d39a0bc6032a14f5c36c779951ed4fe011060c020' }],
+  ['english pick=false ex=2', { make: null, deepen: '977a73b3859fbea9b1119a8d39a0bc6032a14f5c36c779951ed4fe011060c020' }],
   ['science pick=true ex=0', { make: '8ddbc78d860ee23d3833def6c813f451976380df3b179ddd7570b5d13790056b', deepen: 'aab44cb0da12988c60a5804e1f3202c04f96a200e8ae4e747f9796e07eaea570' }],
   ['science pick=true ex=2', { make: '1059a9a2a5725575bc3f06241d1982edb62b596afb3463564deb83370f51f380', deepen: 'aab44cb0da12988c60a5804e1f3202c04f96a200e8ae4e747f9796e07eaea570' }],
   ['science pick=false ex=0', { make: 'ed143b1c6d84c587eab088b10a60244a2ce68bfe13db283d45c9129a2bf01ebc', deepen: '42c913bd48c9417956822f11970f39d1413910ca675b296f394ac87a144396e3' }],
@@ -61,7 +100,7 @@ void test('§5-3 其他四科的製作與加深、社會的加深：提示和施
         const words = subject.subject === '英文' ? ['borrow'] : null;
         const expected = BEFORE.get(`${subject.key} pick=${String(pick)} ex=${String(ex.length)}`)!;
         if (expected.make !== null) assert.equal(buildPrompt(each, subject, rules[subject.key], ex, words).sha256, expected.make, `${subject.key} 製作`);
-        const deepen = buildDeepenPrompt({ form: each, subject: { subject: subject.subject, r3: subject.r3 }, targets: [{ id: 'ccccc2', name: '甲', mastery: 'stable', first: 'Q :: A' }], siblings: [], map: null, gone: [], words }, deepenRulesOf(rules, subject.key));
+        const deepen = buildDeepenPrompt({ form: each, subject: deepenSubjectOf({ subject: subject.subject, r3: subject.r3, deepenR3: subject.deepenR3 }), targets: [{ id: 'ccccc2', name: '甲', mastery: 'stable', first: 'Q :: A' }], siblings: [], map: null, gone: [], words }, deepenRulesOf(rules, subject.key));
         assert.equal(deepen.sha256, expected.deepen, `${subject.key} 加深`);
         seen++;
       }
@@ -152,6 +191,16 @@ void test('§5-2 題數上限：三層核心的科目 6 題（只提示），其
   assert.ok(codes(deck(1, '課文和圖不一致，請附上圖'), false).includes('note-image'));
 });
 
+void test('english-three-layer-plugin §3：英文模組另有的三種備註（AI 補的比較組理由、分不開的組、加深要另一篇）只在英文認', () => {
+  const deck = (note: string): string => ['> [!note] 給家長的備註', `> - ${note}`, '', '- 能說出甲', '    - 出處：p.1', '    - 問題？ :: 答案', ''].join('\n');
+  const kinds = (text: string, subject: string): boolean => check(text, { subject, unit: subject === '英文' ? 'L3' : '3-1', core: true }).issues.some(each => each.code === 'note-kind');
+  for (const note of ['AI 補的比較組 borrow／lend：國中常考、這一課正在學 borrow', 'sorry 和 excuse me 分不開，沒有建比較組，分辨寫在記憶錨點', '需要文法的目標時，請從文法篇再發起加深']) {
+    assert.equal(kinds(deck(note), '英文'), false, note);
+    assert.equal(kinds(deck(note), '社會'), true, `社會不認：${note}`);
+  }
+  assert.equal(kinds(deck('建議另外練習拼字'), '英文'), true, '英文也不寫建議另外練習');
+});
+
 void test('§5-2 存著的工作：科目多記 core、已有目標多記 unit；之前存的沒有這兩欄也讀得回來，寫錯型別的不讀', () => {
   const job = (id: string, subject: Record<string, unknown>, existing: unknown[]) => ({
     id, copiedAt: 'x', copiedMs: 0, form: form(), subject: { key: 'social', label: '社會（國小）', subject: '社會', r3: true, ...subject },
@@ -182,4 +231,22 @@ void test('L2 F1 比較測試工具的檔案來源：社會的任務段從原本
   assert.ok(candidate.text.endsWith(taskSection(form(), social, [])));
   const plain = buildFor({ kind: 'files', commit: 'HEAD', files, task: { pickRules: true, existingRules: 'plugin', threeSections: false, existingList: 'plugin' } }, input);
   assert.ok(plain.text.endsWith(taskSection(form(), { ...social, core: false }, [])));
+});
+
+void test('英文加深照舊單段：快照有地圖照原文當參考、不用段標記（PR #204 L2）；三層的社會照段標記放', () => {
+  const map = { whole: '全貌內容', structure: '架構內容' };
+  const input = (key: string) => {
+    const found = RULE_SUBJECTS.find(each => each.key === key)!;
+    return { form: form({ subject: key }), subject: deepenSubjectOf(found), targets: [{ id: 'ccccc2', name: '甲', mastery: 'stable' as const, first: 'Q :: A' }], siblings: [], map, gone: [], words: null };
+  };
+  const englishPrompt = buildDeepenPrompt(input('english'), []);
+  assert.equal(englishPrompt.parts.at(-1)?.version, '加深 v5');
+  const english = englishPrompt.text;
+  assert.ok(!english.includes('<<<全貌>>>') && !english.includes('<<<架構>>>'));
+  assert.ok(english.includes('全貌：\n全貌內容') && english.includes('架構：\n架構內容') && english.includes('不交地圖、不寫段標記'));
+  assert.ok(!english.includes('最新的學習地圖：無'));
+  const socialPrompt = buildDeepenPrompt(input('social'), []);
+  assert.equal(socialPrompt.parts.at(-1)?.version, '加深 v4');
+  const social = socialPrompt.text;
+  assert.ok(social.includes('<<<全貌>>>') && social.includes('全貌內容'));
 });
