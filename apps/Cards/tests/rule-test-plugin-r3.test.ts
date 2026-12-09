@@ -17,7 +17,7 @@ const config = () => readConfig(`
     加深規則: { commit: HEAD, 檔案: [apps/Cards/docs/card-rules/common.md, apps/Cards/docs/card-rules/english.md] }
 生成: [{ 生成器: claude, 模型: claude-sonnet-5-5, 份數: 2 }]
 評審: [{ 評審: codex, 模型: gpt-6.2-sol }, { 評審: claude, 模型: claude-fable-5-2 }]
-門檻: { 基準: 舊英文, 候選: [外掛], 生成器: [claude], 收益: [{ 指標: 判錯, 至少: 20% }] }
+門檻: { 基準: 舊英文, 候選: [外掛], 生成器: [claude], 收益: [{ 指標: 傷到學習, 至少: 20% }] }
 `);
 
 void test('外掛來源的英文：製作送三層的三份、任務段交三段；加深送通用＋英文 v0.18', () => {
