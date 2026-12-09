@@ -104,9 +104,9 @@ void test('社會的配對與單選先不送（第 1 段再試一次、第 2 段
   assert.ok(!on.includes(SOCIAL_HEAD) && !on.includes('選項：'), on);
   const deepen: DeepenInput = { form: { term: '五上', unit: '2-1', purpose: '平常複習', adjust: '', material: '', pick: true }, subject: { subject: '社會', r3: true }, targets: [], siblings: [], map: null, gone: [], words: null };
   assert.ok(!deepenTask(deepen).includes(SOCIAL_HEAD));
-  // 和國語勾了點選填空的那一段一字不差：沒有照科目多送的。
+  // 和國語（換三層之前，D-265）勾了點選填空的那一段一字不差：沒有照科目多送的。
   const pickPart = (text: string): string => text.slice(text.indexOf('- 家長勾了點選填空：'), text.indexOf('\n- ', text.indexOf('- 家長勾了點選填空：') + 1));
-  assert.equal(pickPart(on), pickPart(taskSection(form({ subject: 'chinese' }), subject('chinese'), [])));
+  assert.equal(pickPart(on), pickPart(taskSection(form({ subject: 'chinese' }), classic('chinese'), [])));
   // 比較測試「點選填空說明：不送」時整段不見。
   const cut = applyTaskOptions(on, { ...PLUGIN_TASK, pickRules: false }, { subject: classic('social'), existing: [] });
   assert.ok(!cut.includes('家長勾了點選填空'), cut);
