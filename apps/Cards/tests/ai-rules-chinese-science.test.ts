@@ -7,7 +7,7 @@ import { buildDeepenPrompt, buildPrompt, deepenRulesOf, deepenSubjectOf, inspect
 import { embedRules } from '../tools/build.mjs';
 
 // 國小國語與國中自然換三層（D-265，tasks/chinese-science-three-layer-plugin.md）。規則的字數與雜湊是字面值，
-// 另外和 HEAD 的 next/ 那一版切到製作送的部分逐字比（模組 v1.0 只改檔頭）。
+// 另外和 838d0d52（施工時的 main）的 next/ 那一版切到製作送的部分逐字比（模組 v1.0 只改檔頭；next/ 之後會繼續改，所以釘住 commit）。
 
 const subjectOf = (key: string) => RULE_SUBJECTS.find(each => each.key === key)!;
 const chinese = subjectOf('chinese'), science = subjectOf('science');
@@ -32,7 +32,7 @@ const chineseReply = [
 ].join('\n');
 
 const repo = resolve(import.meta.dirname, '../../..');
-const atHead = (path: string): string => execFileSync('git', ['show', `HEAD:${path}`], { cwd: repo, encoding: 'utf8' });
+const atBase = (path: string): string => execFileSync('git', ['show', `838d0d52:${path}`], { cwd: repo, encoding: 'utf8' });
 
 void test('§1 國語、自然製作送的三份規則：核心、製作同社會，模組 v1.0 和 next/ 的 v0.1、v0.3 製作送的字相同；加深照舊', async () => {
   const rules = await embedRules();
@@ -44,7 +44,7 @@ void test('§1 國語、自然製作送的三份規則：核心、製作同社�
   assert.deepEqual(rules.science.map(rule => [rule.name, rule.version, rule.text.length, rule.sha256]), [...shared, ['國中自然', 'v1.0', 2254, '278d639870a04613f6df9a6a3349ac3b5819343f3d81388fa98d34c243462369']]);
   for (const [key, next] of [['chinese', 'elementary-chinese'], ['science', 'science']] as const) {
     const path = `apps/Cards/docs/card-rules/next/${next}.md`;
-    assert.equal(rules[key][2].text, ruleText(atHead(path), { path, marker: true }), `${key} 和 ${path} 製作送的字`);
+    assert.equal(rules[key][2].text, ruleText(atBase(path), { path, marker: true }), `${key} 和 ${path} 製作送的字`);
     assert.ok(!rules[key][2].text.includes('以下只在'), `${key} 加深與錯題分析的段不送`);
   }
   // 國語的多音字點選（D-230 第 4 點）留在模組裡。
