@@ -1,5 +1,5 @@
 import { codeKey, nameIds, parseDeck, pickWord, readTerm, termKey } from '../deck/index.ts';
-import { blocksOf, check, fenceCloses } from './check.ts';
+import { blocksOf, calloutHead, check, fenceCloses } from './check.ts';
 import type { CheckResult } from './check.ts';
 import { titlePrefix, unitCode } from './prompt.ts';
 import type { CardForm, PromptSubject } from './prompt.ts';
@@ -154,7 +154,7 @@ export interface Piece { title: string | null; line: number | null; name: string
  * 拆篇（§4）：篇名行只認卡組段裡最外層、獨立的段落，整行等於篇名開頭，或它加一個空白再加篇名（用表單的值比，不猜）。
  * 疑似篇名（認得的年級學期接著科目、空白、單元編號）和表單不同、寫成標題，都是錯誤。第一個篇名行前面只有給家長的備註時併進第一篇。
  */
-export function splitReply(normalized: Normalized, segments: Segments, form: CardForm, subject: PromptSubject): { pieces: Piece[]; errors: ReplyIssue[] } {
+export function splitReply(normalized: Normalized, segments: Segments, form: CardForm, subject: PromptSubject): { pieces: Piece[]; errors: ReplyIssue[]; hints: ReplyIssue[] } {
   const { lines, raw } = normalized;
   const errors: ReplyIssue[] = [];
   const prefix = titlePrefix(form, subject);
@@ -199,11 +199,70 @@ export function splitReply(normalized: Normalized, segments: Segments, form: Car
       pieces.push({ title, line, name: safeFileName(title), lines: [...head, ...own] });
     });
   }
-  for (const piece of pieces) {
+  const { kept, hints } = mergeExistingOnly(pieces, lines, raw);
+  for (const piece of kept) {
     const text = piece.lines.map(no => lines[no]).join('\n');
     if (!parseDeck(text).targets.length) errors.push({ line: piece.line === null ? 0 : raw[piece.line], message: `${piece.title === null ? '這一篇' : `「${piece.title}」`}沒有任何學習目標` });
   }
-  return { pieces, errors };
+  return { pieces: kept, errors, hints };
+}
+
+const EXISTING_BOX = '加進已有的學習目標';
+const hasTargets = (piece: Piece, lines: readonly string[]): boolean => parseDeck(piece.lines.map(no => lines[no]).join('\n')).targets.length > 0;
+const isBlank = (lines: readonly string[], no: number): boolean => lines[no].trim() === '';
+
+/**
+ * 只有加題的一篇（tasks/existing-only-piece.md §1）：沒有新目標，除了空行與小標題只有「加進已有的學習目標」框（一塊裡每個框的標題都是它）。
+ * 是的話回傳要搬的行（去掉頭尾的空行），不是就 null。備註、候選是寫給那一篇的，不搬。
+ */
+function existingOnly(piece: Piece, lines: readonly string[]): number[] | null {
+  if (piece.title === null || hasTargets(piece, lines)) return null;
+  let boxes = 0;
+  for (const block of blocksOf(piece.lines.map(no => ({ no, raw: lines[no] })))) {
+    if (block.kind === 'blank' || block.kind === 'heading') continue;
+    if (block.kind !== 'callout' || calloutHead(block.body[0].raw)?.title !== EXISTING_BOX) return null;
+    if (block.body.some(line => { const head = calloutHead(line.raw); return head !== null && head.title !== EXISTING_BOX; })) return null;
+    boxes++;
+  }
+  if (!boxes) return null;
+  const first = piece.lines.findIndex(no => !isBlank(lines, no)), last = piece.lines.findLastIndex(no => !isBlank(lines, no));
+  return piece.lines.slice(first, last + 1);
+}
+
+/**
+ * 只有加題的一篇併進前面最近一篇有目標的（在最前面就併進後面最近的），放在那一篇的候選卡片框之前、沒有候選就接在最後，照回覆裡的順序；
+ * 加題照 ID 加進原本的卡組，存在哪一篇都一樣（tasks/existing-only-piece.md §1）。框和前後的內容之間一定隔一個空行（借回覆裡任一個空行的行號），
+ * 回覆裡一個空行都沒有時不併，照舊擋。
+ */
+function mergeExistingOnly(pieces: readonly Piece[], lines: readonly string[], raw: readonly number[]): { kept: Piece[]; hints: ReplyIssue[] } {
+  const hints: ReplyIssue[] = [];
+  const spacer = lines.findIndex(line => line.trim() === '');
+  const real = pieces.map(piece => hasTargets(piece, lines));
+  const moves = new Map<number, number[][]>();
+  const gone = new Set<number>();
+  pieces.forEach((piece, i) => {
+    const chunk = spacer < 0 || real[i] ? null : existingOnly(piece, lines);
+    if (chunk === null) return;
+    const before = real.slice(0, i).lastIndexOf(true);
+    const to = before >= 0 ? before : real.indexOf(true, i + 1);
+    if (to < 0) return;
+    moves.set(to, [...moves.get(to) ?? [], chunk]);
+    gone.add(i);
+    hints.push({ line: raw[piece.line!], message: `「${piece.title!}」只有加進已有的學習目標：併進「${pieces[to].title!}」一起存（這些題目照 ID 加進原本的卡組，存在哪一篇都一樣）` });
+  });
+  const kept = pieces.flatMap((piece, i): Piece[] => {
+    if (gone.has(i)) return [];
+    const chunks = moves.get(i);
+    if (!chunks) return [piece];
+    const candidate = blocksOf(piece.lines.map(no => ({ no, raw: lines[no] }))).find(block => block.kind === 'callout' && calloutHead(block.body[0].raw)?.title === '候選卡片');
+    const at = candidate ? piece.lines.indexOf(candidate.line) : piece.lines.length;
+    const merged = piece.lines.slice(0, at);
+    const separate = (): void => { if (merged.length && !isBlank(lines, merged[merged.length - 1])) merged.push(spacer); };
+    for (const chunk of chunks) { separate(); merged.push(...chunk); }
+    if (at < piece.lines.length) { separate(); merged.push(...piece.lines.slice(at)); }
+    return [{ ...piece, lines: merged }];
+  });
+  return { kept, hints };
 }
 
 /** 這一篇的文字（整理後的行，照順序）與它的第 i 行（從 0 算）在原文的行號。 */

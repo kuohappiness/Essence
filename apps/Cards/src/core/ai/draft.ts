@@ -69,6 +69,7 @@ export function inspectReply(reply: string, form: CardForm, subject: PromptSubje
   if (!segments.errors.length) {
     const split = splitReply(normalized, segments, form, subject);
     errors.push(...split.errors);
+    hints.push(...split.hints);
     for (const piece of split.pieces) {
       const { text, rawLine } = pieceText(normalized, piece);
       const checked = checkPiece(text, rawLine, subject, form);
