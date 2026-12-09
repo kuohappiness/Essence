@@ -13,11 +13,11 @@ v1 開發中（2026-10-20 開始寫程式）。開工只讀這一節；還沒開
 | 國小國語預設 | 實作中 | 三層的國語模組 v0.1 草稿已寫（[討論稿](<Claude Codex Discussion/2026-11-29-elementary-chinese-module.md>)），等國語下一次段考的考卷和現行比；跑跨課比對（翰林五上 L9 的新舊兩版對照已做，[試用紀錄](card-rules/trials.md) 2026-11-25）；v0.11 的多音字與 v0.12 跟著外掛 0.7.0 上線（[任務說明](tasks/polyphone-pick.md)） | 使用者、Claude | [預設草稿](card-rules/elementary-chinese.md) |
 | 入口與目錄 | 討論中 | 決定第三批（管理模式）要不要進 v1 | 使用者 | [四批](plans/entry-and-catalog.md) |
 | 英文的學習地圖與預設 | 待實機 | 下一次 iPhone 實機測試看換行、句首大寫與朗讀；外掛的英文製作改送三層的 [english-v1.md](card-rules/english-v1.md)，這一份只給英文的加深 | 實機 | [英文預設](card-rules/english.md) |
+| 英文換三層的外掛程式 | 待實機 | 程式已合併（PR #204、#205）；剩 §4 第 5 點（U3 三層原稿跑 `check`）與 §5（Obsidian 實存草稿、契約查核、iPhone 併 0.7.0），都要使用者電腦或手機 | 實機 | [任務說明](tasks/english-three-layer-plugin.md) |
 | 自家孩子的提早試用 | 實作中 | 用 AI 製卡做 Unit 4～6 的卡組；12 月 2 日起開始算數字 | 使用者、Claude | [計畫](plans/early-trial.md) |
 | 家長的手機也能製卡與啟用 | 實作中 | 第一步（手機製卡、存成草稿）L2 四輪審完（[報告](<Claude Codex Discussion/2026-11-24-phone-cards-l2.md>)），使用者同意第四輪的 P1 記成限制並合併；開關文字使用者 2026-11-25 同意（「在這台裝置製卡」）；iPhone 實機測試在提早試用之後；第二步（手機啟用）另開；格式查核已做（[回報](<Claude Codex Discussion/2026-11-24-phone-cards-format-review.md>)，第二步開工前再查一次 §3） | 使用者 | [任務說明](tasks/phone-cards.md) |
 | 驗證卡片評估機制（先確定 AI 評審判得出好卡片，才比規則） | 實作中 | Codex 補跑完，Fable 與 Codex 合起來第 2 層仍沒過、判錯也沒過（§6-5）；判錯改成只報告（D-264），比較測試工具照改；第 3 層等孩子的複習紀錄 | Claude | [討論稿](<Claude Codex Discussion/2026-11-27-validate-evaluation.md>) |
 | 找出學習目標過多的規則來源 | 實作中 | 英文 v0.10（§6-4）合併後，下一次用最新規則產 U3 時看 R24、R37、R98、R61 四列有沒有回來；這一串的規則修改到此為止 | Claude | [討論稿](<Claude Codex Discussion/2026-11-30-target-count-sources.md>) |
-| 一課製卡的輸出減半（拆段＋單字段用便宜模型；使用者 2026-12-09 要做完才上 0.7.0） | 實作中 | §5 第 1 步的英文換三層程式（換英文 v0.10）；§4 的 A（讀第 2 步明細）要使用者電腦，連上後做 | Claude | [討論稿](<Claude Codex Discussion/2026-12-09-halve-lesson-output.md>) |
 | 北極星的評估工具（什麼才能判斷製卡系統對準北極星） | 討論中 | 12-21 起使用者把手機給孩子做一次 U3 抽測（§6，手機頁已做好，01-04 前）；做完 Claude 讀結果，和 U3 的紀錄與 §5 的指標表對照 | 使用者 | [討論稿](<Claude Codex Discussion/2026-11-29-north-star-evaluation.md>) |
 | 打字卡答錯時存孩子打的字（D-256：第 1 步拼錯時紀錄多存原字） | 待實機 | 跟著下一版上線；iPhone 實機見技術債「補測：打字卡 `input` 的 iPhone 實機」 | 實機 | [任務說明](tasks/typed-wrong-input.md) |
 | 預覽畫面的單張卡回饋（D-246：家長或開發者在預覽留可以用／要改／不要這張與一句話） | 待實機 | 程式已合併（PR #122，2026-11-29，`e69027c1`）；iPhone 實機併進下一次 iPhone 實機測試（技術債「補測：預覽回饋的 iPhone 實機」） | 實機 | [任務說明](tasks/card-feedback.md) |
@@ -70,6 +70,7 @@ flowchart LR
 
 | 日期 | 工作 |
 |---|---|
+| 2026-12-10 | **一課製卡的輸出減半（拆段＋單字段用便宜模型；使用者 2026-12-09 要做完才上 0.7.0）**：英文換三層的外掛程式已合併（PR #204、#205）；量測拆段沒省到，使用者 2026-12-10 選停下、0.7.0 不等它（§8）（已結案，[入口](<Claude Codex Discussion/2026-12-09-halve-lesson-output.md>)） |
 | 2026-12-09 | **優化三層製卡架構（找出問題、升版）**：英文製卡維持 Sonnet 5.5 high（§5-6）、英文直接換三層（D-263）；沒做完的轉進 backlog（§7）（已結案，[入口](<Claude Codex Discussion/2026-11-28-three-layer-optimize.md>)） |
 | 2026-11-29 | **直接呼叫 AI 的輸出上限（照模型、碰到上限接著要）**：直接製作的輸出上限照模型目錄，碰到上限自動接著要、從頭重寫的擋下（PR #129，使用者 2026-11-29 同意合併）；真的服務的補測記在 backlog 技術債（已合併，[入口](tasks/ai-direct-continue.md)） |
 | 2026-11-28 | **Cards 直接呼叫 AI 製卡（設定頁、直接製作、加深）**：三批都合併了（第 1 批 PR #78、第 2 批 PR #83、第 3 批 PR #99，`main` 的 `076d4324`）；iPhone 上的樣子記在 backlog 的補測，併進下一次 iPhone 實機測試（已合併，[入口](tasks/ai-direct.md)） |
