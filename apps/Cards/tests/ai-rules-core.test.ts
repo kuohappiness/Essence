@@ -28,7 +28,7 @@ void test('english-three-layer-plugin §1 英文製作送的三份規則：核�
   assert.deepEqual(rules.english.map(rule => [rule.name, rule.version, rule.text.length, rule.sha256]), [
     ['共用核心', 'v1.0', 6807, '523b6b62588afe2f6674c569029bfff24d27ff34d89728fdb3e3d67179bcfbae'],
     ['製作', 'v1.0', 2781, '84311308cfc76c10a2bceffa07d5456ca7f0e906d3f686ed41a9bf26efe7de22'],
-    ['英文', 'v1.1', 13202, 'fa0ff6dbd8f7cf6e36e52dc5fa64d58ec9682f8bf8bd61dbef8e2fcf38ae51b3'],
+    ['英文', 'v1.1', 13259, 'bbd2b3b1b3717219bb926681a4905ac7718ea0ff3b841a5830f4fb9f155503e0'],
   ]);
   assert.ok(!rules.english[2].text.includes('以下只在'), '加深與錯題分析兩段不送');
   assert.deepEqual(rules['english/加深'].map(rule => `${rule.name} ${rule.version}`), ['通用 v0.16', '英文 v0.18']);
