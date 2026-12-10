@@ -32,7 +32,7 @@ async function repo(t: test.TestContext) {
     git(['commit', '-q', '-m', 'x'], date);
   };
   const tool = (name: string, ...args: string[]) => spawnSync(process.execPath, [join(TOOLS, name), ...args], { cwd: root, env, encoding: 'utf8' });
-  return { root, put, commit, tool };
+  return { root, env, put, commit, tool };
 }
 
 void test('成長包 section.mjs：找得到標題時印那一節與行號；程式碼裡的 # 不算；找不到時列出全部標題、exit 1（驗收第 8 項）', async t => {
@@ -61,8 +61,8 @@ const EXPECTED_BOTTOM = ['', '## 更早的已完成', '', '手寫的舊列，工
 const SETUP_ROW = '| 2026-01-10 | **初始設定**：三步設定做完（已合併，[入口](tasks/c-setup.md)） |';
 
 void test('成長包 status-board.mjs：三種狀態各進對的一節，相對連結改成從 roadmap 出發；〈已完成〉的日期第一次產生後沿用，跨日 commit、淺層 clone 都不變；--check 對不上時失敗（驗收第 8 項）', async t => {
-  const { root, put, commit, tool } = await repo(t);
-  const { main } = await import(join(TOOLS, 'status-board.mjs')) as { main: (args: string[], root: string, today?: string) => number };
+  const { root, env, put, commit, tool } = await repo(t);
+  const { main } = await import(pathToFileURL(join(TOOLS, 'status-board.mjs')).href) as { main: (args: string[], root: string, today?: string) => number };
   const errors = t.mock.method(console, 'error', () => {});
   t.mock.method(console, 'log', () => {});
   const roadmap = () => readFile(join(root, 'docs/roadmap.md'), 'utf8');
@@ -101,7 +101,8 @@ void test('成長包 status-board.mjs：三種狀態各進對的一節，相對�
 
   // 淺層 clone（CI 的 actions/checkout 預設深度 1）也通過，因為日期不從 git 歷史來。
   const shallow = join(root, 'shallow');
-  execFileSync('git', ['clone', '-q', '--depth', '1', pathToFileURL(root).href, shallow], { stdio: 'ignore' });
+  // 用測試自己的 git 設定 clone：使用者的全域設定（例如 Windows 的 core.autocrlf=true）會把檔案取出成 CRLF。
+  execFileSync('git', ['clone', '-q', '--depth', '1', pathToFileURL(root).href, shallow], { env, stdio: 'ignore' });
   const cloned = spawnSync(process.execPath, [join(TOOLS, 'status-board.mjs'), '--check'], { cwd: shallow, encoding: 'utf8' });
   assert.equal(cloned.status, 0, cloned.stderr);
   assert.equal(tool('status-board.mjs', '--check').status, 0, '從命令列跑也通過');

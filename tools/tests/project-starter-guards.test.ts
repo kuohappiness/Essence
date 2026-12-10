@@ -47,6 +47,8 @@ async function project(t: test.TestContext) {
   const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=StarterTest', '-c', 'user.email=test@example.invalid', ...args], { cwd: root, env, encoding: 'utf8' });
   git('init', '-q', '-b', 'main');
   git('add', '--', ...TOP);
+  // Windows 的 git 預設 core.fileMode=false，add 進來的 hook 是 100644；照使用者在 Windows 會做的補上執行權限，其他斷言照樣驗。
+  if (process.platform === 'win32') git('update-index', '--chmod=+x', '--', '.githooks/pre-commit');
   const check = (...args: string[]) => spawnSync(process.execPath, ['tools/check.mjs', ...args], { cwd: root, env, encoding: 'utf8' });
   return { base, root, env, git, check };
 }
@@ -229,7 +231,7 @@ void test('模板：擋危險 git 指令的 hook 和 Essence 那支的判斷一�
   assert.equal(matcher(join(FILES, 'dot-claude/settings.json')), matcher(join(REPO, '.claude/settings.json')));
 });
 
-void test('模板：雲端開場只在雲端跑；--setup-script 把 hook 接到使用者設定，重跑結果一樣；出錯照樣結束在 0', async t => {
+void test('模板：雲端開場只在雲端跑；--setup-script 把 hook 接到使用者設定，重跑結果一樣；出錯照樣結束在 0', { skip: process.platform === 'win32' && '雲端開場只在雲端（Linux）跑；Windows 的路徑有反斜線，cloud-setup 照設計不接 hook' }, async t => {
   const { base, root, env } = await project(t);
   const hook = join(root, '.claude/hooks/cloud-setup.mjs');
   const start = (args: string[], extra: NodeJS.ProcessEnv) => spawnSync(process.execPath, [hook, ...args], { cwd: root, env: { ...env, ...extra }, encoding: 'utf8' });
