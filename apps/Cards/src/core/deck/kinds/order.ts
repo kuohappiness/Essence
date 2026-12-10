@@ -289,11 +289,13 @@ function capitalNames(targets: readonly Target[]): Set<string> {
   return names;
 }
 
-/** 句首那塊要不要照小寫出：第一個字開頭大寫，又不是 I（含 I'm）、兩個字母以上全大寫、一律大寫的字或卡組裡句中也大寫的字。 */
+/** 句首那塊要不要照小寫出：第一個字開頭大寫，又不是 I（含 I'm）、兩個字母以上全大寫（含 U.S. 這種帶句點的縮寫）、一律大寫的字或卡組裡句中也大寫的字。 */
 function lowersHead(block: string, names: ReadonlySet<string>): boolean {
   const word = /^\p{L}[\p{L}'’-]*/u.exec(block)?.[0];
   if (!word || !/^\p{Lu}/u.test(word)) return false;
   if (word === 'I' || /^I['’]/u.test(word)) return false;
+  // 帶句點的縮寫（U.S.、U.K.）也算全大寫（GitHub 上的 Codex 審查）。
+  if (/^(?:\p{Lu}\.){2,}/u.test(block)) return false;
   const bare = word.replace(/['’].*$/u, '');
   if (bare.length >= 2 && bare === bare.toUpperCase()) return false;
   return !ALWAYS_CAPITAL.has(bare) && !names.has(bare);

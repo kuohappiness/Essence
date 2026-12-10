@@ -30,6 +30,8 @@ void test('保留大寫：I、全大寫、星期與月份、稱謂、卡組裡�
   assert.equal(head("I'm"), "I'm");
   assert.equal(head('I'), 'I');
   assert.equal(head('TV'), 'TV');
+  assert.equal(head('U.S. citizens'), 'U.S. citizens', '帶句點的縮寫');
+  assert.equal(head('U.K.'), 'U.K.');
   assert.equal(head('A boy'), 'a boy', '一個字母的 A 不算全大寫');
   assert.equal(head('Monday'), 'Monday');
   assert.equal(head('Mr. Lin'), 'Mr. Lin');
