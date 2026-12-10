@@ -56,12 +56,16 @@ const CORE: readonly RuleFile[] = [
 const COMMON: RuleFile = { path: 'apps/Cards/docs/card-rules/common.md', name: '通用', version: 'v0.16', marker: true };
 
 export const RULE_SUBJECTS: readonly RuleSubject[] = [
-  { key: 'chinese', label: '國語（國小）', subject: '國語', r3: true, supplement: true, pick: true, core: false, files: [...R3, { path: 'apps/Cards/docs/card-rules/elementary-chinese.md', name: '國小國語', version: 'v0.12', marker: true }] },
+  // 國語、自然換三層（D-265，tasks/chinese-science-three-layer-plugin.md）：加深照舊送 R3＋現行（D-228 第 3 點）。
+  { key: 'chinese', label: '國語（國小）', subject: '國語', r3: true, supplement: true, pick: true, core: true,
+    files: [...CORE, { path: 'apps/Cards/docs/card-rules/elementary-chinese-v1.md', name: '國小國語', version: 'v1.0', marker: true }],
+    deepen: [...R3, { path: 'apps/Cards/docs/card-rules/elementary-chinese.md', name: '國小國語', version: 'v0.12', marker: true }] },
   // 英文換三層（D-263，tasks/english-three-layer-plugin.md §1）：加深照舊送通用＋英文 v0.18（D-228 第 3 點）。
   { key: 'english', label: '英文（國中）', subject: '英文', r3: true, supplement: false, pick: true, core: true,
-    files: [...CORE, { path: 'apps/Cards/docs/card-rules/english-v1.md', name: '英文', version: 'v1.0', marker: true }],
+    files: [...CORE, { path: 'apps/Cards/docs/card-rules/english-v1.md', name: '英文', version: 'v1.1', marker: true }],
     deepen: [COMMON, { path: 'apps/Cards/docs/card-rules/english.md', name: '英文', version: 'v0.18', marker: true }], deepenR3: false },
-  { key: 'science', label: '自然', subject: '自然', r3: true, supplement: true, pick: false, core: false, files: R3 },
+  { key: 'science', label: '自然', subject: '自然', r3: true, supplement: true, pick: false, core: true,
+    files: [...CORE, { path: 'apps/Cards/docs/card-rules/science-v1.md', name: '國中自然', version: 'v1.0', marker: true }], deepen: R3 },
   { key: 'social', label: '社會（國小）', subject: '社會', r3: true, supplement: true, pick: false, core: true,
     files: [...CORE, { path: 'apps/Cards/docs/card-rules/elementary-social.md', name: '國小社會', version: 'v1.0', marker: true }],
     deepen: [...R3, { path: 'apps/Cards/docs/card-rules/elementary-social-v0.9.md', name: '國小社會', version: 'v0.9', marker: true }] },

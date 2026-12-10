@@ -44,16 +44,20 @@ void test('§1 表：五科全開（§0），規則照表的順序；card-rules 
   assert.deepEqual(RULE_SUBJECTS.map(subject => subject.label), ['國語（國小）', '英文（國中）', '自然', '社會（國小）', '其他']);
   const r3 = ['格式', '短規則', '判斷邊界', '五步'];
   assert.deepEqual(Object.fromEntries(RULE_SUBJECTS.map(subject => [subject.key, subject.files.map(file => `${file.name} ${file.version}`)])), {
-    chinese: [...r3.map(name => name + ' R3 第二輪'), '國小國語 v0.12'],
-    english: ['共用核心 v1.0', '製作 v1.0', '英文 v1.0'],
-    science: r3.map(name => name + ' R3 第二輪'),
+    chinese: ['共用核心 v1.0', '製作 v1.0', '國小國語 v1.0'],
+    english: ['共用核心 v1.0', '製作 v1.0', '英文 v1.1'],
+    science: ['共用核心 v1.0', '製作 v1.0', '國中自然 v1.0'],
     general: ['通用 v0.16', '一般知識 v0.5'],
     social: ['共用核心 v1.0', '製作 v1.0', '國小社會 v1.0'],
   });
-  // 加深另寫規則的是三層的科目（D-259、D-263：加深照舊，D-228 第 3 點）。
-  assert.deepEqual(RULE_SUBJECTS.filter(subject => subject.deepen).map(subject => [subject.key, subject.deepen!.map(file => `${file.name} ${file.version}`)]),
-    [['english', ['通用 v0.16', '英文 v0.18']], ['social', [...r3.map(name => name + ' R3 第二輪'), '國小社會 v0.9']]]);
-  assert.deepEqual(RULE_SUBJECTS.filter(subject => subject.core).map(subject => subject.key), ['english', 'social']);
+  // 加深另寫規則的是三層的科目（D-259、D-263、D-265：加深照舊，D-228 第 3 點）。
+  assert.deepEqual(RULE_SUBJECTS.filter(subject => subject.deepen).map(subject => [subject.key, subject.deepen!.map(file => `${file.name} ${file.version}`)]), [
+    ['chinese', [...r3.map(name => name + ' R3 第二輪'), '國小國語 v0.12']],
+    ['english', ['通用 v0.16', '英文 v0.18']],
+    ['science', r3.map(name => name + ' R3 第二輪')],
+    ['social', [...r3.map(name => name + ' R3 第二輪'), '國小社會 v0.9']],
+  ]);
+  assert.deepEqual(RULE_SUBJECTS.filter(subject => subject.core).map(subject => subject.key), ['chinese', 'english', 'science', 'social']);
   // 只挑 Cards 的製卡規則（R3 的實驗檔整份送、沒有標記）；挑不到時這一段會默默跳過，所以先確認有挑到。
   const marked = ruleFiles().filter(path => path.startsWith('apps/Cards/docs/card-rules/'));
   assert.ok(marked.length > 0, '一份 card-rules 都沒挑到');
@@ -62,7 +66,7 @@ void test('§1 表：五科全開（§0），規則照表的順序；card-rules 
     assert.equal(text.split(RULE_MARKER).length - 1, 1, path + ' 的標記');
   }
   const rules = await embedRules();
-  assert.deepEqual(Object.keys(rules), ['chinese', 'english', 'english/加深', 'science', 'social', 'social/加深', 'general']);
+  assert.deepEqual(Object.keys(rules), ['chinese', 'chinese/加深', 'english', 'english/加深', 'science', 'science/加深', 'social', 'social/加深', 'general']);
   assert.deepEqual(rules['social/加深'].map(rule => rule.name), RULE_SUBJECTS.find(subject => subject.key === 'social')!.deepen!.map(file => file.name));
   for (const subject of RULE_SUBJECTS) {
     assert.deepEqual(rules[subject.key].map(rule => rule.name), subject.files.map(file => file.name));
@@ -79,7 +83,7 @@ void test('§1 表：五科全開（§0），規則照表的順序；card-rules 
 void test('§1 建置：表上的檔讀不到就失敗，說出是哪一份', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'essence-rules-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
-  await assert.rejects(embedRules(dir), /AI 製卡的規則檔讀不到：experiments\/t4\/arch\/第二輪\/格式\.md/);
+  await assert.rejects(embedRules(dir), /AI 製卡的規則檔讀不到：apps\/Cards\/docs\/card-rules\/core\.md/);
 });
 
 void test('D-208 第二步 §A5 規則檔的基準和 Cards 的根分開：預設是 repo 的根，buildPlugin 的 rulesRoot 可以另外指定', async t => {
@@ -111,8 +115,9 @@ void test('建置擋還沒嵌的切換（PR #204 L2）：規則檔有「點選�
     await add(chinese, '<!-- 以下只在點選填空不要時送 --> ');
     await assert.rejects(embedRules(tmp), /沒勾點選填空時送的不同/);
     await copyFile(join(repo, chinese), join(tmp, chinese));
-    const science = RULE_SUBJECTS.find(each => each.key === 'science')!.files.at(-1)!.path;
-    await add(science, '<!-- 以下只在加深時送 -->');
+    // 國語、自然換三層後（D-265）沒另寫加深的只剩「其他」。
+    const general = RULE_SUBJECTS.find(each => each.key === 'general')!.files.at(-1)!.path;
+    await add(general, '<!-- 以下只在加深時送 -->');
     await assert.rejects(embedRules(tmp), /加深時送的和製作不同/);
   } finally { await rm(tmp, { recursive: true, force: true }); }
 });

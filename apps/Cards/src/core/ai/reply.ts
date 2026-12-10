@@ -5,7 +5,8 @@ import { titlePrefix, unitCode } from './prompt.ts';
 import type { CardForm, PromptSubject } from './prompt.ts';
 
 // 貼回與檢查（tasks/ai-cards-mvp.md §4）：整理（只改包裝）→ 分段與結束標記 → 拆篇 → 每一篇檢查。
-// 回報的行號一律是貼上的原文的行（從 1 算）：整理不增減中間的行，只拿掉最外層圍欄那兩行與它們外面的空行，以及 `<<<完>>>` 後面的圍欄與引用標記。
+// 回報的行號一律是貼上的原文的行（從 1 算）：整理只拿掉最外層圍欄那兩行與它們外面的空行，以及 `<<<完>>>` 後面的圍欄與引用標記；
+// 拆篇前只在黏住的篇名行與引言框前面補空行（unglue），補的行照下一行的行號。
 
 /** 擋住（不能存）或提示（可以存）的一項；line 是原文的第幾行（從 1 算），0 是整段；quote 是那一行的原文（縮短過，給家長找）。 */
 export interface ReplyIssue { line: number; message: string; quote?: string }
@@ -35,6 +36,7 @@ const tailJunk = (line: string): boolean => /^(?:`{3,}|~{3,})?$/.test(line.repla
  * 裡面較短的圍欄不動。裡面有一樣長、可以當成結束的圍欄時，不算被一對包起來（CommonMark 會在那裡結束），不拿。
  * `<<<完>>>` 後面只剩程式碼區塊的結尾符號與引用標記時拿掉（真人測試 2026-11-08：Gemini 在框的結尾符號後面接 `[cite: …]`，
  * 框沒收好，按程式碼區塊的「複製」會連那一行一起複製）；拿掉的結尾符號照樣和開頭的圍欄配成一對。
+ * 框收在 `<<<完>>>` 的前一行、`<<<完>>>` 落在框外時，照它在框裡讀（拿掉那個結尾符號）。
  */
 export function normalizeReply(text: string): Normalized {
   let lines = text.replace(/^\uFEFF/, '').split(/\r\n|\n|\r/);
@@ -58,6 +60,12 @@ export function normalizeReply(text: string): Normalized {
   if (!open) return { lines, raw };
   const plain = (to: number): boolean => !lines.slice(first + 1, to).some(line => fenceCloses(line, open[1]));
   if (closing !== null && pairs && lines.length === from + end!.at + 1) return { lines: lines.slice(first + 1), raw: raw.slice(first + 1) };
+  // 框先收、`<<<完>>>` 寫在框外的下一行（三層小樣本 2026-12-10：接著要的那一段這樣收尾）：照 `<<<完>>>` 在框裡讀，拿掉那個結尾符號。
+  let before = last - 1;
+  while (before > first && lines[before].trim() === '') before--;
+  if (lines[last]?.trim() === `<<<${END}>>>` && before > first && fenceCloses(lines[before], open[1]) && plain(before)) {
+    return { lines: [...lines.slice(first + 1, before), lines[last]], raw: [...raw.slice(first + 1, before), raw[last]] };
+  }
   if (last > first && fenceCloses(lines[last], open[1]) && plain(last)) return { lines: lines.slice(first + 1, last), raw: raw.slice(first + 1, last) };
   return { lines, raw };
 }
@@ -263,6 +271,42 @@ function mergeExistingOnly(pieces: readonly Piece[], lines: readonly string[], r
     return [{ ...piece, lines: merged }];
   });
   return { kept, hints };
+}
+
+/** 黏住的引言框標題行：`>` 前最多三個空格、後面最多一個空格（不是 Tab）就是 `[!`（calloutHead 的嚴格版）。 */
+const GLUED_HEAD = /^ {0,3}> ?\[![^\]]+\]/;
+
+/**
+ * 黏住的篇名行與引言框（Codex 契約查核 2026-12-10 F1、F2）：卡組段裡，頂格的篇名行緊接在清單後面（中間沒有空行）時被讀成上一項的接續，
+ * 兩篇悄悄存成一篇；引言框的標題行緊接在另一個框後面時兩個框併成一個，候選變成加進已有。這兩種在那一行前面補一個空行，照分開的寫法讀、存。
+ * 篇名照 splitReply 的認法（整行等於篇名開頭，或它加一個空白再加篇名）；程式碼區塊裡的（包括框裡的程式碼區塊）不算。補的空行在原文的行號照它下一行，其他行的行號不變。
+ */
+export function unglue(normalized: Normalized, segments: Segments, form: CardForm, subject: PromptSubject): { normalized: Normalized; segments: Segments } {
+  const { lines, raw } = normalized;
+  const prefix = titlePrefix(form, subject);
+  const range = lines.slice(segments.start, segments.end).map((text, i) => ({ no: segments.start + i, raw: text }));
+  const before = new Set<number>();
+  for (const block of blocksOf(range)) {
+    if (block.kind === 'cont' && prefix !== null && /^\S/.test(lines[block.line])) {
+      const text = collapse(lines[block.line]);
+      if (text === prefix || text.startsWith(prefix + ' ')) before.add(block.line);
+    }
+    if (block.kind !== 'callout') continue;
+    // 框裡的內容照 check 的讀法（拿掉 `>` 再切區塊），第一行也算（它可能就開了程式碼區塊）：程式碼區塊裡示範的標題行是內容，不拆
+    // （PR #217 GitHub Codex P2、L2 R1）。只拆 `>` 後面最多一個空格就接 `[!` 的行：縮排的（清單項目那一行開的程式碼區塊裡）不算。
+    const inner = block.body.map(line => ({ no: line.no, raw: line.raw.replace(/^\s{0,3}> ?/, '') }));
+    for (const each of blocksOf(inner)) {
+      if (each.line !== block.body[0].no && (each.kind === 'para' || each.kind === 'cont') && GLUED_HEAD.test(lines[each.line])) before.add(each.line);
+    }
+  }
+  if (!before.size) return { normalized, segments };
+  const out: Normalized = { lines: [], raw: [] };
+  lines.forEach((line, i) => {
+    if (before.has(i)) { out.lines.push(''); out.raw.push(raw[i]); }
+    out.lines.push(line);
+    out.raw.push(raw[i]);
+  });
+  return { normalized: out, segments: { ...segments, end: segments.end + before.size } };
 }
 
 /** 這一篇的文字（整理後的行，照順序）與它的第 i 行（從 0 算）在原文的行號。 */

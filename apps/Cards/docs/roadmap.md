@@ -10,11 +10,11 @@ v1 開發中（2026-10-20 開始寫程式）。開工只讀這一節；還沒開
 
 | 工作 | 狀態 | 下一步 | 等誰 | 入口 |
 |---|---|---|---|---|
-| 國小國語預設 | 實作中 | 三層的國語模組 v0.1 草稿已寫（[討論稿](<Claude Codex Discussion/2026-11-29-elementary-chinese-module.md>)），等國語下一次段考的考卷和現行比；跑跨課比對（翰林五上 L9 的新舊兩版對照已做，[試用紀錄](card-rules/trials.md) 2026-11-25）；v0.11 的多音字與 v0.12 跟著外掛 0.7.0 上線（[任務說明](tasks/polyphone-pick.md)） | 使用者、Claude | [預設草稿](card-rules/elementary-chinese.md) |
+| 國小國語預設 | 待實機 | 外掛的國語製作改送三層的 [elementary-chinese-v1.md](card-rules/elementary-chinese-v1.md)（[D-265](../../../docs/decisions.md#d-265-國小國語與國中自然也不再比現行直接換成三層)），這一份只給國語的加深；v0.11 的多音字與 v0.12 跟著外掛 0.7.0 上線，iPhone 實機併那一次（[任務說明](tasks/polyphone-pick.md)） | 實機 | [預設草稿](card-rules/elementary-chinese.md) |
 | 入口與目錄 | 討論中 | 決定第三批（管理模式）要不要進 v1 | 使用者 | [四批](plans/entry-and-catalog.md) |
 | 英文的學習地圖與預設 | 待實機 | 下一次 iPhone 實機測試看換行、句首大寫與朗讀；外掛的英文製作改送三層的 [english-v1.md](card-rules/english-v1.md)，這一份只給英文的加深 | 實機 | [英文預設](card-rules/english.md) |
-| 英文換三層的外掛程式 | 待實機 | 程式已合併（PR #204、#205）；剩 §4 第 5 點（U3 三層原稿跑 `check`）與 §5（Obsidian 實存草稿、契約查核、iPhone 併 0.7.0），都要使用者電腦或手機 | 實機 | [任務說明](tasks/english-three-layer-plugin.md) |
-| 升正式版 0.7.0 | 實作中 | 三個子任務施工中（見〈還在做的〉）；全部合併後凍結、做 iPhone 一次測完 | Claude | [清單](tasks/release-0.7.0.md) |
+| 英文換三層的外掛程式 | 待實機 | §4 第 5 點與 §5 的 Obsidian 實存、契約查核都做完（2026-12-10，〈結果〉）；契約查核的 F1～F3 在分支 `claude/project-thread-h98iq1` 修，合併前 L2、問使用者；剩 iPhone 併 0.7.0 | Claude | [任務說明](tasks/english-three-layer-plugin.md) |
+| 升正式版 0.7.0 | 實作中 | 兩個子任務施工中（見〈還在做的〉）；全部合併後凍結、做 iPhone 一次測完 | Claude | [清單](tasks/release-0.7.0.md) |
 | 0.6.0 的四個手感問題（D-266：排序按沒印象整題揭曉、剛答錯的不緊接著重出、相似字的對照、英文句首小寫） | 實作中 | 寫程式與測試，第 2 點合併前做 L2 | Claude | [任務說明](tasks/feel-fixes-0.6.0.md) |
 | 自家孩子的提早試用 | 實作中 | 用 AI 製卡做 Unit 4～6 的卡組；12 月 2 日起開始算數字 | 使用者、Claude | [計畫](plans/early-trial.md) |
 | 家長的手機也能製卡與啟用 | 實作中 | 第一步（手機製卡、存成草稿）L2 四輪審完（[報告](<Claude Codex Discussion/2026-11-24-phone-cards-l2.md>)），使用者同意第四輪的 P1 記成限制並合併；開關文字使用者 2026-11-25 同意（「在這台裝置製卡」）；iPhone 實機測試在提早試用之後；第二步（手機啟用）另開；格式查核已做（[回報](<Claude Codex Discussion/2026-11-24-phone-cards-format-review.md>)，第二步開工前再查一次 §3） | 使用者 | [任務說明](tasks/phone-cards.md) |
@@ -71,6 +71,7 @@ flowchart LR
 
 | 日期 | 工作 |
 |---|---|
+| 2026-12-10 | **國語與自然換三層的外掛程式**：國小國語與自然的製作改送三層（PR #211，使用者 2026-12-10 同意合併）；兩科真教材小樣本存得了草稿、加入寫得回去；iPhone 實機併 0.7.0（已合併，[入口](tasks/chinese-science-three-layer-plugin.md)） |
 | 2026-12-10 | **找出學習目標過多的規則來源**：英文 v0.10 第一次產 U3（2026-12-10）每個必備 1.15 個目標，比現行少，目標過多解決；四列回來三列，R61 是沒照第 6 類做、不再改規則，比較目標不穩轉進 Cards backlog（§6-5）（已結案，[入口](<Claude Codex Discussion/2026-11-30-target-count-sources.md>)） |
 | 2026-12-10 | **AI 製卡：只有「加進已有的學習目標」的一篇不再擋整份（0.7.0）**：只有加題的一篇併進相鄰一篇，不再擋整份（PR #209，使用者 2026-12-10 同意合併）；不用 iPhone 實機（已合併，[入口](tasks/existing-only-piece.md)） |
 | 2026-12-10 | **一課製卡的輸出減半（拆段＋單字段用便宜模型；使用者 2026-12-09 要做完才上 0.7.0）**：英文換三層的外掛程式已合併（PR #204、#205）；量測拆段沒省到，使用者 2026-12-10 選停下、0.7.0 不等它（§8）（已結案，[入口](<Claude Codex Discussion/2026-12-09-halve-lesson-output.md>)） |

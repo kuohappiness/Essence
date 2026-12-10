@@ -67,13 +67,16 @@ void test('§1-3 英文的已有單字接在已有目標後面；沒有寫無；
   assert.ok(!taskSection(form({ subject: 'science' }), subject('science'), []).includes('英文單字'));
 });
 
+// 這兩則測沒用三層核心的任務段（舊的工作存的科目沒有 core；國語、自然 2026-12-10 換三層，D-265，所以把 core 關掉來測）。
+const legacy = (key: string): RuleSubject => ({ ...subject(key), core: false });
+
 void test('§2-2、§3 點選填空：任務資料一行，「另外」寫勾或沒勾的規則；提示 v6', () => {
-  const on = lines(taskSection(form(), subject('science'), []));
+  const on = lines(taskSection(form(), legacy('science'), []));
   assert.equal(on[on.indexOf('- 允許 AI 補充：否') + 1], '- 點選填空：要');
   assert.ok(on.includes('- 家長勾了點選填空：容易混淆的一組字、詞或觀念（說得出這一課容易錯在哪），寫成點選填空的比較：'));
   assert.ok(on.some(line => line.includes('`borrow（borrow、lend） 比較`')));
   assert.ok(!on.some(line => line.startsWith('- 家長沒勾')));
-  const off = lines(taskSection(form({ pick: false }), subject('science'), []));
+  const off = lines(taskSection(form({ pick: false }), legacy('science'), []));
   assert.equal(off[off.indexOf('- 允許 AI 補充：否') + 1], '- 點選填空：不要');
   assert.ok(off.some(line => line.startsWith('- 家長沒勾點選填空：比較題寫成一般的問答題')));
   // tasks/polyphone-pick.md §2 第 3 點：兩段都寫到相似詞。
@@ -88,7 +91,7 @@ void test('§2-2、§3 點選填空：任務資料一行，「另外」寫勾或
 });
 
 void test('L2 第一輪 R1、R2：沒勾時的名稱例子讀得進來、不被當成點選填空；排序不做', () => {
-  const off = taskSection(form({ pick: false }), subject('chinese'), []);
+  const off = taskSection(form({ pick: false }), legacy('chinese'), []);
   assert.ok(off.includes('`寨 辨字`') && off.includes('`質量和重量的差別`'));
   assert.ok(off.includes('排序的題型（例如英文的排序、國語的全詩順序卡）不做'));
   const chinese = (name: string): ReturnType<typeof parseDeck> => parseDeck(`---\n科目: 國語\n年級學期: 四上\n單元: L3\n狀態: 啟用\n---\n- ${name}\n    - 盜匪躲在山＿＿裡。（寨、塞、寒、賽） :: 寨\n`);

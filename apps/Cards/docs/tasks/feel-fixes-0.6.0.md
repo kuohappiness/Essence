@@ -43,7 +43,7 @@
 
 ## 5. 驗收與 iPhone
 
-- `npm run check` 全過；L2 照 code-quality 的 `review.md`（雲端有 `ESSENCE_REVIEW_API_KEY` 時用 `tools/api-review.ts`，D-262）。
+- `npm run check` 全過；L2 照 code-quality 的 `review.md`（Codex Sol high；雲端串照 [quality.md〈雲端串的 L2〉](../../../../docs/agents/quality.md#雲端串的-l2)，D-267）。
 - iPhone 實機不在這一串做：合併時在 [Cards backlog](../backlog.md)〈技術債〉加「補測：」列（排序按沒印象、等待畫面、句首小寫的字鍵），併進 0.7.0 的實機測試。
 
 ## 結果

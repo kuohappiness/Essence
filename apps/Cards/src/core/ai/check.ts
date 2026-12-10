@@ -674,7 +674,8 @@ export function check(text: string, options: CheckOptions = {}): CheckResult {
   // 數量與比例
   const n = targets.length;
   const understanding = targets.filter(t => UNDERSTANDING.includes(t.data['類型'])).length;
-  if (subject === '自然' && n && understanding * 3 < n) issue(1, '不符', 'understanding-ratio', `理解型目標 ${String(understanding)}/${String(n)}，少於三分之一（自然預設規則 1）`);
+  // 三層的自然模組拿掉了「理解型至少三分之一」（數量由內容決定，共用核心前提 1；D-265），只有舊的 R3 自然照舊提示。
+  if (subject === '自然' && options.core !== true && n && understanding * 3 < n) issue(1, '不符', 'understanding-ratio', `理解型目標 ${String(understanding)}/${String(n)}，少於三分之一（自然預設規則 1）`);
   checkPick(text, deck, issue, subject);
   checkSingle(deck, issue);
   if (subject === '英文') checkEnglish(deck, issue);
