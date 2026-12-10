@@ -199,6 +199,18 @@ export function singleCardKey(target: Target): string | null {
   return single && target.id !== null ? single.key : null;
 }
 
+/** 單選的組鍵開頭：和比較卡的組分開（§4〈新的排在一起與估時〉）。 */
+export const SINGLE = 'single\0';
+/**
+ * 併成一張的組的身分：比較卡是同一篇、key 相同（tasks/question-type-seam.md §3）；單選是同一篇、同一組選項（singleCardKey，§4），
+ * 前面加卡型，選項剛好和比較卡的括號一樣也不併。不會和別的目標併成一張的是 null。
+ */
+export function cardGroupKey(path: string, target: Target): string | null {
+  if (target.kind?.id === 'group') return path + '\0' + target.kind.group.key;
+  const key = singleCardKey(target);
+  return key === null ? null : SINGLE + path + '\0' + key;
+}
+
 /**
  * 一格：答案換成選中的目標寫的字（照比對鍵對上，§5），同一組兩個目標寫法或順序不同時，對錯照字串全等也判得對。
  * 一題好幾個答案時照寫的先後換（tasks/matching-many.md §4）；一列可以放好幾個的卡只有 answers，一列一個的卡 answer 與 answers 都有。

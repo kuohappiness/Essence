@@ -1,5 +1,5 @@
 import type { Target } from '../deck/index.ts';
-import { cardOf, choiceCardOf, pickCardOf, singleCardKey, singleCardOf } from './compose.ts';
+import { cardGroupKey, cardOf, choiceCardOf, pickCardOf, singleCardKey, singleCardOf } from './compose.ts';
 import { dueAt, recall, replay } from './fsrs.ts';
 import { compareText, firstAtOrAfter, retentionOf } from './plan.ts';
 import { choosePrompt, joins, wrong } from './session.ts';
@@ -143,12 +143,16 @@ export function lastCard(reviews: readonly ReviewEntry[]): Set<string> {
 }
 
 /**
- * 沒有到時間、也沒有新的卡時提早出哪一張（D-062、D-266 第 2 點）：等待中的照到時間排，先取不是剛才那張（lastCard）的；只剩剛才那張時取它，
- * 畫面（review/session.ts）看到 early 又是剛才那張，先問孩子要不要現在再試。
+ * 沒有到時間、也沒有新的卡時提早出哪一張（D-062、D-266 第 2 點）：等待中的照到時間排，先取出成卡時不會帶到剛才那張（lastCard）的目標的；
+ * 只剩會帶到的時候取第一個，畫面（review/session.ts）看到 early 又帶到剛才那張，先問孩子要不要現在再試。
+ * 會帶到：自己在剛才那張裡，或和剛才那張裡還在等的目標同一組（cardGroupKey）：提早出時答錯的同組目標會併進來（joins，L2 R1）。
  */
-export function earlyPick<T>(waiting: readonly { item: T; at: number }[], idOf: (item: T) => string, last: ReadonlySet<string>): T | undefined {
+export function earlyPick<T>(waiting: readonly { item: T; at: number }[], idOf: (item: T) => string, groupOf: (item: T) => string | null, last: ReadonlySet<string>): T | undefined {
   const sorted = [...waiting].sort((a, b) => a.at - b.at);
-  return (sorted.find(each => !last.has(idOf(each.item))) ?? sorted.at(0))?.item;
+  const groups = new Set(sorted.filter(each => last.has(idOf(each.item))).map(each => groupOf(each.item)));
+  groups.delete(null);
+  const again = (item: T): boolean => last.has(idOf(item)) || groups.has(groupOf(item));
+  return (sorted.find(each => !again(each.item)) ?? sorted.at(0))?.item;
 }
 
 /** 對方最後一次作答之後答過幾個不同的其他目標；沒有對方、對方還沒答過是 null（chooseSpaced 的 apart）。 */
@@ -231,7 +235,7 @@ export function practiceNext(input: TodayInput, ids: readonly string[], since: n
   }
   const apart = apartOf(partner, answeredAfter(reviews, since));
   const item = chooseSpaced(ready.sort((a, b) => a.at - b.at).map(each => each.item), holdOrders(fresh, each => !memories.has(each.id)), apart)
-    ?? earlyPick(waiting, each => each.id, lastCard(reviews));
+    ?? earlyPick(waiting, each => each.id, each => cardGroupKey(each.path, each.target), lastCard(reviews));
   if (!item) return { kind: 'done' };
   const priorOf = (id: string): ReviewEntry[] => before.filter(entry => entry.lt === id && entry.src !== 'mistake');
   const prior = priorOf(item.id);

@@ -1,5 +1,5 @@
 import type { Prompt } from '../deck/index.ts';
-import { cardOf, choiceCardOf, pickCardOf, singleCardKey, singleCardOf } from './compose.ts';
+import { cardGroupKey, cardOf, choiceCardOf, pickCardOf, singleCardKey, singleCardOf } from './compose.ts';
 import { dueAt, review } from './fsrs.ts';
 import { compareText, firstAtOrAfter } from './plan.ts';
 import { shownWith } from './shown.ts';
@@ -146,7 +146,7 @@ export function nextCard(today: Today, input: TodayInput, pick: Pick): Next {
   const apart = apartOf(partners(pool, false), answeredAfter(input.history.reviews, dayStart(today.day, today.offset)));
   const early = !ready.length && !fresh.length;
   const item = chooseSpaced(ready.sort((a, b) => a.at - b.at).map(({ each }) => each), holdOrders(fresh, each => slotOf(today, each.id).memory === null), apart)?.item
-    ?? earlyPick(waiting, each => each.lt, lastCard(input.history.reviews));
+    ?? earlyPick(waiting, each => each.lt, each => cardGroupKey(each.deck, slotOf(today, each.lt).target), lastCard(input.history.reviews));
   if (!item) return { kind: 'done' };
   const slot = slotOf(today, item.lt);
   // 照卡型選組卡的方式（題型模組任務說明 §1-4）：比較卡併同組的目標；多音字（tasks/polyphone-pick.md §3）一個目標一張、好幾格，題目照出題歷史挑，不併別的目標。

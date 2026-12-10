@@ -154,7 +154,7 @@ export function createSession(options: SessionOptions): Session {
   }
 
   /**
-   * 從 state 拿下一張；done 就是完成畫面（文字在 compute 照當下的 progress 算，不留舊的）。提早出的是剛才那張（只剩它還沒答對、還沒到時間）時
+   * 從 state 拿下一張；done 就是完成畫面（文字在 compute 照當下的 progress 算，不留舊的）。提早出的卡帶到剛才那張的目標（只剩它們還沒答對、還沒到時間）時
    * 先不出，換成等待畫面（D-266 第 2 點），按「現在再試」才出。
    */
   function load(): void {
@@ -165,10 +165,10 @@ export function createSession(options: SessionOptions): Session {
     if (next.card.early && again(next.card)) waiting = next.card;
     else current = present(next.card, 0);
   }
-  /** 這張卡的每一個目標都在剛才那張卡裡（core/study 的 lastCard）。 */
+  /** 這張卡帶到剛才那張卡的目標（core/study 的 lastCard）：提早出的選法（earlyPick）只在別無選擇時才給這種卡，同組併進來的也算（L2 R1）。 */
   function again(card: Card): boolean {
     const last = lastCard(state.history().reviews);
-    return card.blanks.every(blank => last.has(blank.lt));
+    return card.blanks.some(blank => last.has(blank.lt));
   }
   /** 等待畫面的「現在再試」：出那一張。 */
   function retryNow(): void {

@@ -1,5 +1,5 @@
 import type { Target } from '../deck/index.ts';
-import { singleCardKey } from './compose.ts';
+import { cardGroupKey, SINGLE } from './compose.ts';
 import { findDuplicateIds } from './duplicates.ts';
 import { dueAt, recall, replay } from './fsrs.ts';
 import { addShown } from './shown.ts';
@@ -243,17 +243,7 @@ export function planToday(input: TodayInput): Today {
   return { day, offset, share, more, slots };
 }
 
-/** 單選的組鍵開頭：和比較卡的組分開（§4〈新的排在一起與估時〉）。 */
-const SINGLE = 'single\0';
-/**
- * 併成一張的組的身分：比較卡是同一篇、key 相同（§3）；單選是同一篇、同一組選項（singleCardKey，tasks/matching-single-choice.md §4），
- * 前面加卡型，選項剛好和比較卡的括號一樣也不併。
- */
-function groupKey(c: Candidate): string | null {
-  if (c.target.kind?.id === 'group') return c.entry.path + '\0' + c.target.kind.group.key;
-  const key = c.target.kind?.id === 'single' ? singleCardKey(c.target) : null;
-  return key === null ? null : SINGLE + c.entry.path + '\0' + key;
-}
+const groupKey = (c: Candidate): string | null => cardGroupKey(c.entry.path, c.target);
 
 /** 排好順序後，新的目標碰到同組的第一個時，同組其他新的目標緊接在它後面（§5-4）。 */
 function newGroupsTogether(sorted: readonly Candidate[]): Candidate[] {

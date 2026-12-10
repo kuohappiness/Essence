@@ -413,3 +413,47 @@ void test('同一篇有同一個 ID 兩次：不出那個字，對照還是有�
   assert.deepEqual(view(s).card.blanks.map(blank => blank.lt), ['zhai00']);
   assert.deepEqual(rowsOf(s), ROWS);
 });
+
+// L2 R1（D-266 第 2 點）：剛答錯的比較目標，不能因為提早出了同組的另一個目標，又被併回來緊接著重出。
+const R1 = `${TWO}- third ^third0\n    - Q :: A\n`;
+async function borrowAgain(t: Parameters<typeof setup>[0], third: 'near' | 'good', today = false) {
+  const h = await setup(t, { [DECK]: R1 });
+  const since = h.clock.now;
+  const which = today ? { subject: '英文' } : { deck: DECK, since };
+  const s = await h.open(which);
+  assert.deepEqual(ltsOnScreen(s).sort(), ['borrow', 'lendxx']);
+  fill(h, s, (answer, index) => view(s).card.blanks[index].lt === 'borrow' ? null : WRONG(answer, keysOf(s)));
+  check(h, s);
+  view(s).card.blanks.forEach((blank, index) => { if (blank.lt === 'lendxx') { s.act({ kind: 'row', index }); tap(h, s, blank.answer ?? ''); } });
+  h.clock.now += RATE_DELAY;
+  assert.equal(s.commit(), true);
+  assert.equal(view(s).card.blanks[0].lt, 'third0');
+  s.reveal(); h.clock.now += RATE_DELAY;
+  assert.equal(s.rate(third), true);
+  s.close();
+  // borrow（沒印象）到時間了，lendxx（再選才對）與 third0 還在等：只出 borrow。
+  h.clock.now += 2 * 60_000;
+  const again = await h.open(which);
+  assert.deepEqual([ltsOnScreen(again), view(again).card.early], [['borrow'], false]);
+  fill(h, again, () => null);
+  check(h, again);
+  assert.equal(stage(again), 'result');
+  h.clock.now += RATE_DELAY;
+  assert.equal(again.commit(), true);
+  return again;
+}
+
+for (const today of [false, true]) {
+  void test(`L2 R1 比較卡（${today ? '今天的份' : '全部卡'}）：剛答錯的 borrow 不因為提早出同組的 lendxx 被併回來；有別張先出別張`, async t => {
+    const s = await borrowAgain(t, 'near', today);
+    assert.deepEqual([view(s).card.blanks[0].lt, view(s).card.early], ['third0', true], 'lendxx 比較早到時間，但出它會把 borrow 併回來');
+  });
+}
+
+void test('L2 R1 比較卡：只剩同組的，出成卡會帶到剛才的 borrow：等待畫面', async t => {
+  const s = await borrowAgain(t, 'good');
+  const wait = s.view();
+  assert.equal(wait.kind === 'done' && wait.done.wait, true);
+  s.retryNow();
+  assert.deepEqual([ltsOnScreen(s).sort(), view(s).card.early], [['borrow', 'lendxx'], true]);
+});
