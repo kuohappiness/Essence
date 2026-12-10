@@ -264,8 +264,8 @@ const ALWAYS_CAPITAL = new Set([
 
 /**
  * 卡組裡寫在句子中間的大寫字（前面是小寫字母或逗號、分號、冒號加空白；== * _ 先拿掉）：當成人名、地名這類專有名詞。
- * 只看解析好的目標名稱與題目（問答的題目與答案、填空那一行），屬性、備註、補充、另一種排法與一般筆記不算（L2 R2 與第二輪）；
- * 每一段分開找，連結照顯示的字。換行不算空白：上一行的最後一個字和下一行的句首不連起來。
+ * 只看解析好的目標名稱與題目（問答的題目與答案、填空那一行；沒寫名稱的目標不讀名稱），屬性、備註、補充、另一種排法（寫錯位置的也算）與一般筆記不算
+ * （L2 R2、第二輪、第三輪）；一行一行分開找，連結照顯示的字：上一行的最後一個字和下一行的句首不連起來。
  * 連字號接著的算同一個字（Anne-Marie）；前一個大寫字不吃掉後一個的位置（John Smith 兩個都算）。
  */
 function capitalNames(targets: readonly Target[]): Set<string> {
@@ -273,9 +273,12 @@ function capitalNames(targets: readonly Target[]): Set<string> {
   // 不用 lookbehind（iOS 16.4 以前不支援）：每找到一個，從它最後一個字母接著找，下一個名字前面的小寫字母才不會被吃掉。
   const find = /[\p{Ll},;:][ \t\u00a0]+(\p{Lu}\p{L}*(?:-\p{L}+)*)/gu;
   for (const target of targets) {
-    const texts = [target.name, ...target.prompts.flatMap(prompt => prompt.kind === 'qa' ? [prompt.question, prompt.answer] : [prompt.text])];
-    for (const text of texts) {
-      const plain = visibleText(text, 'starts').replace(/[=*_]/g, '');
+    // 沒寫名稱的目標，名稱是題目接成一行（換行變空白），題目已經會讀：不讀名稱（L2 第三輪）。
+    const texts = [...target.implicit ? [] : [target.name], ...target.prompts.flatMap(prompt => prompt.kind === 'qa' ? [prompt.question, prompt.answer] : [prompt.text])];
+    // 一行一行找；寫錯位置的另一種排法（和題目同層、接在答案的續行）也不算，認法和 parse.ts 的提示同一個 ALT_LIKE。
+    for (const line of texts.flatMap(text => text.split('\n'))) {
+      if (ALT_LIKE.test(line)) continue;
+      const plain = visibleText(line, 'starts').replace(/[=*_]/g, '');
       find.lastIndex = 0;
       for (let match = find.exec(plain); match; match = find.exec(plain)) {
         names.add(match[1]);

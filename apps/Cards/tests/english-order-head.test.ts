@@ -102,3 +102,13 @@ void test('L2 第二輪 人名的證據跟著解析器走：CRLF、編號清單�
   assert.equal(head(deckOf(`${school}\n\`\`\`\n- go back to School\n\`\`\`\n`)), 'school', '程式碼');
   assert.equal(head(deckOf(`${school}\n> - go back to School\n`)), 'school', '引言');
 });
+
+// L2 第三輪：沒寫名稱的目標（名稱是題目接成一行）不拿名稱當證據；寫錯位置的另一種排法也不算。
+void test('L2 第三輪 沒寫名稱的目標、寫錯位置的另一種排法：不當人名的證據', () => {
+  const school = '- 主詞 排序 ^head17\n    - 學校八點上課。==School== ==starts== ==at eight==.\n';
+  const head = (extra: string): string | undefined => cardFrom(deckOf(school + extra)).blanks[0].answer;
+  assert.equal(head('- Here is ==a school==\n  School starts at eight.\n'), 'school', '沒寫名稱的填空，續行的句首');
+  assert.equal(head('- Translate this word\n  School starts at eight. :: Done.\n'), 'school', '沒寫名稱的問答，續行的句首');
+  assert.equal(head('    - 另一種排法：==at eight==, ==School== ==starts==.\n'), 'school', '和題目同層的另一種排法');
+  assert.equal(head('- 句子 英翻中 ^head18\n    - 翻譯 :: Done.\n      另一種排法：==at eight==, ==School== ==starts==.\n'), 'school', '接在答案續行的另一種排法');
+});
