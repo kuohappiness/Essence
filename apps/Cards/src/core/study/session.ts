@@ -147,8 +147,9 @@ export function nextCard(today: Today, input: TodayInput, pick: Pick): Next {
   const early = !ready.length && !fresh.length;
   const item = chooseSpaced(ready.sort((a, b) => a.at - b.at).map(({ each }) => each), holdOrders(fresh, each => slotOf(today, each.id).memory === null), apart)?.item
     ?? earlyPick(waiting, each => each.lt, each => cardGroupKey(each.deck, slotOf(today, each.lt).target), lastCard(input.history.reviews), lt => {
-      // 單選從今天的份（share、more）併同一組，比較卡從這個範圍：照大的那個找，比較卡多擋的只是換個順序。
-      const each = [...today.share, ...today.more].find(other => other.lt === lt);
+      // 照組卡實際找同組的範圍（L2 第二、三輪）：比較卡從這個範圍（pickCard），單選從今天的份（share、more，singleCard）。
+      const single = today.slots.get(lt)?.target.kind?.id === 'single';
+      const each = (single ? [...today.share, ...today.more] : scope).find(other => other.lt === lt);
       return each && wrong(valid.get(lt)?.at(-1)) ? cardGroupKey(each.deck, slotOf(today, lt).target) : null;
     });
   if (!item) return { kind: 'done' };
