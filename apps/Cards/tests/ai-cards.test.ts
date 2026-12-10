@@ -321,6 +321,13 @@ void test('§4 拆篇：引言框的標題行緊接在另一個框後面也分�
   const kept = inspectEnglish(fenced);
   assert.deepEqual([kept.errors, kept.pieces.map(piece => piece.candidates)], [[], [0]]);
   assert.ok(planDraft(kept, englishForm, subject('english'), [], nobody, counter(), new Set(), '2026-12-10').decks[0].text.includes('> ```\n> [!note]- 候選卡片\n> ```\n'));
+  // L2 R1：框的第一行就開程式碼區塊、清單項目那一行開程式碼區塊（範例的標題行用 Tab 縮排），範例照樣是內容。
+  const example = ['> [!note]- 候選卡片', '> - lend 英翻中', '>     - 理由：範例', '>     - lend :: 借出', '> ```'];
+  for (const box of [['> ```markdown', ...example], ['> - ```markdown', '>\t[!note]- 候選卡片', '>\t- lend 英翻中', '> ```']]) {
+    const read = inspectEnglish(englishReply(['單字', [...WORD, '', ...box]]));
+    assert.deepEqual(read.pieces.map(piece => piece.candidates), [0], box[0]);
+    assert.ok(planDraft(read, englishForm, subject('english'), [], nobody, counter(), new Set(), '2026-12-10').decks[0].text.includes(box.join('\n') + '\n'), box[0]);
+  }
   // 錯誤的行號照原文：補的空行不讓後面的行號往後移。
   const bad = englishReply(['單字', [...WORD, '', ...ADD_BOX, ...CANDIDATE, '', '國二上英文 L3 單字', '', ...WORD]]);
   const twice = inspectReply(bad, englishForm, subject('english'), sentBorrow, nowBorrow).errors.find(each => each.message.includes('出現了兩次'));

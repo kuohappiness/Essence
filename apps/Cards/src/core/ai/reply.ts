@@ -273,6 +273,9 @@ function mergeExistingOnly(pieces: readonly Piece[], lines: readonly string[], r
   return { kept, hints };
 }
 
+/** 黏住的引言框標題行：`>` 前最多三個空格、後面最多一個空格（不是 Tab）就是 `[!`（calloutHead 的嚴格版）。 */
+const GLUED_HEAD = /^ {0,3}> ?\[![^\]]+\]/;
+
 /**
  * 黏住的篇名行與引言框（Codex 契約查核 2026-12-10 F1、F2）：卡組段裡，頂格的篇名行緊接在清單後面（中間沒有空行）時被讀成上一項的接續，
  * 兩篇悄悄存成一篇；引言框的標題行緊接在另一個框後面時兩個框併成一個，候選變成加進已有。這兩種在那一行前面補一個空行，照分開的寫法讀、存。
@@ -289,9 +292,12 @@ export function unglue(normalized: Normalized, segments: Segments, form: CardFor
       if (text === prefix || text.startsWith(prefix + ' ')) before.add(block.line);
     }
     if (block.kind !== 'callout') continue;
-    // 框裡的內容照 check 的讀法（拿掉 `>` 再切區塊）：程式碼區塊裡示範的標題行是內容，不拆（PR #217 Codex P2）。
-    const inner = block.body.slice(1).map(line => ({ no: line.no, raw: line.raw.replace(/^\s{0,3}> ?/, '') }));
-    for (const each of blocksOf(inner)) if ((each.kind === 'para' || each.kind === 'cont') && calloutHead(lines[each.line])) before.add(each.line);
+    // 框裡的內容照 check 的讀法（拿掉 `>` 再切區塊），第一行也算（它可能就開了程式碼區塊）：程式碼區塊裡示範的標題行是內容，不拆
+    // （PR #217 GitHub Codex P2、L2 R1）。只拆 `>` 後面最多一個空格就接 `[!` 的行：縮排的（清單項目那一行開的程式碼區塊裡）不算。
+    const inner = block.body.map(line => ({ no: line.no, raw: line.raw.replace(/^\s{0,3}> ?/, '') }));
+    for (const each of blocksOf(inner)) {
+      if (each.line !== block.body[0].no && (each.kind === 'para' || each.kind === 'cont') && GLUED_HEAD.test(lines[each.line])) before.add(each.line);
+    }
   }
   if (!before.size) return { normalized, segments };
   const out: Normalized = { lines: [], raw: [] };
