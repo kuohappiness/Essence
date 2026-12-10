@@ -350,9 +350,9 @@ void test('再選時的候選：選的字在某一種候選的這個位置是差
   assert.deepEqual([stage(narrow.s), states(narrow.s), texts(narrow.s)], ['result', ['near', 'near', 'near', 'near'], ['alpha', 'bravo', 'delta', 'charlie']]);
 });
 
-void test('作答時按沒印象：照樣排先後；沒印象的格顯示那一種的詞塊', async t => {
-  const { s } = await answered(t, BECAUSE_DECK, [B, null, A]);
-  assert.deepEqual([stage(s), states(s), pick(s).orders, texts(s)], ['result', ['right', 'miss', 'right'], [1], [B, C, A]]);
+void test('作答時按沒印象：整題揭曉（D-266 第 1 點），照已放的排先後；沒放的格顯示那一種的詞塊', async t => {
+  const { s } = await answered(t, BECAUSE_DECK, [B, null]);
+  assert.deepEqual([stage(s), states(s), pick(s).orders, texts(s)], ['result', ['right', 'miss', 'miss'], [1], [B, C, A]]);
 });
 
 void test('沒有另一種排法的卡沒有 orders；預覽是 [0]', async t => {

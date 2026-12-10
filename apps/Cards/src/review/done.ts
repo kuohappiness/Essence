@@ -8,9 +8,19 @@ export interface DoneView {
   /** 全部卡的「這輪第一次就答對」（D-189 第 2 點）；其他範圍與不顯示時沒有這一欄。 */
   score?: string;
   detail: string;
-  /** more：再複習一些（{ more: true }）；next：接著做那一科；close：結束複習。 */
-  buttons: { kind: 'more' | 'next' | 'close'; label: string; pick?: Pick }[];
+  /** more：再複習一些（{ more: true }）；next：接著做那一科；again：等待畫面的「現在再試」；close：結束複習。 */
+  buttons: { kind: 'more' | 'next' | 'again' | 'close'; label: string; pick?: Pick }[];
+  /** 等待畫面（D-266 第 2 點）：只剩剛答錯的那張，還沒到再出的時間。 */
+  wait?: true;
 }
+
+/** 等待畫面（D-266 第 2 點）：只剩剛答錯的那張時不馬上重出，孩子選現在再試，或先去讀、回來到時間就出。 */
+export const WAIT_VIEW: DoneView = {
+  title: '這張等一下再出',
+  detail: '剛答錯的卡隔一下再做比較記得住；可以先去讀一讀，回來再做',
+  buttons: [{ kind: 'again', label: '現在再試' }, { kind: 'close', label: '結束複習' }],
+  wait: true,
+};
 
 /** 今天複習了幾張（每翻一張都算一次，答錯再出的也算；錯題補強不算，D-068），花了約幾分鐘（間隔超過 2 分鐘不算，D-120）。 */
 export function todayStats(history: History, today: Today): { count: number; minutes: number } {

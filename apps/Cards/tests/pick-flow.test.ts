@@ -125,7 +125,10 @@ void test('全部卡的「這輪第一次就答對」（D-189）：比較卡一�
   tap(h, s, answers(s)[0]);
   h.clock.now += RATE_DELAY;
   assert.equal(s.commit(), true);
-  // 剛才再選才對的那個字（near）這一輪再出一次，答對才算完成，第一次就答對不算它。
+  // 剛才再選才對的那個字（near）這一輪再出一次，答對才算完成，第一次就答對不算它；它在剛才那張卡裡，先是等待畫面（D-266 第 2 點）。
+  const wait = s.view();
+  assert.equal(wait.kind === 'done' && wait.done.wait, true);
+  s.retryNow();
   while (s.view().kind === 'card') {
     rights(h, s);
     h.clock.now += RATE_DELAY;

@@ -87,7 +87,10 @@ export interface SentenceOrder { title: string; lang?: 'zh-Hant'; prompts: reado
  * others：這一題底下認得的「另一種排法：」（D-238、tasks/sentence-order-alternatives.md §2），照寫的順序；沒有時不帶這一欄。
  * head、starts 只有一份，照題目那一行。
  */
-export interface SentenceCells { head: string; words: readonly string[]; tails: readonly string[]; starts: readonly boolean[]; others?: readonly SentenceAlt[] }
+/**
+ * lower：句首那塊寫成大寫、出卡時照小寫出（D-266 第 4 點，parse.ts 讀完整份英文卡組才標）；沒有時不帶這一欄。
+ */
+export interface SentenceCells { head: string; words: readonly string[]; tails: readonly string[]; starts: readonly boolean[]; others?: readonly SentenceAlt[]; lower?: true }
 /** 一種另一種排法：詞塊（和題目那一行同一組，順序不同）、每一格後面的字，source 是那一行補充的原文（畫面照它跳過那一行，§5）。 */
 export interface SentenceAlt { words: readonly string[]; tails: readonly string[]; source: string }
 /**

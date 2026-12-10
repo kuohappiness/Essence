@@ -1,4 +1,4 @@
-import type { Choice, PickGroup, PoemOrder, Prompt, SentenceOrder, Single, Target } from '../deck/index.ts';
+import type { Choice, PickGroup, PoemOrder, Prompt, SentenceCells, SentenceOrder, Single, Target } from '../deck/index.ts';
 import type { Blank, Card, CardGroup, Shown } from './types.ts';
 
 // 題型接點的第二個（D-181）：這張卡是哪一種題型、有哪幾格。其他三個在 core/deck/question-types.ts、review/flow.ts、ui/screens.tsx。
@@ -267,8 +267,9 @@ function sentenceCardOf(fields: Omit<Card, 'typed' | 'blanks'>, sentence: Senten
   const { lt, target, prompt } = fields;
   // 同一題照物件找，找不到（另一次解析的同一題）照指紋。
   const index = target.prompts.indexOf(prompt);
-  const cells = sentence.prompts.at(index >= 0 ? index : target.prompts.findIndex(each => each.fingerprint === prompt.fingerprint));
-  if (!cells) throw TypeError('排序卡找不到這一題：' + target.name);
+  const found = sentence.prompts.at(index >= 0 ? index : target.prompts.findIndex(each => each.fingerprint === prompt.fingerprint));
+  if (!found) throw TypeError('排序卡找不到這一題：' + target.name);
+  const cells = lowered(found);
   const blanks = cells.words.map((answer, cell): Blank => ({ lt, target, prompt, answer, cell }));
   // 字鍵避開每一種對的順序（tasks/sentence-order-alternatives.md §3）；沒有另一種排法時和以前一樣只避開題目那一行。
   const avoid = [cells.words, ...(cells.others ?? []).map(other => other.words)];
@@ -276,6 +277,15 @@ function sentenceCardOf(fields: Omit<Card, 'typed' | 'blanks'>, sentence: Senten
   for (let at = 0; at <= times; at++) keys = orderKeys(cells.words, prompt.fingerprint + ' ' + String(at), keys, avoid);
   const order = { head: cells.head, tails: cells.tails, starts: cells.starts, ...(cells.others ? { others: cells.others } : {}) };
   return { ...fields, typed: false, blanks, group: { title: sentence.title, members: cells.words, keys, rows: [], order } };
+}
+
+/** 句首那塊照小寫出（D-266 第 4 點）：題目那一行與每一種另一種排法裡同一塊都換，字鍵、答案、紀錄的 pick 都用換過的；句首那格畫面照 starts 轉大寫。 */
+function lowered(cells: SentenceCells): SentenceCells {
+  if (!cells.lower) return cells;
+  const head = cells.words[0];
+  const low = head.charAt(0).toLowerCase() + head.slice(1);
+  const swap = (words: readonly string[]): string[] => words.map(word => word === head ? low : word);
+  return { ...cells, words: swap(cells.words), ...(cells.others ? { others: cells.others.map(other => ({ ...other, words: swap(other.words) })) } : {}) };
 }
 
 const sameOrder = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((item, i) => item === b[i]);

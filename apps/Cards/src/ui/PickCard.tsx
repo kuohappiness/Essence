@@ -56,6 +56,9 @@ function PickBody({ view, app, act, onPainted, onFail }: BodyProps): React.JSX.E
   // 單選與配對（tasks/matching-single-choice.md §5）：卡上不放標題（D-179）；對答案後每一列底下接那個目標的記憶錨點與那一題的詳解，沒有整組的對照。
   const single = group.single === true;
   const many = group.many === true;
+  // 對照（D-203）：整組都沒有記憶錨點時只剩一排字，不放（D-266 第 3 點）；有的有、有的沒有照舊列整組。多音字底下其他的補充照舊。
+  const anchored = group.rows.some(row => row.anchor !== null && row.anchor.trim() !== '');
+  const rest = group.choice?.rest.length ? group.choice.rest : null;
   /** 一格的內容：一格一個字的卡是一顆按鈕；一列可以放好幾個的卡（tasks/matching-many.md §6）是容器，裡面每個小塊是自己的按鈕（能改的列才能點）。 */
   const slotOf = (cell: PickView['cells'][number], index: number, movable: boolean): React.JSX.Element => {
     if (!many) return <button type="button" className="ec-pick-slot" data-state={cell.state} data-index={index} aria-label={`第 ${String(index + 1)} 格`}>{cell.state === 'retry' ? <s>{cell.text}</s> : cell.text || '　'}</button>;
@@ -94,7 +97,7 @@ function PickBody({ view, app, act, onPainted, onFail }: BodyProps): React.JSX.E
       </li>;
     })}</ul>
     {/* 對照（D-203）：上下排、不標結果；這次考到的照句子的順序排前面 */}
-    {pick.stage === 'result' && !single && <div className="ec-pick-compare ec-answer">{compareOrder(group.rows, card.blanks.map(blank => blank.answer)).map(row => {
+    {pick.stage === 'result' && !single && (anchored || rest !== null) && <div className="ec-pick-compare ec-answer">{anchored && compareOrder(group.rows, card.blanks.map(blank => blank.answer)).map(row => {
       const parts = row.anchor === null ? null : anchorParts(row.anchor);
       return <div key={row.member} className="ec-cmp">
         <span className="ec-cmp-ch">{row.member}</span>
@@ -104,7 +107,7 @@ function PickBody({ view, app, act, onPainted, onFail }: BodyProps): React.JSX.E
         </span>
       </div>;
     })}
-    {group.choice && group.choice.rest.length > 0 && <div className="ec-cmp-rest">{group.choice.rest.map((text, i) => note(text, i, 'ec-cmp-line'))}</div>}
+    {rest !== null && <div className="ec-cmp-rest">{rest.map((text, i) => note(text, i, 'ec-cmp-line'))}</div>}
     </div>}
   </article>;
 }

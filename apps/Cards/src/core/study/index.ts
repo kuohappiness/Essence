@@ -9,7 +9,7 @@ export { masteryOf, missCount, STABLE_DAYS, WEAK_MISSES } from './mastery.ts';
 export type { Mastery } from './mastery.ts';
 export type { DuplicateId, DuplicateTarget } from './duplicates.ts';
 export { nextCard, progress, scopeCount, todayLeft, checkTyped, typedKey, typedUnits } from './session.ts';
-export { memoryColors } from './practice.ts';
+export { lastCard, memoryColors } from './practice.ts';
 export { cardOf, choiceCardOf, choicePreviewCards, singlePreviewCards, pickPreviewCards, questionType } from './compose.ts';
 export type { QuestionType } from './compose.ts';
 export type { Rating, PickCell, PickWords, LogEntry, ReviewEntry, UndoEntry, ChangeEntry, NewEntry, ExamLog, LogWriter, QueuedLine, History, Memory } from './types.ts';

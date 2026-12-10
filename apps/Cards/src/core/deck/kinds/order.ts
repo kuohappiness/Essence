@@ -252,3 +252,47 @@ function arrangements(words: readonly string[]): number {
   });
   return total;
 }
+
+// ── 句首那塊的大寫（D-266 第 4 點）：寫成大寫會洩漏誰在第一個，出卡時照小寫出；專有名詞這類一律大寫的照留。 ──
+
+/** 在哪裡都大寫的字：星期、月份（May 也是助動詞，不列）、稱謂。 */
+const ALWAYS_CAPITAL = new Set([
+  'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday',
+  'January', 'February', 'March', 'April', 'June', 'July', 'August', 'September', 'October', 'November', 'December',
+  'Mr', 'Mrs', 'Ms', 'Dr',
+]);
+
+/**
+ * 卡組裡寫在句子中間的大寫字（前面是小寫字母或逗號、分號、冒號加空白；== * _ 先拿掉）：當成人名、地名這類專有名詞。
+ * 另一種排法的行不算：詞塊和題目那一行同一組，句首那塊照抄到句中也是大寫。
+ */
+function capitalNames(text: string): Set<string> {
+  const names = new Set<string>();
+  const lines = text.split('\n').filter(line => !ALT_LIKE.test(line.replace(/^[\s>]*[-*+]\s+/, '')));
+  for (const match of lines.join('\n').replace(/[=*_]/g, '').matchAll(/[\p{Ll},;:]\s+(\p{Lu}\p{L}*)/gu)) names.add(match[1]);
+  return names;
+}
+
+/** 句首那塊要不要照小寫出：第一個字開頭大寫，又不是 I（含 I'm）、兩個字母以上全大寫、一律大寫的字或卡組裡句中也大寫的字。 */
+function lowersHead(block: string, names: ReadonlySet<string>): boolean {
+  const word = /^\p{L}[\p{L}'’-]*/u.exec(block)?.[0];
+  if (!word || !/^\p{Lu}/u.test(word)) return false;
+  if (word === 'I' || /^I['’]/u.test(word)) return false;
+  const bare = word.replace(/['’].*$/u, '');
+  if (bare.length >= 2 && bare === bare.toUpperCase()) return false;
+  return !ALWAYS_CAPITAL.has(bare) && !names.has(bare);
+}
+
+/** 英文卡組的句子排序，句首那塊要照小寫出的題標上 lower（parse.ts 讀完整份才呼叫，人名要看整份卡組）。 */
+export function markLowerHeads(targets: readonly Target[], text: string): void {
+  let names: Set<string> | null = null;
+  for (const target of targets) {
+    const kind = target.kind;
+    if (kind?.id !== 'order' || kind.order.style !== 'sentence' || kind.order.lang !== undefined) continue;
+    const order = kind.order;
+    if (!order.prompts.some(cells => cells.starts[0] && /^\p{Lu}/u.test(cells.words[0]))) continue;
+    names ??= capitalNames(text);
+    const seen = names;
+    target.kind = { id: 'order', order: { ...order, prompts: order.prompts.map(cells => cells.starts[0] && lowersHead(cells.words[0], seen) ? { ...cells, lower: true as const } : cells) } };
+  }
+}

@@ -152,6 +152,7 @@ export function createPreview(options: PreviewOptions): Session | null {
     forward() { if (index < cards.length) go(index + 1); },
     toCurrent() {},
     continueWith() {},
+    retryNow() {},
     pause() {},
     resume() { notify(); return false; },
     close() { closed = true; listeners.clear(); },

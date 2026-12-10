@@ -5,7 +5,7 @@ import { readSourceParts, splitOutsideLinks, splitUnit, tracedSplit } from './so
 import type { TracedPiece } from './sources.ts';
 import { expandTabs, linesOf, listTree, nameIds, questionSyntax, removeMiddle, stripId } from './markdown.ts';
 import type { Item, Line } from './markdown.ts';
-import { ALT_LIKE, altMentions, bareOptionProblems, hasOptionSeparator, optionsTaken, pairWordOf, readKind, readTyping, typedAnswer } from './question-types.ts';
+import { ALT_LIKE, altMentions, bareOptionProblems, markLowerHeads, hasOptionSeparator, optionsTaken, pairWordOf, readKind, readTyping, typedAnswer } from './question-types.ts';
 import type { OptionLine } from './question-types.ts';
 import type { Deck, DeckProps, FieldColon, FieldName, Fields, Problem, ProblemCode, Prompt, SourceFieldLayout, Span, Target, TargetLayout } from './types.ts';
 
@@ -467,6 +467,8 @@ export function parseDeck(text: string, options?: { layout?: boolean; subject?: 
     }
   }
   manyGroups(targets);
+  // 英文句子排序句首那塊寫成大寫的（D-266 第 4 點）：要整份讀完才知道哪些字在句中也大寫。
+  if (english) markLowerHeads(targets, text);
   problems.sort((a, b) => a.line - b.line);
   return result();
 }
