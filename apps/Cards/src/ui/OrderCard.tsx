@@ -40,7 +40,8 @@ function SentenceBody({ view, app, act, onPainted, onFail }: BodyProps): React.J
   const tailTexts = marks.map(at => tails[at] ?? '');
   const slots = card.blanks.map((_, index) => {
     const cell = pick.cells[index];
-    const shown = starts[index] && cell.text && cell.state !== 'skipped' && cell.state !== 'miss' ? capital(cell.text) : cell.text;
+    // 結果裡沒排對的格顯示答案，照樣轉大寫（D-266 第 1 點）；再選時的 miss 是「？」。
+    const shown = starts[index] && cell.text && cell.state !== 'skipped' && (cell.state !== 'miss' || pick.stage === 'result') ? capital(cell.text) : cell.text;
     return <button key={index} type="button" className={'ec-pick-slot' + (index === pick.cursor ? ' is-on' : '')} data-state={cell.state} data-index={index} aria-label={`第 ${String(index + 1)} 格`}
       onClick={event => { event.stopPropagation(); act({ kind: 'row', index }); }}>{cell.state === 'retry' ? <s>{shown}</s> : shown || '　'}</button>;
   });

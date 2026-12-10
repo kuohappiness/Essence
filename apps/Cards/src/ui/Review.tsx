@@ -405,10 +405,11 @@ function ReportMenu({ menuRef, choose, cancel }: { menuRef: React.RefObject<HTML
 function Done({ done, session, close }: { done: DoneView; session: Session; close: () => void }): React.JSX.Element {
   const primary = done.buttons.find(button => button.kind !== 'close');
   return <div className="ec-done">
-    <div className="ec-done-mark"><Icon type="check" /></div>
+    <div className={'ec-done-mark' + (done.wait ? ' is-wait' : '')}><Icon type={done.wait ? 'book' : 'check'} /></div>
     <h2>{done.title}</h2>
     {done.score && <p className="ec-done-score">{done.score}</p>}
     <p className="ec-done-sub">{done.detail}</p>
+    {primary?.kind === 'again' && <button type="button" className="ec-start" onClick={() => { session.retryNow(); }}>{primary.label}</button>}
     {primary?.pick && <button type="button" className="ec-start" onClick={() => { session.continueWith(primary.pick ?? { more: true }); }}>{primary.label}</button>}
     {!primary && <span className="ec-done-hint" onClick={close} />}
   </div>;

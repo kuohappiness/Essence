@@ -338,7 +338,7 @@ function checkSingle(deck: Deck, issue: Report): void {
 /**
  * 英文的文法、變化與排序（tasks/english-typed-order.md §5）：只在英文的草稿。解析照翻面出、只提示的，AI 的草稿算錯誤，退回重做：
  * 文法與變化的題目要是問答題、題幹恰好一個 ＿＿（好幾個答案字數不同也收，D-237）；結尾是排序、不是全詩的，每一題都是兩格以上的填空。
- * 句子排序開頭那格大寫是提醒（§4-6：詞塊照句子中間的寫法，小寫；I、全大寫不算）。
+ * 句子排序開頭那格寫成大寫不提醒：出卡時畫面照小寫出（D-266 第 4 點）。
  */
 function checkEnglish(deck: Deck, issue: Report): void {
   for (const p of deck.problems) {
@@ -351,13 +351,7 @@ function checkEnglish(deck: Deck, issue: Report): void {
         if (p.kind === 'qa' && p.typed && blanksIn(p.question) !== 1) issue(p.line + 1, '錯誤', 'english-typed-invalid', '文法與變化的題目恰好挖一個 ＿＿，答案填進去要是完整的句子');
       }
     }
-    const sentence = t.kind?.id === 'order' && t.kind.order.style === 'sentence' ? t.kind.order : undefined;
-    if (sentence) {
-      sentence.prompts.forEach((cells, i) => {
-        const word = cells.words[0];
-        if (cells.starts[0] && /^\p{Lu}/u.test(word) && !/^I\b/.test(word) && word !== word.toUpperCase()) issue(t.prompts[i].line + 1, '提醒', 'english-order-capital', `句子開頭那格寫小寫（${word} → ${word[0].toLowerCase() + word.slice(1)}），複習時程式會換成大寫，大寫會洩漏誰在第一個`);
-      });
-    } else if (t.kind?.id !== 'order' && t.kind?.id !== 'group' && /[\s）)]排序$/.test(t.name) && !/(^|\s)全詩\s*排序$/.test(t.name)) {
+    if (t.kind?.id !== 'order' && t.kind?.id !== 'group' && /[\s）)]排序$/.test(t.name) && !/(^|\s)全詩\s*排序$/.test(t.name)) {
       issue(t.line + 1, '錯誤', 'english-order-invalid', "英文的排序卡每一題都要是兩格以上的填空，例如 I don't know ==where== ==he== ==lives==.；== 不包句尾的標點，詞塊只寫純文字（不放連結、程式碼、底線）");
     }
   }

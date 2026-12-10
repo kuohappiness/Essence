@@ -1,10 +1,10 @@
 import type { Prompt } from '../deck/index.ts';
-import { cardOf, choiceCardOf, pickCardOf, singleCardKey, singleCardOf } from './compose.ts';
+import { cardGroupKey, cardOf, choiceCardOf, pickCardOf, singleCardKey, singleCardOf } from './compose.ts';
 import { dueAt, review } from './fsrs.ts';
 import { compareText, firstAtOrAfter } from './plan.ts';
 import { shownWith } from './shown.ts';
 import { dayOf, dayStart } from './time.ts';
-import { answeredAfter, apartOf, chooseSpaced, coupletKey, holdOrders, partners, practiceNext, practiceProgress } from './practice.ts';
+import { answeredAfter, apartOf, chooseSpaced, coupletKey, earlyPick, holdOrders, lastCard, partners, practiceNext, practiceProgress } from './practice.ts';
 import type { PickMate } from './compose.ts';
 import type { Card, Next, Pick, Progress, QueueItem, ReviewEntry, ScopeCount, Slot, SubjectRow, Today, TodayInput } from './types.ts';
 
@@ -123,7 +123,7 @@ export function nextCard(today: Today, input: TodayInput, pick: Pick): Next {
   // 只認接句，英文照 D-069。
   const placed = scope.map(item => ({ id: item.lt, path: item.deck, target: slotOf(today, item.lt).target, item }));
   const ready: { each: typeof placed[number]; at: number }[] = [];
-  let waiting: { item: QueueItem; at: number } | null = null;
+  const waiting: { item: QueueItem; at: number }[] = [];
   const fresh: typeof placed = [];
   for (const each of placed) {
     const entries = valid.get(each.id);
@@ -131,7 +131,7 @@ export function nextCard(today: Today, input: TodayInput, pick: Pick): Next {
     if (!wrong(entries.at(-1))) continue;
     const at = againAt(slotOf(today, each.id), entries);
     if (at <= input.now) ready.push({ each, at });
-    else if (!waiting || at < waiting.at) waiting = { item: each.item, at };
+    else waiting.push({ item: each.item, at });
   }
   // 對方先從這個範圍找，再加今天答過的：不在這個範圍（還沒到期、在另一個佇列）但今天答過的也要隔開（L2 R3）；
   // 範圍外今天沒答過的同編號卡（暫停、停用、分到另一個佇列）不當對方（L2 R7、R8）。範圍外今天答過的，和範圍裡的卡同一個位置時讓給範圍裡的，
@@ -145,7 +145,13 @@ export function nextCard(today: Today, input: TodayInput, pick: Pick): Next {
   }))];
   const apart = apartOf(partners(pool, false), answeredAfter(input.history.reviews, dayStart(today.day, today.offset)));
   const early = !ready.length && !fresh.length;
-  const item = chooseSpaced(ready.sort((a, b) => a.at - b.at).map(({ each }) => each), holdOrders(fresh, each => slotOf(today, each.id).memory === null), apart)?.item ?? waiting?.item;
+  const item = chooseSpaced(ready.sort((a, b) => a.at - b.at).map(({ each }) => each), holdOrders(fresh, each => slotOf(today, each.id).memory === null), apart)?.item
+    ?? earlyPick(waiting, each => each.lt, each => cardGroupKey(each.deck, slotOf(today, each.lt).target), lastCard(input.history.reviews), lt => {
+      // 照組卡實際找同組的範圍（L2 第二、三輪）：比較卡從這個範圍（pickCard），單選從今天的份（share、more，singleCard）。
+      const single = today.slots.get(lt)?.target.kind?.id === 'single';
+      const each = (single ? [...today.share, ...today.more] : scope).find(other => other.lt === lt);
+      return each && wrong(valid.get(lt)?.at(-1)) ? cardGroupKey(each.deck, slotOf(today, lt).target) : null;
+    });
   if (!item) return { kind: 'done' };
   const slot = slotOf(today, item.lt);
   // 照卡型選組卡的方式（題型模組任務說明 §1-4）：比較卡併同組的目標；多音字（tasks/polyphone-pick.md §3）一個目標一張、好幾格，題目照出題歷史挑，不併別的目標。

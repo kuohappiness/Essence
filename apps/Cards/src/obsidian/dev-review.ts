@@ -650,8 +650,11 @@ async function shootUi(host: ReviewHost, folder: string, base: State, visibility
     await record('turn off 打第二個答案', press('Enter'), '英文 打字 第二個答案');
     await sleep(RATE_DELAY);
     await record('鍵盤 4（太簡單）', press('4'));
-    // 剛答錯的提早再出（make up 差一點、light 沒印象）：這次都答對，做到今天的份完成。
-    for (let i = 0; i < 4 && handle.session.view().kind === 'card'; i++) {
+    // 剛答錯的提早再出（make up 差一點、light 沒印象）：這次都答對，做到今天的份完成。只剩剛才那張時是等待畫面，按現在再試（D-266 第 2 點）。
+    for (let i = 0; i < 6; i++) {
+      const now = handle.session.view();
+      if (now.kind === 'done' && now.done.wait) { await record('等待畫面：現在再試', click('現在再試')); continue; }
+      if (now.kind !== 'card') break;
       const target = name();
       const answers: Record<string, string> = { "make up one's mind 中翻英": 'make up your mind', 'light（輕的） 中翻英': 'light' };
       typeText(answers[target ?? ''] ?? '');

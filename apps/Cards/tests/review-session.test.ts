@@ -661,8 +661,11 @@ void test('R10 完成畫面回看改成沒印象：回到目前時這科又有�
   assert.equal(lt(s.view()), 'a2');
   s.rate('miss');
   s.toCurrent();
-  assert.deepEqual([lt(s.view()), card(s.view()).revealed, card(s.view()).viewing], ['a2', false, null]);
+  const wait = s.view();
+  assert.deepEqual([wait.kind, wait.kind === 'done' && wait.done.wait], ['done', true], '剛改成沒印象的是剛才那張、只剩它：等待畫面（D-266 第 2 點）');
   assert.equal(s.view().top.center, '還剩 1 張');
+  s.retryNow();
+  assert.deepEqual([lt(s.view()), card(s.view()).revealed, card(s.view()).viewing], ['a2', false, null]);
 });
 
 void test('R10 回看改評分時目前有一張還沒作答的卡：目前這張不換（翻面的樣子也留著）', async t => {
@@ -963,4 +966,44 @@ void test('L2 F1 回看改評分：取消被拒（同一刻別台裝置的作答
   assert.deepEqual(h.state.history().cancelled, []);
   assert.deepEqual(s.history().map(entry => [entry.card.lt, entry.rating]), [['a1', 'good']]);
   assert.equal(card(s.view()).pressed, 'good');
+});
+
+// D-266 第 2 點：剛答錯的卡不緊接著重出。
+const doneView = (view: View) => {
+  assert.equal(view.kind, 'done');
+  if (view.kind !== 'done') throw Error();
+  return view.done;
+};
+
+void test('D-266 只剩剛答錯的這張：等待畫面，按「現在再試」才出；重開仍是等待畫面，到時間了照常出', async t => {
+  const h = await setup(t);
+  const s = await h.open({ subject: '自然' });
+  s.reveal(); await rateLater(h, s, 'good');
+  s.reveal(); await rateLater(h, s, 'miss');
+  const wait = doneView(s.view());
+  assert.deepEqual([wait.wait, wait.title, wait.buttons.map(button => button.kind)], [true, '這張等一下再出', ['again', 'close']]);
+  assert.equal(s.view().top.center, '還剩 1 張', '進度照舊：沒答對不算完成');
+  s.retryNow();
+  assert.deepEqual([lt(s.view()), card(s.view()).revealed, card(s.view()).card.early], ['a2', false, true]);
+  s.close();
+  const again = await h.open({ subject: '自然' });
+  assert.equal(doneView(again.view()).wait, true, '重開時剛才那張還是最後一筆作答');
+  again.close();
+  h.clock.now += 5 * 60_000;
+  const later = await h.open({ subject: '自然' });
+  assert.deepEqual([lt(later.view()), card(later.view()).card.early], ['a2', false], '到時間了照常出');
+});
+
+void test('D-266 兩張都答錯：先出別張，就算剛才那張比較早到時間；之後輪流', async t => {
+  const h = await setup(t);
+  const s = await h.open({ subject: '自然' });
+  s.reveal(); await rateLater(h, s, 'near');
+  s.reveal(); await rateLater(h, s, 'miss');
+  assert.deepEqual([lt(s.view()), card(s.view()).card.early], ['a1', true], 'a2 約 1 分鐘、a1 約 10 分鐘後再出，但 a2 是剛才那張');
+  s.reveal(); await rateLater(h, s, 'miss');
+  assert.equal(lt(s.view()), 'a2');
+  s.reveal(); await rateLater(h, s, 'good');
+  assert.deepEqual([lt(s.view()), card(s.view()).card.early], ['a1', true], '中間隔了 a2，a1 不是剛才那張，照舊提早出');
+  s.reveal(); await rateLater(h, s, 'miss');
+  assert.equal(doneView(s.view()).wait, true, '只剩剛才那張 a1');
 });

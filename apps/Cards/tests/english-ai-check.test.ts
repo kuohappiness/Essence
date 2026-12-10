@@ -25,12 +25,10 @@ void test('英文的排序卡認不出來是錯誤：只有一格；標點包進
   assert.deepEqual(codes('- Twinkle 全詩 排序\n    - ==Twinkle, twinkle==, ==little star==.\n'), []);
 });
 
-void test('句子開頭那格大寫是提醒；I、全大寫、句子中間的不提醒', () => {
+void test('句子開頭那格寫成大寫不提醒：出卡時照小寫出（D-266 第 4 點）', () => {
   const capital = (question: string) => issuesOf(`- 疑問句 排序\n    - ${question}\n`).map(each => [each.level, each.code]);
-  assert.deepEqual(capital('他住在哪裡？==Where== ==does== ==he== ==live==?'), [['提醒', 'english-order-capital']]);
+  assert.deepEqual(capital('他住在哪裡？==Where== ==does== ==he== ==live==?'), []);
   assert.deepEqual(capital('他住在哪裡？==where== ==does== ==he== ==live==?'), []);
-  assert.deepEqual(capital('我沒有生氣。==I== ==am== ==not== angry.'), []);
-  assert.deepEqual(capital('==TV== ==is== ==fun==.'), []);
 });
 
 void test('候選卡片裡的英文目標也照英文的規則擋（L2 R2），行號是原文的行', () => {

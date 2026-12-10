@@ -252,3 +252,65 @@ function arrangements(words: readonly string[]): number {
   });
   return total;
 }
+
+// ── 句首那塊的大寫（D-266 第 4 點）：寫成大寫會洩漏誰在第一個，出卡時照小寫出；專有名詞這類一律大寫的照留。 ──
+
+/** 在哪裡都大寫的字：星期、月份（May 也是助動詞，不列）、稱謂。 */
+const ALWAYS_CAPITAL = new Set([
+  'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday',
+  'January', 'February', 'March', 'April', 'June', 'July', 'August', 'September', 'October', 'November', 'December',
+  'Mr', 'Mrs', 'Ms', 'Dr',
+]);
+
+/**
+ * 卡組裡寫在句子中間的大寫字（前面是小寫字母或逗號、分號、冒號加空白；== * _ 先拿掉）：當成人名、地名這類專有名詞。
+ * 只看解析好的目標名稱與題目（問答的題目與答案、填空那一行；沒寫名稱的目標不讀名稱），屬性、備註、補充、另一種排法（寫錯位置的也算）與一般筆記不算
+ * （L2 R2、第二輪、第三輪）；一行一行分開找，連結照顯示的字：上一行的最後一個字和下一行的句首不連起來。
+ * 連字號接著的算同一個字（Anne-Marie）；前一個大寫字不吃掉後一個的位置（John Smith 兩個都算）。
+ */
+function capitalNames(targets: readonly Target[]): Set<string> {
+  const names = new Set<string>();
+  // 不用 lookbehind（iOS 16.4 以前不支援）：每找到一個，從它最後一個字母接著找，下一個名字前面的小寫字母才不會被吃掉。
+  const find = /[\p{Ll},;:][ \t\u00a0]+(\p{Lu}\p{L}*(?:-\p{L}+)*)/gu;
+  for (const target of targets) {
+    // 沒寫名稱的目標，名稱是題目接成一行（換行變空白），題目已經會讀：不讀名稱（L2 第三輪）。
+    const texts = [...target.implicit ? [] : [target.name], ...target.prompts.flatMap(prompt => prompt.kind === 'qa' ? [prompt.question, prompt.answer] : [prompt.text])];
+    // 一行一行找；寫錯位置的另一種排法（和題目同層、接在答案的續行）也不算，認法和 parse.ts 的提示同一個 ALT_LIKE。
+    for (const line of texts.flatMap(text => text.split('\n'))) {
+      if (ALT_LIKE.test(line)) continue;
+      const plain = visibleText(line, 'starts').replace(/[=*_]/g, '');
+      find.lastIndex = 0;
+      for (let match = find.exec(plain); match; match = find.exec(plain)) {
+        names.add(match[1]);
+        find.lastIndex = match.index + match[0].length - 1;
+      }
+    }
+  }
+  return names;
+}
+
+/** 句首那塊要不要照小寫出：第一個字開頭大寫，又不是 I（含 I'm）、兩個字母以上全大寫（含 U.S. 這種帶句點的縮寫）、一律大寫的字或卡組裡句中也大寫的字。 */
+function lowersHead(block: string, names: ReadonlySet<string>): boolean {
+  const word = /^\p{L}[\p{L}'’-]*/u.exec(block)?.[0];
+  if (!word || !/^\p{Lu}/u.test(word)) return false;
+  if (word === 'I' || /^I['’]/u.test(word)) return false;
+  // 帶句點的縮寫（U.S.、U.K.）也算全大寫（GitHub 上的 Codex 審查）。
+  if (/^(?:\p{Lu}\.){2,}/u.test(block)) return false;
+  const bare = word.replace(/['’].*$/u, '');
+  if (bare.length >= 2 && bare === bare.toUpperCase()) return false;
+  return !ALWAYS_CAPITAL.has(bare) && !names.has(bare);
+}
+
+/** 英文卡組的句子排序，句首那塊要照小寫出的題標上 lower（parse.ts 讀完整份才呼叫，人名要看整份卡組）。 */
+export function markLowerHeads(targets: readonly Target[]): void {
+  let names: Set<string> | null = null;
+  for (const target of targets) {
+    const kind = target.kind;
+    if (kind?.id !== 'order' || kind.order.style !== 'sentence' || kind.order.lang !== undefined) continue;
+    const order = kind.order;
+    if (!order.prompts.some(cells => cells.starts[0] && /^\p{Lu}/u.test(cells.words[0]))) continue;
+    names ??= capitalNames(targets);
+    const seen = names;
+    target.kind = { id: 'order', order: { ...order, prompts: order.prompts.map(cells => cells.starts[0] && lowersHead(cells.words[0], seen) ? { ...cells, lower: true as const } : cells) } };
+  }
+}

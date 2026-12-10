@@ -313,7 +313,9 @@ void test('今天只出答案一個的那一列（同一天重出）：卡照樣
   s.act({ kind: 'row', index: rowOf(s, 'dajia0') });
   skip(h, s);
   await finish(h, s);
-  // 大甲答錯，沒別張時提早再出：只出大甲那一列，作答的樣子不變。
+  // 大甲答錯，只剩剛才那張的它：先是等待畫面（D-266 第 2 點），按現在再試提早再出：只出大甲那一列，作答的樣子不變。
+  assert.equal(s.view().kind, 'done');
+  s.retryNow();
   const again = view(s).card;
   assert.deepEqual([again.blanks.map(blank => blank.lt), again.group?.many, again.blanks[0].answers], [['dajia0'], true, ['B']]);
   put(h, s, 'dajia0', ['B', 'C']);
@@ -344,6 +346,8 @@ void test('小考（單元今天的份、單元的全部卡，L2 第一輪 R5）
     s.act({ kind: 'row', index: rowOf(s, 'dajia0') });
     skip(h, s);
     await finish(h, s);
+    assert.equal(s.view().kind, 'done', label + '：等待畫面（D-266 第 2 點）');
+    s.retryNow();
     const current = s.view();
     assert.equal(current.kind, 'card', label);
     const again = view(s).card;

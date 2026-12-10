@@ -1,8 +1,9 @@
+import { lastCard } from '../core/study/index.ts';
 import type { Card, Pick, Rating } from '../core/study/index.ts';
 import type { State, StudyPick } from '../state/index.ts';
 import { crumb } from './crumb.ts';
 import { isEnglish, speaksEnglish } from './english.ts';
-import { doneView, firstTry, todayStats, type DoneView } from './done.ts';
+import { doneView, firstTry, todayStats, WAIT_VIEW, type DoneView } from './done.ts';
 import { createFlow, type Flow, type FlowAction, type LookBack, type ReviewLine } from './flow.ts';
 import type { PickView } from './pick.ts';
 import type { TypedView } from './typed.ts';
@@ -97,6 +98,8 @@ export interface Session {
   toCurrent(): void;
   /** 完成畫面的按鈕：再複習一些或接著做某一科。 */
   continueWith(pick: Pick): void;
+  /** 等待畫面的「現在再試」（D-266 第 2 點）：出剛才那張。 */
+  retryNow(): void;
   /** 切到背景（visibilityState 變 hidden）：記下時間。 */
   pause(): void;
   /** 回到前景：離開超過 AWAY_LIMIT 時，目前這張未評分的卡從頭開始（不寫紀錄）；有卡但沒重設時也通知畫面一次。回傳有沒有重設。 */
@@ -131,6 +134,8 @@ export function createSession(options: SessionOptions): Session {
   const listeners = new Set<() => void>();
   const done: DoneCard[] = [];
   let current: Current | null = null;
+  /** 等待畫面要出的那一張（D-266 第 2 點）；有它時 current 是 null。 */
+  let waiting: Card | null = null;
   let viewing: number | null = null;
   let loaded = false;
   let closed = false;
@@ -148,10 +153,29 @@ export function createSession(options: SessionOptions): Session {
     return entry ? crumb(entry.deck.props, card.deck) : card.deck;
   }
 
-  /** 從 state 拿下一張；done 就是完成畫面（文字在 compute 照當下的 progress 算，不留舊的）。 */
+  /**
+   * 從 state 拿下一張；done 就是完成畫面（文字在 compute 照當下的 progress 算，不留舊的）。提早出的卡帶到剛才那張的目標（只剩它們還沒答對、還沒到時間）時
+   * 先不出，換成等待畫面（D-266 第 2 點），按「現在再試」才出。
+   */
   function load(): void {
     const next = state.next(pick);
-    current = next.kind === 'card' ? present(next.card, 0) : null;
+    waiting = null;
+    current = null;
+    if (next.kind !== 'card') return;
+    if (next.card.early && again(next.card)) waiting = next.card;
+    else current = present(next.card, 0);
+  }
+  /** 這張卡帶到剛才那張卡的目標（core/study 的 lastCard）：提早出的選法（earlyPick）只在別無選擇時才給這種卡，同組併進來的也算（L2 R1）。 */
+  function again(card: Card): boolean {
+    const last = lastCard(state.history().reviews);
+    return card.blanks.some(blank => last.has(blank.lt));
+  }
+  /** 等待畫面的「現在再試」：出那一張。 */
+  function retryNow(): void {
+    if (!loaded || current || !waiting) return;
+    current = present(waiting, 0);
+    waiting = null;
+    notify();
   }
   /** 一張卡從題目開始。 */
   function present(card: Card, shown: number): Current {
@@ -214,6 +238,7 @@ export function createSession(options: SessionOptions): Session {
     if (!loaded) return { kind: 'loading', top: header };
     const card = cardView();
     if (card) return { kind: 'card', top: header, card };
+    if (waiting) return { kind: 'done', top: header, done: WAIT_VIEW };
     // 只有單元與單篇的全部卡（D-189 第 2 點）；done 照作答的順序，回看改評分時裡面的 t 已經換成新的那一筆。
     const tried = 'since' in pick && !('targets' in pick) ? firstTry(state.history().reviews, pick.since, done.flatMap(each => each.written)) : null;
     return { kind: 'done', top: header, done: doneView(pick, state.progress(), todayStats(state.history(), state.today()), tried) };
@@ -354,7 +379,7 @@ export function createSession(options: SessionOptions): Session {
     input(text) { act({ kind: 'input', text }); },
     submit() { act({ kind: 'submit' }); },
     skip() { act({ kind: 'skip' }); },
-    act, rate, commit, back, forward, toCurrent, continueWith, pause, resume,
+    act, rate, commit, back, forward, toCurrent, continueWith, retryNow, pause, resume,
     close() { closed = true; unsubscribe(); done.length = 0; current = null; listeners.clear(); },
     history: () => done,
     pick: () => pick,

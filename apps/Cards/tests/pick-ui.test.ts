@@ -102,11 +102,19 @@ void test('字鍵：照打散的順序，6 個以內一排、7 個以上兩排�
 });
 
 void test('對照：字、詞、英文同一種上下排，詞一行、說明與例句在底下（D-203 第 2 點）', async t => {
+  const anchored = (members: string[]): string => group(members).replace(/(:: (.+)\n)/g, '$1    - 記憶錨點：$2 的說明\n');
   for (const members of [['寨', '塞'], ['反應', '反映'], ['give up', 'look after']]) {
-    const ui = await show(t, preview(PROPS + group(members), true));
+    const ui = await show(t, preview(PROPS + anchored(members), true));
     assert.equal(ui.find('ec-pick-compare')[0].props.className, 'ec-pick-compare ec-answer');
     assert.deepEqual(ui.find('ec-cmp')[0].children.flatMap(child => typeof child === 'string' ? [] : [child.props.className]), ['ec-cmp-ch', 'ec-cmp-why']);
   }
+});
+
+void test('整組都沒有記憶錨點時不放對照；有的有、有的沒有時照舊列整組（D-266 第 3 點）', async t => {
+  const none = await show(t, preview(PROPS + group(['寨', '塞']), true));
+  assert.deepEqual(none.find('ec-pick-compare'), []);
+  const some = await show(t, preview(PROPS + group(['寨', '塞']).replace('^id0000\n    - 第 0 句＿＿ :: 寨\n', '^id0000\n    - 第 0 句＿＿ :: 寨\n    - 記憶錨點：**宀**下是木頭圍成的柵欄：山寨\n'), true));
+  assert.deepEqual(some.find('ec-cmp-ch').map(each => some.text(each)).sort(), ['塞', '寨'].sort());
 });
 
 void test('每一句一行：句子照 Markdown 的 pick 模式，空格是按鈕放進 slotNode；待答的那一行有 is-on', async t => {
@@ -165,7 +173,7 @@ void test('下面的動作：作答時沒印象、對答案；還有空格時對
   assert.deepEqual(ui.find('ec-pick-key'), []);
   assert.deepEqual(ui.find('ec-rate'), []);
   assert.deepEqual(actionTexts(ui), []);
-  assert.equal(ui.find('ec-cmp').length, 4);
+  assert.deepEqual(ui.find('ec-pick-compare'), [], '整組都沒有記憶錨點：不放對照（D-266 第 3 點）');
 });
 
 void test('鍵盤：Space、Enter 是對答案與下一張；3、4 照舊評分；字鍵上的 Space 不算', async t => {

@@ -1,5 +1,5 @@
 import type { Target } from '../deck/index.ts';
-import { cardOf, choiceCardOf, pickCardOf, singleCardKey, singleCardOf } from './compose.ts';
+import { cardGroupKey, cardOf, choiceCardOf, pickCardOf, singleCardKey, singleCardOf } from './compose.ts';
 import { dueAt, recall, replay } from './fsrs.ts';
 import { compareText, firstAtOrAfter, retentionOf } from './plan.ts';
 import { choosePrompt, joins, wrong } from './session.ts';
@@ -124,6 +124,38 @@ export function chooseSpaced<T>(ready: readonly T[], fresh: readonly T[], apart:
   return farthest;
 }
 
+/**
+ * 剛才那張（D-266 第 2 點）：最後一筆作答（錯題補強不算）所在的那一張卡的目標。同一張卡的第二行起 with 是第一行的 t（tasks/question-type-seam.md §4），
+ * 寫進去的時間差不到一秒，往前找一分鐘內的就夠。
+ */
+export function lastCard(reviews: readonly ReviewEntry[]): Set<string> {
+  const ids = new Set<string>();
+  let i = reviews.length - 1;
+  while (i >= 0 && reviews[i].src === 'mistake') i--;
+  const last = reviews.at(i);
+  if (i < 0 || !last) return ids;
+  const key = last.with ?? last.t;
+  for (; i >= 0 && reviews[i].at >= last.at - 60_000; i--) {
+    const entry = reviews[i];
+    if (entry.src !== 'mistake' && (entry.with ?? entry.t) === key) ids.add(entry.lt);
+  }
+  return ids;
+}
+
+/**
+ * 沒有到時間、也沒有新的卡時提早出哪一張（D-062、D-266 第 2 點）：等待中的照到時間排，先取出成卡時不會帶到剛才那張（lastCard）的目標的；
+ * 只剩會帶到的時候取第一個，畫面（review/session.ts）看到 early 又帶到剛才那張，先問孩子要不要現在再試。
+ * 會帶到：自己在剛才那張裡，或和剛才那張裡會被併回來的目標同一組（cardGroupKey）：提早出時答錯的同組目標會併進來（joins，L2 R1）。
+ * lastGroup 給剛才那張的一個目標會被併回來時的組，不會是 null；看組卡實際找同組的範圍，不只看 waiting（單元的當日卡，L2 第二輪）。
+ */
+export function earlyPick<T>(waiting: readonly { item: T; at: number }[], idOf: (item: T) => string, groupOf: (item: T) => string | null, last: ReadonlySet<string>, lastGroup: (lt: string) => string | null): T | undefined {
+  const sorted = [...waiting].sort((a, b) => a.at - b.at);
+  const groups = new Set([...last].map(lastGroup));
+  groups.delete(null);
+  const again = (item: T): boolean => last.has(idOf(item)) || groups.has(groupOf(item));
+  return (sorted.find(each => !again(each.item)) ?? sorted.at(0))?.item;
+}
+
 /** 對方最後一次作答之後答過幾個不同的其他目標；沒有對方、對方還沒答過是 null（chooseSpaced 的 apart）。 */
 export function apartOf<T extends Placed>(partner: Partner<Placed>, after: ReadonlyMap<string, number>): (item: T) => number | null {
   return item => {
@@ -191,7 +223,7 @@ export function practiceNext(input: TodayInput, ids: readonly string[], since: n
   const latest = replay(reviews.filter(entry => wanted.has(entry.lt)));
   const partner = partners(items, true);
   const ready: { item: Item; at: number }[] = [];
-  let waiting: { item: Item; at: number } | null = null;
+  const waiting: { item: Item; at: number }[] = [];
   const fresh: Item[] = [];
   for (const item of roundOrder(items, memories, input, since, partner)) {
     const entries = valid.get(item.id);
@@ -200,10 +232,14 @@ export function practiceNext(input: TodayInput, ids: readonly string[], since: n
     const memory = latest.get(item.id);
     const at = memory ? dueAt(memory, retentionOf(input, item.entry, item.target)) : input.now;
     if (at <= input.now) ready.push({ item, at });
-    else if (!waiting || at < waiting.at) waiting = { item, at };
+    else waiting.push({ item, at });
   }
   const apart = apartOf(partner, answeredAfter(reviews, since));
-  const item = chooseSpaced(ready.sort((a, b) => a.at - b.at).map(each => each.item), holdOrders(fresh, each => !memories.has(each.id)), apart) ?? waiting?.item;
+  const item = chooseSpaced(ready.sort((a, b) => a.at - b.at).map(each => each.item), holdOrders(fresh, each => !memories.has(each.id)), apart)
+    ?? earlyPick(waiting, each => each.id, each => cardGroupKey(each.path, each.target), lastCard(reviews), lt => {
+      const each = items.find(other => other.id === lt);
+      return each && wrong(valid.get(lt)?.at(-1)) ? cardGroupKey(each.path, each.target) : null;
+    });
   if (!item) return { kind: 'done' };
   const priorOf = (id: string): ReviewEntry[] => before.filter(entry => entry.lt === id && entry.src !== 'mistake');
   const prior = priorOf(item.id);

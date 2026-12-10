@@ -64,17 +64,83 @@ void test('放在某一格的句子字鍵變淡；點淡掉的字鍵是交換，
   assert.equal(pick(s).cursor, null);
 });
 
-void test('沒印象清掉這一格，字鍵恢復；同一個字鍵 0.3 秒內連點不算', async t => {
+void test('同一個字鍵 0.3 秒內連點不算', async t => {
+  const { h, s } = await open(t);
+  tap(h, s, LINES[1]);
+  h.clock.now += 100;
+  s.act({ kind: 'key', key: LINES[1] });
+  assert.deepEqual(texts(s), [LINES[1], '', '', ''], '連點沒有把它搬走');
+});
+
+void test('作答時按沒印象整首揭曉（D-266 第 1 點）：目前那格與空格是沒印象、沒有 retry，放錯的 retry 記 skip，放對的照第一次對', async t => {
+  const { h, s } = await open(t);
+  const v = view(s).card.prompt.fingerprint;
+  tap(h, s, LINES[0]);
+  tap(h, s, LINES[3]);
+  assert.equal(pick(s).cursor, 2);
+  skip(h, s);
+  assert.equal(stage(s), 'result');
+  assert.deepEqual(pick(s).cells.map(cell => cell.state), ['right', 'miss', 'miss', 'miss']);
+  assert.deepEqual(texts(s), LINES, '整首照順序顯示');
+  assert.deepEqual([view(s).allowed, pick(s).committable], [[], true]);
+  assert.equal(s.commit(), false, '0.3 秒內不能按下一張');
+  h.clock.now += RATE_DELAY;
+  assert.equal(s.commit(), true);
+  await h.state.flush();
+  assert.deepEqual(h.log().map(({ t: _, ...line }) => line), [{
+    lt: 'b3pmae', r: 'miss', v, cell: 2, pick: LINES[3], retry: 'skip',
+    also: [{ v, r: 'good', pick: LINES[0], cell: 1 }, { v, r: 'miss', pick: null, cell: 3 }, { v, r: 'miss', pick: null, cell: 4 }],
+  }]);
+});
+
+void test('一句都沒放就按沒印象：整首揭曉，每格 pick 都是 null', async t => {
+  const { h, s } = await open(t);
+  const v = view(s).card.prompt.fingerprint;
+  skip(h, s);
+  assert.equal(stage(s), 'result');
+  assert.deepEqual(texts(s), LINES);
+  h.clock.now += RATE_DELAY;
+  assert.equal(s.commit(), true);
+  await h.state.flush();
+  assert.deepEqual(h.log().map(({ t: _, ...line }) => line), [{
+    lt: 'b3pmae', r: 'miss', v, cell: 1, pick: null,
+    also: [2, 3, 4].map(cell => ({ v, r: 'miss', pick: null, cell })),
+  }]);
+});
+
+void test('點了已放的那格再按沒印象：那格當成空的', async t => {
   const { h, s } = await open(t);
   tap(h, s, LINES[0]);
   s.act({ kind: 'row', index: 0 });
   skip(h, s);
-  assert.deepEqual(texts(s), ['？', '', '', '']);
-  assert.deepEqual(used(s), []);
-  tap(h, s, LINES[1]);
-  h.clock.now += 100;
-  s.act({ kind: 'key', key: LINES[1] });
-  assert.deepEqual(texts(s), ['？', LINES[1], '', ''], '連點沒有把它搬走');
+  assert.deepEqual(pick(s).cells.map(cell => cell.state), ['miss', 'miss', 'miss', 'miss']);
+});
+
+void test('四格都放了沒有目前那一格：沒印象不動，要按對答案', async t => {
+  const { h, s } = await open(t);
+  for (const line of LINES) tap(h, s, line);
+  skip(h, s);
+  assert.equal(stage(s), 'answer');
+});
+
+void test('再選時按沒印象：這格和其他還要再選的格一起定案，已經再選對的照舊', async t => {
+  const { h, s } = await open(t);
+  const v = view(s).card.prompt.fingerprint;
+  for (const line of [LINES[1], LINES[0], LINES[3], LINES[2]]) tap(h, s, line);
+  check(h, s);
+  assert.deepEqual([stage(s), pick(s).cursor], ['retry', 0]);
+  tap(h, s, LINES[0]);
+  assert.equal(pick(s).cursor, 1);
+  skip(h, s);
+  assert.equal(stage(s), 'result');
+  assert.deepEqual(pick(s).cells.map(cell => cell.state), ['near', 'miss', 'miss', 'miss']);
+  h.clock.now += RATE_DELAY;
+  assert.equal(s.commit(), true);
+  await h.state.flush();
+  assert.deepEqual(h.log().map(({ t: _, ...line }) => line), [{
+    lt: 'b3pmae', r: 'miss', v, cell: 2, pick: LINES[0], retry: 'skip',
+    also: [{ v, r: 'near', pick: LINES[1], retry: 'right', cell: 1 }, { v, r: 'miss', pick: LINES[3], retry: 'skip', cell: 3 }, { v, r: 'miss', pick: LINES[2], retry: 'skip', cell: 4 }],
+  }]);
 });
 
 void test('全對：一行紀錄，最上層是第 1 格，其他三格放 also，每格都寫格序與選的句子', async t => {

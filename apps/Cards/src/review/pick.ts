@@ -202,8 +202,39 @@ export function createPick(card: Card, options: { now: () => number; revealed?: 
     return keys.map((_, i) => held.has(i));
   }
 
+  /**
+   * 排序按沒印象（D-266 第 1 點）：一個目標取最差的一格，評分已經是沒印象，整題直接揭曉。作答時目前那一格當成空的，空的格是沒印象、
+   * 不寫 retry；放錯的格（作答時放的、再選還沒選的）是沒印象、retry 記 skip；放對的照第一次對。
+   */
+  function giveUp(at: number): boolean {
+    const cell = cells[at];
+    if (stage === 'answer') {
+      cell.filled = null;
+      cell.held = null;
+      cell.skipped = true;
+      for (const each of cells) {
+        if (each.filled === null) each.skipped = true;
+        each.first = each.skipped ? null : each.filled;
+      }
+      if (orders) rank(orders);
+      for (const each of cells) {
+        each.status = each.skipped ? 'miss' : each.filled === each.answer ? 'right' : 'retry';
+      }
+    }
+    for (const each of cells) {
+      if (each !== cell && each.status !== 'retry') continue;
+      each.status = 'miss';
+      if (!each.skipped) each.retry = 'skip';
+    }
+    cursor = null;
+    stage = 'result';
+    flow.revealedAt = options.now();
+    return true;
+  }
+
   function skip(): boolean {
     if (stage === 'result' || cursor === null) return false;
+    if (order) return giveUp(cursor);
     const cell = cells[cursor];
     if (stage === 'answer') {
       cell.filled = null;

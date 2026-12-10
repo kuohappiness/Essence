@@ -16,7 +16,7 @@ export { blanksIn } from './kinds/shared.ts';
 export { pickWord } from './kinds/group.ts';
 export { choiceProblems } from './kinds/polyphone.ts';
 export { mentions, pairWordOf, readTyping } from './kinds/typing.ts';
-export { ALT_LIKE, altMentions, movingTails, otherSentences, shownTails } from './kinds/order.ts';
+export { ALT_LIKE, altMentions, markLowerHeads, movingTails, otherSentences, shownTails } from './kinds/order.ts';
 export { hasOptionSeparator } from './kinds/single.ts';
 export type { OptionLine } from './kinds/single.ts';
 

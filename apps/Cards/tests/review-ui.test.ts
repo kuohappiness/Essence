@@ -665,3 +665,17 @@ void test('§3 全部卡的完成畫面：標題下面是「這輪第一次就�
   assert.equal(daily.session.view().kind, 'done');
   assert.deepEqual(daily.ui.find('ec-done-score'), []);
 });
+
+void test('D-266 等待畫面：書的圖示、標題與說明，「現在再試」出剛才那張，底下是結束複習', async t => {
+  const o = await open(t, { subject: '自然' });
+  revealAndRate(o, '3');
+  revealAndRate(o, '1');
+  await o.ui.settle();
+  assert.equal(o.ui.find('ec-done-mark')[0].props.className, 'ec-done-mark is-wait');
+  assert.deepEqual(o.ui.find('ec-done').flatMap(each => each.children.flatMap(child => typeof child === 'string' || child.type !== 'h2' ? [] : [o.ui.text(child)])), ['這張等一下再出']);
+  assert.deepEqual(o.ui.find('ec-start').map(o.ui.text), ['現在再試']);
+  assert.deepEqual(o.ui.find('ec-show').map(o.ui.text), ['結束複習']);
+  o.ui.click(o.ui.find('ec-start')[0]);
+  await o.ui.settle();
+  assert.equal(o.session.view().kind, 'card');
+});

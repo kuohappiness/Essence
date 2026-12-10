@@ -275,6 +275,8 @@ void test('§11 停在完成畫面、跨過清晨 4 點回來：照新一天的�
   const h = await setup(t, { [DECK]: HEAD('2-1') + targets('a') });
   const s = await h.open({ subject: '自然' });
   h.rate(s, 'miss');
+  assert.equal(doneOf(s.view()).wait, true, '只剩剛答錯的這張：等待畫面（D-266 第 2 點）');
+  s.retryNow();
   h.rate(s, 'good');
   assert.equal(s.view().kind, 'done');
   // 同一天回來：什麼都不換。
@@ -499,6 +501,7 @@ for (const [changed, score] of [['near', '0／1'], ['miss', '0／1'], ['good', '
   const h = await setup(t, { [DECK]: HEAD('2-1') + targets('a') });
   const s = await h.open(h.round());
   h.rate(s, 'miss');
+  s.retryNow();
   h.rate(s, 'good');
   assert.equal(doneOf(s.view()).score, '這輪第一次就答對 0／1');
   s.back();
@@ -506,7 +509,11 @@ for (const [changed, score] of [['near', '0／1'], ['miss', '0／1'], ['good', '
   if (changed !== 'miss') assert.ok(s.rate(changed));
   else { assert.ok(s.rate('near')); assert.ok(s.rate('miss')); }
   s.toCurrent();
-  while (s.view().kind === 'card') h.rate(s, 'good');
+  for (;;) {
+    if (s.view().kind === 'card') h.rate(s, 'good');
+    else if (doneOf(s.view()).wait) s.retryNow();
+    else break;
+  }
   assert.equal(doneOf(s.view()).score, '這輪第一次就答對 ' + score);
 });
 

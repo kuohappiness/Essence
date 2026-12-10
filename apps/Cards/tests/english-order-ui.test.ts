@@ -48,6 +48,16 @@ void test('整題一列、每個 ＿＿ 一格；字鍵照原樣（作者寫小�
   assert.equal(ui.find('ec-ex-item').length, 2, '對答案後詳解與記憶錨點接在句子下面');
 });
 
+void test('作答時按沒印象整題揭曉：句首那格沒排對也照樣大寫（D-266 第 1 點）', async t => {
+  const h = await setup(t, { [P]: DECK });
+  const s = await h.open({ subject: '英文' });
+  const ui = await show(t, s);
+  h.clock.now += 400;
+  ui.click(ui.find('ec-pick-skip')[0]);
+  assert.deepEqual(slotTexts(ui), ['Where', 'does', 'he', 'live']);
+  assert.equal(ui.text(ui.find('ec-pick-mark')[0]), '✕');
+});
+
 // 另一種排法（tasks/sentence-order-alternatives.md §5）：作答時藏起只有某一種才有的逗號；結果照排的那一種，補充區列其他對的順序的整句。
 const ALT_DECK = `---
 科目: 英文
