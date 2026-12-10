@@ -14,7 +14,7 @@ v1 開發中（2026-10-20 開始寫程式）。開工只讀這一節；還沒開
 | 入口與目錄 | 討論中 | 決定第三批（管理模式）要不要進 v1 | 使用者 | [四批](plans/entry-and-catalog.md) |
 | 英文的學習地圖與預設 | 待實機 | 下一次 iPhone 實機測試看換行、句首大寫與朗讀；外掛的英文製作改送三層的 [english-v1.md](card-rules/english-v1.md)，這一份只給英文的加深 | 實機 | [英文預設](card-rules/english.md) |
 | 英文換三層的外掛程式 | 待實機 | §4、§5 都做完，PR #217 已合併（main 065553a8，契約查核 F1～F3 與 L2 兩輪）；剩 iPhone 併 0.7.0（技術債「補測：英文換三層的例句分行」） | 實機 | [任務說明](tasks/english-three-layer-plugin.md) |
-| 升正式版 0.7.0 | 實作中 | 兩個子任務施工中（見〈還在做的〉）；全部合併後凍結、做 iPhone 一次測完 | Claude | [清單](tasks/release-0.7.0.md) |
+| 升正式版 0.7.0 | 實作中 | 剩一個子任務施工中（見〈還在做的〉）；全部合併後凍結、做 iPhone 一次測完 | Claude | [清單](tasks/release-0.7.0.md) |
 | 0.6.0 的四個手感問題（D-266：排序按沒印象整題揭曉、剛答錯的不緊接著重出、相似字的對照、英文句首小寫） | 實作中 | 寫程式與測試，第 2 點合併前做 L2 | Claude | [任務說明](tasks/feel-fixes-0.6.0.md) |
 | 自家孩子的提早試用 | 實作中 | 用 AI 製卡做 Unit 4～6 的卡組；12 月 2 日起開始算數字 | 使用者、Claude | [計畫](plans/early-trial.md) |
 | 家長的手機也能製卡與啟用 | 實作中 | 第一步（手機製卡、存成草稿）L2 四輪審完（[報告](<Claude Codex Discussion/2026-11-24-phone-cards-l2.md>)），使用者同意第四輪的 P1 記成限制並合併；開關文字使用者 2026-11-25 同意（「在這台裝置製卡」）；iPhone 實機測試在提早試用之後；第二步（手機啟用）另開；格式查核已做（[回報](<Claude Codex Discussion/2026-11-24-phone-cards-format-review.md>)，第二步開工前再查一次 §3） | 使用者 | [任務說明](tasks/phone-cards.md) |
