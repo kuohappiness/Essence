@@ -316,6 +316,11 @@ void test('§4 拆篇：引言框的標題行緊接在另一個框後面也分�
   assert.deepEqual(read.pieces.map(piece => [piece.targets, piece.adds.map(add => add.id), piece.candidates]), [[1, ['k3m9x2'], 1]]);
   const plan = planDraft(read, englishForm, subject('english'), sentBorrow, nowBorrow, counter(), new Set(), '2026-12-10');
   assert.ok(plan.decks[0].text.includes('>     - I borrowed a pen from Amy. 句中 borrowed 的意思？ :: 借入\n\n> [!note]- 候選卡片\n'), plan.decks[0].text);
+  // 框裡程式碼區塊示範的標題行是內容，不拆（PR #217 Codex P2）：存的卡組照原文。
+  const fenced = englishReply(['單字', [...WORD, '', '> [!note] 給家長的備註', '> - 引言框的標題這樣寫：', '>', '> ```', '> [!note]- 候選卡片', '> ```', '>', '> - 寫在最後']]);
+  const kept = inspectEnglish(fenced);
+  assert.deepEqual([kept.errors, kept.pieces.map(piece => piece.candidates)], [[], [0]]);
+  assert.ok(planDraft(kept, englishForm, subject('english'), [], nobody, counter(), new Set(), '2026-12-10').decks[0].text.includes('> ```\n> [!note]- 候選卡片\n> ```\n'));
   // 錯誤的行號照原文：補的空行不讓後面的行號往後移。
   const bad = englishReply(['單字', [...WORD, '', ...ADD_BOX, ...CANDIDATE, '', '國二上英文 L3 單字', '', ...WORD]]);
   const twice = inspectReply(bad, englishForm, subject('english'), sentBorrow, nowBorrow).errors.find(each => each.message.includes('出現了兩次'));

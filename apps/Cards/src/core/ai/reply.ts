@@ -276,7 +276,7 @@ function mergeExistingOnly(pieces: readonly Piece[], lines: readonly string[], r
 /**
  * 黏住的篇名行與引言框（Codex 契約查核 2026-12-10 F1、F2）：卡組段裡，頂格的篇名行緊接在清單後面（中間沒有空行）時被讀成上一項的接續，
  * 兩篇悄悄存成一篇；引言框的標題行緊接在另一個框後面時兩個框併成一個，候選變成加進已有。這兩種在那一行前面補一個空行，照分開的寫法讀、存。
- * 篇名照 splitReply 的認法（整行等於篇名開頭，或它加一個空白再加篇名）；程式碼區塊裡的不算。補的空行在原文的行號照它下一行，其他行的行號不變。
+ * 篇名照 splitReply 的認法（整行等於篇名開頭，或它加一個空白再加篇名）；程式碼區塊裡的（包括框裡的程式碼區塊）不算。補的空行在原文的行號照它下一行，其他行的行號不變。
  */
 export function unglue(normalized: Normalized, segments: Segments, form: CardForm, subject: PromptSubject): { normalized: Normalized; segments: Segments } {
   const { lines, raw } = normalized;
@@ -288,7 +288,10 @@ export function unglue(normalized: Normalized, segments: Segments, form: CardFor
       const text = collapse(lines[block.line]);
       if (text === prefix || text.startsWith(prefix + ' ')) before.add(block.line);
     }
-    if (block.kind === 'callout') for (const line of block.body.slice(1)) if (calloutHead(line.raw)) before.add(line.no);
+    if (block.kind !== 'callout') continue;
+    // 框裡的內容照 check 的讀法（拿掉 `>` 再切區塊）：程式碼區塊裡示範的標題行是內容，不拆（PR #217 Codex P2）。
+    const inner = block.body.slice(1).map(line => ({ no: line.no, raw: line.raw.replace(/^\s{0,3}> ?/, '') }));
+    for (const each of blocksOf(inner)) if ((each.kind === 'para' || each.kind === 'cont') && calloutHead(lines[each.line])) before.add(each.line);
   }
   if (!before.size) return { normalized, segments };
   const out: Normalized = { lines: [], raw: [] };
