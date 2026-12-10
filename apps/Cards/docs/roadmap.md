@@ -15,6 +15,7 @@ v1 開發中（2026-10-20 開始寫程式）。開工只讀這一節；還沒開
 | 英文的學習地圖與預設 | 待實機 | 下一次 iPhone 實機測試看換行、句首大寫與朗讀；外掛的英文製作改送三層的 [english-v1.md](card-rules/english-v1.md)，這一份只給英文的加深 | 實機 | [英文預設](card-rules/english.md) |
 | 英文換三層的外掛程式 | 待實機 | 程式已合併（PR #204、#205）；剩 §4 第 5 點（U3 三層原稿跑 `check`）與 §5（Obsidian 實存草稿、契約查核、iPhone 併 0.7.0），都要使用者電腦或手機 | 實機 | [任務說明](tasks/english-three-layer-plugin.md) |
 | 升正式版 0.7.0 | 實作中 | 三個子任務施工中（見〈還在做的〉）；全部合併後凍結、做 iPhone 一次測完 | Claude | [清單](tasks/release-0.7.0.md) |
+| 0.6.0 的四個手感問題（D-266：排序按沒印象整題揭曉、剛答錯的不緊接著重出、相似字的對照、英文句首小寫） | 實作中 | 寫程式與測試，第 2 點合併前做 L2 | Claude | [任務說明](tasks/feel-fixes-0.6.0.md) |
 | 自家孩子的提早試用 | 實作中 | 用 AI 製卡做 Unit 4～6 的卡組；12 月 2 日起開始算數字 | 使用者、Claude | [計畫](plans/early-trial.md) |
 | 家長的手機也能製卡與啟用 | 實作中 | 第一步（手機製卡、存成草稿）L2 四輪審完（[報告](<Claude Codex Discussion/2026-11-24-phone-cards-l2.md>)），使用者同意第四輪的 P1 記成限制並合併；開關文字使用者 2026-11-25 同意（「在這台裝置製卡」）；iPhone 實機測試在提早試用之後；第二步（手機啟用）另開；格式查核已做（[回報](<Claude Codex Discussion/2026-11-24-phone-cards-format-review.md>)，第二步開工前再查一次 §3） | 使用者 | [任務說明](tasks/phone-cards.md) |
 | 驗證卡片評估機制（先確定 AI 評審判得出好卡片，才比規則） | 實作中 | Codex 補跑完，Fable 與 Codex 合起來第 2 層仍沒過、判錯也沒過（§6-5）；判錯改成只報告（D-264），比較測試工具照改；第 3 層等孩子的複習紀錄 | Claude | [討論稿](<Claude Codex Discussion/2026-11-27-validate-evaluation.md>) |
