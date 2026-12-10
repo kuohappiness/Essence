@@ -62,20 +62,20 @@ void test('english-three-layer-plugin §4 第 4 點 英文的任務段照 next/R
   ]);
 });
 
-// 施工前的提示雜湊：make 是 null 的（社會的製作、英文的製作，english-three-layer-plugin §1）這次本來就要變。
+// 施工前的提示雜湊：make 是 null 的（社會的製作、英文的製作，english-three-layer-plugin §1；國語、自然的製作，D-265）這次本來就要變。
 const BEFORE = new Map<string, { make: string | null; deepen: string }>([
-  ['chinese pick=true ex=0', { make: '511614b7e4a5e83fb37db7f44780662458e3a01d55181d3364ae50d93d51bdaf', deepen: '80128623b95212bb8e79efdda78d0f64bd46ba4d9c5f9af73c32ae72fce94d45' }],
-  ['chinese pick=true ex=2', { make: '7be52998d888cb0ab5f433c10dd1bcfe3ed5816987b91d8f4da635474cfbec96', deepen: '80128623b95212bb8e79efdda78d0f64bd46ba4d9c5f9af73c32ae72fce94d45' }],
-  ['chinese pick=false ex=0', { make: '3a15696b229b1e90fd1f818a59ab564c74320f10f7451f139b23ef4f2cef7768', deepen: 'c6affd8a7f95cb097739efb37c61c7241edced4c8ea82a90eab927b9365a0a92' }],
-  ['chinese pick=false ex=2', { make: '527ed19db76ded1316e0aac29202028c83e856b78b924e952beafe2239053bd6', deepen: 'c6affd8a7f95cb097739efb37c61c7241edced4c8ea82a90eab927b9365a0a92' }],
+  ['chinese pick=true ex=0', { make: null, deepen: '80128623b95212bb8e79efdda78d0f64bd46ba4d9c5f9af73c32ae72fce94d45' }],
+  ['chinese pick=true ex=2', { make: null, deepen: '80128623b95212bb8e79efdda78d0f64bd46ba4d9c5f9af73c32ae72fce94d45' }],
+  ['chinese pick=false ex=0', { make: null, deepen: 'c6affd8a7f95cb097739efb37c61c7241edced4c8ea82a90eab927b9365a0a92' }],
+  ['chinese pick=false ex=2', { make: null, deepen: 'c6affd8a7f95cb097739efb37c61c7241edced4c8ea82a90eab927b9365a0a92' }],
   ['english pick=true ex=0', { make: null, deepen: 'b70c99dd10fbb36241d9ebdf2483a14bae2cd8e8f4618cee382d0ad00abc45d1' }],
   ['english pick=true ex=2', { make: null, deepen: 'b70c99dd10fbb36241d9ebdf2483a14bae2cd8e8f4618cee382d0ad00abc45d1' }],
   ['english pick=false ex=0', { make: null, deepen: '977a73b3859fbea9b1119a8d39a0bc6032a14f5c36c779951ed4fe011060c020' }],
   ['english pick=false ex=2', { make: null, deepen: '977a73b3859fbea9b1119a8d39a0bc6032a14f5c36c779951ed4fe011060c020' }],
-  ['science pick=true ex=0', { make: '8ddbc78d860ee23d3833def6c813f451976380df3b179ddd7570b5d13790056b', deepen: 'aab44cb0da12988c60a5804e1f3202c04f96a200e8ae4e747f9796e07eaea570' }],
-  ['science pick=true ex=2', { make: '1059a9a2a5725575bc3f06241d1982edb62b596afb3463564deb83370f51f380', deepen: 'aab44cb0da12988c60a5804e1f3202c04f96a200e8ae4e747f9796e07eaea570' }],
-  ['science pick=false ex=0', { make: 'ed143b1c6d84c587eab088b10a60244a2ce68bfe13db283d45c9129a2bf01ebc', deepen: '42c913bd48c9417956822f11970f39d1413910ca675b296f394ac87a144396e3' }],
-  ['science pick=false ex=2', { make: '4ba738881424adcb839d6e7feca801161ec24e3ab68e54f8daafa069a283ac3f', deepen: '42c913bd48c9417956822f11970f39d1413910ca675b296f394ac87a144396e3' }],
+  ['science pick=true ex=0', { make: null, deepen: 'aab44cb0da12988c60a5804e1f3202c04f96a200e8ae4e747f9796e07eaea570' }],
+  ['science pick=true ex=2', { make: null, deepen: 'aab44cb0da12988c60a5804e1f3202c04f96a200e8ae4e747f9796e07eaea570' }],
+  ['science pick=false ex=0', { make: null, deepen: '42c913bd48c9417956822f11970f39d1413910ca675b296f394ac87a144396e3' }],
+  ['science pick=false ex=2', { make: null, deepen: '42c913bd48c9417956822f11970f39d1413910ca675b296f394ac87a144396e3' }],
   ['social pick=true ex=0', { make: null, deepen: '4fcda47fa170098596df0c3db73891c3c40b819542f647f76cf23ab9e07b6d1a' }],
   ['social pick=true ex=2', { make: null, deepen: '4fcda47fa170098596df0c3db73891c3c40b819542f647f76cf23ab9e07b6d1a' }],
   ['social pick=false ex=0', { make: null, deepen: '4200fe60ca3aea7b445413d28a492f2b4c9cb98a964d4ca719c1c1606c6490cc' }],
@@ -86,7 +86,7 @@ const BEFORE = new Map<string, { make: string | null; deepen: string }>([
   ['general pick=false ex=2', { make: 'bedeb5e6eb242458c1b65a959b3f71d55b6a922a079b0ddd0923b66b3019ec69', deepen: '45bdcb8559bf93e532463a4cd7b4027175f1b926828eb09f105bff3c5e69b33e' }],
 ]);
 
-void test('§5-3 其他四科的製作與加深、社會的加深：提示和施工前逐字相同', async () => {
+void test('§5-3 其他科的製作與加深、三層科目的加深：提示和施工前逐字相同', async () => {
   const rules = await embedRules();
   const existing: ExistingTarget[] = [
     { id: 'aaaaa2', name: 'borrow 英翻中', source: '國一下 L5 p.3', path: 'a.md', first: 'borrow :: v. 借入' },
@@ -125,7 +125,7 @@ void test('§5-2 社會的任務段＝比較測試的候選組（不送點選填
   }
   const prompt = buildPrompt(form(), social, rules.social, existing);
   assert.deepEqual(prompt.parts.map(part => `${part.name} ${part.version}`), ['共用核心 v1.0', '製作 v1.0', '國小社會 v1.0', '任務段 提示 v7']);
-  assert.equal(buildPrompt(form(), RULE_SUBJECTS.find(each => each.key === 'chinese')!, rules.chinese, []).parts.at(-1)!.version, '提示 v6');
+  assert.equal(buildPrompt(form(), RULE_SUBJECTS.find(each => each.key === 'general')!, rules.general, []).parts.at(-1)!.version, '提示 v6');
 });
 
 void test('§5-3 社會的任務段字面值：沒有已有目標；有已有目標（英文單字名稱的目標照精簡清單併成一行）', () => {
