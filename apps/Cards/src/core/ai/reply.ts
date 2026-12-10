@@ -5,7 +5,8 @@ import { titlePrefix, unitCode } from './prompt.ts';
 import type { CardForm, PromptSubject } from './prompt.ts';
 
 // 貼回與檢查（tasks/ai-cards-mvp.md §4）：整理（只改包裝）→ 分段與結束標記 → 拆篇 → 每一篇檢查。
-// 回報的行號一律是貼上的原文的行（從 1 算）：整理不增減中間的行，只拿掉最外層圍欄那兩行與它們外面的空行，以及 `<<<完>>>` 後面的圍欄與引用標記。
+// 回報的行號一律是貼上的原文的行（從 1 算）：整理只拿掉最外層圍欄那兩行與它們外面的空行，以及 `<<<完>>>` 後面的圍欄與引用標記；
+// 拆篇前只在黏住的篇名行與引言框前面補空行（unglue），補的行照下一行的行號。
 
 /** 擋住（不能存）或提示（可以存）的一項；line 是原文的第幾行（從 1 算），0 是整段；quote 是那一行的原文（縮短過，給家長找）。 */
 export interface ReplyIssue { line: number; message: string; quote?: string }
@@ -270,6 +271,33 @@ function mergeExistingOnly(pieces: readonly Piece[], lines: readonly string[], r
     return [{ ...piece, lines: merged }];
   });
   return { kept, hints };
+}
+
+/**
+ * 黏住的篇名行與引言框（Codex 契約查核 2026-12-10 F1、F2）：卡組段裡，頂格的篇名行緊接在清單後面（中間沒有空行）時被讀成上一項的接續，
+ * 兩篇悄悄存成一篇；引言框的標題行緊接在另一個框後面時兩個框併成一個，候選變成加進已有。這兩種在那一行前面補一個空行，照分開的寫法讀、存。
+ * 篇名照 splitReply 的認法（整行等於篇名開頭，或它加一個空白再加篇名）；程式碼區塊裡的不算。補的空行在原文的行號照它下一行，其他行的行號不變。
+ */
+export function unglue(normalized: Normalized, segments: Segments, form: CardForm, subject: PromptSubject): { normalized: Normalized; segments: Segments } {
+  const { lines, raw } = normalized;
+  const prefix = titlePrefix(form, subject);
+  const range = lines.slice(segments.start, segments.end).map((text, i) => ({ no: segments.start + i, raw: text }));
+  const before = new Set<number>();
+  for (const block of blocksOf(range)) {
+    if (block.kind === 'cont' && prefix !== null && /^\S/.test(lines[block.line])) {
+      const text = collapse(lines[block.line]);
+      if (text === prefix || text.startsWith(prefix + ' ')) before.add(block.line);
+    }
+    if (block.kind === 'callout') for (const line of block.body.slice(1)) if (calloutHead(line.raw)) before.add(line.no);
+  }
+  if (!before.size) return { normalized, segments };
+  const out: Normalized = { lines: [], raw: [] };
+  lines.forEach((line, i) => {
+    if (before.has(i)) { out.lines.push(''); out.raw.push(raw[i]); }
+    out.lines.push(line);
+    out.raw.push(raw[i]);
+  });
+  return { normalized: out, segments: { ...segments, end: segments.end + before.size } };
 }
 
 /** 這一篇的文字（整理後的行，照順序）與它的第 i 行（從 0 算）在原文的行號。 */

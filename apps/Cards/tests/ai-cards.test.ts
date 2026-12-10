@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { linesOf, listTree, parseDeck } from '../src/core/deck/index.ts';
+import { parseDeck } from '../src/core/deck/index.ts';
 import { activationCounts, buildPrompt, check, existingTargets, groupHints, inspectReply, normalizeReply, planDraft, readJobs, RULE_SUBJECTS, sha256Hex, studentOf, taskSection } from '../src/core/ai/index.ts';
 import type { CardForm, EmbeddedRule, ExistingNow, ExistingTarget, RuleSubject } from '../src/core/ai/index.ts';
 
@@ -291,7 +291,38 @@ void test('§4 拆篇：篇與篇之間的分隔線（L2 第四輪 1）：頂格
   assert.ok(check(lost.join('\n'), { subject: '英文' }).issues.some(each => each.level === '不符' && each.code === 'para' && each.line === no), String(no));
 });
 
-void test('§4 拆篇：分隔線只歸還開著的項目（L2 第五輪）：前一項被後面的項目結束了就不算；整類和筆記的讀法（listTree）一致', () => {
+// Codex 契約查核 2026-12-10 F1：篇名行前面少了空行，被讀成上一項的接續，兩篇悄悄存成一篇。
+void test('§4 拆篇：頂格的篇名行緊接在清單後面也照篇名拆，存的卡組在篇名前後照分開的寫法', () => {
+  const glued = ENGLISH.replace('    - borrow :: 借入\n\n國二上英文 L3 文法', '    - borrow :: 借入\n國二上英文 L3 文法');
+  assert.notEqual(glued, ENGLISH);
+  const read = inspectEnglish(glued);
+  assert.deepEqual(read.errors, []);
+  assert.deepEqual(read.pieces.map(piece => [piece.name, piece.targets]), [['國二上英文 L3 單字', 1], ['國二上英文 L3 文法', 1]]);
+  const plan = planDraft(read, englishForm, subject('english'), [], nobody, counter(), new Set(), '2026-12-10');
+  assert.ok(plan.decks[0].text.endsWith('    - borrow :: 借入\n'), plan.decks[0].text);
+  assert.ok(plan.decks[1].text.includes('- 能用 be going to 說未來的計畫'), plan.decks[1].text);
+  // 縮排的、在程式碼區塊裡的、和篇名只有開頭相同的，照舊是內容。
+  const indented = ENGLISH.replace('    - borrow :: 借入\n\n國二上英文 L3 文法', '    - borrow :: 借入\n      國二上英文 L3 文法\n\n國二上英文 L3 文法');
+  assert.deepEqual(inspectEnglish(indented).pieces.map(piece => piece.name), ['國二上英文 L3 單字', '國二上英文 L3 文法']);
+  const other = ENGLISH.replace('    - borrow :: 借入\n\n國二上英文 L3 文法', '    - borrow :: 借入\n國二上英文 L3文法課\n\n國二上英文 L3 文法');
+  assert.deepEqual(inspectEnglish(other).pieces.map(piece => piece.name), ['國二上英文 L3 單字', '國二上英文 L3 文法']);
+});
+
+// Codex 契約查核 2026-12-10 F2：兩個框中間少了空行，併成一個框，候選變成加進已有。
+void test('§4 拆篇：引言框的標題行緊接在另一個框後面也分成兩個框，候選照候選、加題照加題', () => {
+  const reply = englishReply(['單字', [...WORD, '', ...ADD_BOX, ...CANDIDATE]]);
+  const read = inspectReply(reply, englishForm, subject('english'), sentBorrow, nowBorrow);
+  assert.deepEqual(read.errors, []);
+  assert.deepEqual(read.pieces.map(piece => [piece.targets, piece.adds.map(add => add.id), piece.candidates]), [[1, ['k3m9x2'], 1]]);
+  const plan = planDraft(read, englishForm, subject('english'), sentBorrow, nowBorrow, counter(), new Set(), '2026-12-10');
+  assert.ok(plan.decks[0].text.includes('>     - I borrowed a pen from Amy. 句中 borrowed 的意思？ :: 借入\n\n> [!note]- 候選卡片\n'), plan.decks[0].text);
+  // 錯誤的行號照原文：補的空行不讓後面的行號往後移。
+  const bad = englishReply(['單字', [...WORD, '', ...ADD_BOX, ...CANDIDATE, '', '國二上英文 L3 單字', '', ...WORD]]);
+  const twice = inspectReply(bad, englishForm, subject('english'), sentBorrow, nowBorrow).errors.find(each => each.message.includes('出現了兩次'));
+  assert.equal(twice?.line, bad.split('\n').lastIndexOf('國二上英文 L3 單字') + 1);
+});
+
+void test('§4 拆篇：分隔線只歸還開著的項目（L2 第五輪）：前一項被後面的項目結束了就不算；整類：頂格的篇名行一律拆篇', () => {
   const tail = ['國二上英文 L3 文法', '', '- 能用 be going to 說未來的計畫', '    - 我明天要去游泳。I ＿＿ swim tomorrow. :: am going to', '<<<完>>>'];
   const draft = (g1: number, g2: number, fence: boolean, blank: boolean, rule: string): string[] => {
     const under = ' '.repeat(1 + g2);
@@ -308,13 +339,11 @@ void test('§4 拆篇：分隔線只歸還開著的項目（L2 第五輪）：�
     const read = inspectEnglish(draft(1, 3, fence, true, '  ---').join('\n'));
     assert.deepEqual([read.errors, read.pieces.map(piece => [piece.name, piece.targets])], [[], [['國二上英文 L3 單字', 2], ['國二上英文 L3 文法', 1]]], String(fence));
   }
-  // 整類：清單符號後面空 1～4 格 × 有沒有圍欄 × 前面有沒有空行 × 分隔線縮 0～7 欄。沒有擋下來的，下一行的篇名照不照認，和筆記怎麼讀（篇名那一行在不在某一項裡）一致：
-  // 不會沒有錯誤就把兩篇存成一篇，或把項目裡的一行當成篇名。
+  // 整類：清單符號後面空 1～4 格 × 有沒有圍欄 × 前面有沒有空行 × 分隔線縮 0～7 欄。沒有擋下來的，頂格的篇名行一律拆篇（Codex 契約查核 2026-12-10 F1：
+  // 筆記會把它讀成上一項的接續，存成一篇就悄悄把下一篇併進來）；拆開的兩篇各自讀得回同樣的目標數。
   for (const g1 of [1, 2, 3, 4]) for (const g2 of [1, 2, 3, 4]) for (const fence of [false, true]) for (const blank of [false, true]) for (let k = 0; k < 8; k++) {
-    const lines = draft(g1, g2, fence, blank, ' '.repeat(k) + '---'), title = lines.indexOf(tail[0]);
-    const inItem = listTree(linesOf(lines.join('\n')), 0).some(item => item.line < title && item.end > title);
-    const read = inspectEnglish(lines.join('\n'));
-    if (read.errors.length === 0) assert.equal(read.pieces.length, inItem ? 1 : 2, JSON.stringify({ g1, g2, fence, blank, k }));
+    const read = inspectEnglish(draft(g1, g2, fence, blank, ' '.repeat(k) + '---').join('\n'));
+    if (read.errors.length === 0) assert.deepEqual(read.pieces.map(piece => [piece.name, piece.targets]), [['國二上英文 L3 單字', 2], ['國二上英文 L3 文法', 1]], JSON.stringify({ g1, g2, fence, blank, k }));
   }
   // 項目裡先有標題或備註框、再接分隔線：草稿在下一行的篇名拆開（listTree 會把篇名留在項目裡）。拆開之後每一篇各自寫成一個檔、各自重讀，
   // 目標照樣各在自己那一篇；不拆的話第二篇的目標會寫進第一篇的檔，篇名藏在項目裡。
