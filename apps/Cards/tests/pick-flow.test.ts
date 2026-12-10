@@ -457,3 +457,30 @@ void test('L2 R1 比較卡：只剩同組的，出成卡會帶到剛才的 borro
   s.retryNow();
   assert.deepEqual([ltsOnScreen(s).sort(), view(s).card.early], [['borrow', 'lendxx'], true]);
 });
+
+// L2 第二輪（R1 修正引入）：單元的當日卡只看這個單元的目標，單選卻從今天的份併同一組；提早出的選法要看得到範圍外、剛才答錯的同組目標。
+const SINGLES = `---\n科目: 國語\n---\n- 認得甲 ^aaa000\n    - 哪一個是甲？ :: 甲\n    - 選項：甲;;乙;;丙\n- 認得乙 ^bbb000\n    - 哪一個是乙？ :: 乙\n    - 選項：甲;;乙;;丙\n- 第三個 ^third0\n    - Q :: A\n`;
+void test('L2 第二輪 當日卡：剛答錯的單選目標不在範圍裡，同組的提早出會把它併回來時，先出別張', async t => {
+  const h = await setup(t, { [DECK]: SINGLES });
+  const s = await h.open({ subject: '國語' });
+  assert.deepEqual(ltsOnScreen(s).sort(), ['aaa000', 'bbb000']);
+  fill(h, s, (answer, index) => view(s).card.blanks[index].lt === 'bbb000' ? null : WRONG(answer, keysOf(s)));
+  check(h, s);
+  view(s).card.blanks.forEach((blank, index) => { if (blank.lt === 'aaa000') { s.act({ kind: 'row', index }); tap(h, s, blank.answer ?? ''); } });
+  h.clock.now += RATE_DELAY;
+  assert.equal(s.commit(), true);
+  assert.equal(view(s).card.blanks[0].lt, 'third0');
+  s.reveal(); h.clock.now += RATE_DELAY;
+  assert.equal(s.rate('near'), true);
+  s.close();
+  h.clock.now += 2 * 60_000;
+  const again = await h.open({ subject: '國語' });
+  assert.deepEqual([ltsOnScreen(again), view(again).card.early], [['bbb000'], false]);
+  fill(h, again, () => null);
+  check(h, again);
+  h.clock.now += RATE_DELAY;
+  assert.equal(again.commit(), true);
+  again.close();
+  const unit = await h.open({ targets: ['aaa000', 'third0'] });
+  assert.deepEqual([ltsOnScreen(unit), view(unit).card.early], [['third0'], true], 'aaa000 比較早到時間，但出它會把剛答錯的 bbb000 併回來');
+});

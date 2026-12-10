@@ -145,11 +145,12 @@ export function lastCard(reviews: readonly ReviewEntry[]): Set<string> {
 /**
  * 沒有到時間、也沒有新的卡時提早出哪一張（D-062、D-266 第 2 點）：等待中的照到時間排，先取出成卡時不會帶到剛才那張（lastCard）的目標的；
  * 只剩會帶到的時候取第一個，畫面（review/session.ts）看到 early 又帶到剛才那張，先問孩子要不要現在再試。
- * 會帶到：自己在剛才那張裡，或和剛才那張裡還在等的目標同一組（cardGroupKey）：提早出時答錯的同組目標會併進來（joins，L2 R1）。
+ * 會帶到：自己在剛才那張裡，或和剛才那張裡會被併回來的目標同一組（cardGroupKey）：提早出時答錯的同組目標會併進來（joins，L2 R1）。
+ * lastGroup 給剛才那張的一個目標會被併回來時的組，不會是 null；看組卡實際找同組的範圍，不只看 waiting（單元的當日卡，L2 第二輪）。
  */
-export function earlyPick<T>(waiting: readonly { item: T; at: number }[], idOf: (item: T) => string, groupOf: (item: T) => string | null, last: ReadonlySet<string>): T | undefined {
+export function earlyPick<T>(waiting: readonly { item: T; at: number }[], idOf: (item: T) => string, groupOf: (item: T) => string | null, last: ReadonlySet<string>, lastGroup: (lt: string) => string | null): T | undefined {
   const sorted = [...waiting].sort((a, b) => a.at - b.at);
-  const groups = new Set(sorted.filter(each => last.has(idOf(each.item))).map(each => groupOf(each.item)));
+  const groups = new Set([...last].map(lastGroup));
   groups.delete(null);
   const again = (item: T): boolean => last.has(idOf(item)) || groups.has(groupOf(item));
   return (sorted.find(each => !again(each.item)) ?? sorted.at(0))?.item;
@@ -235,7 +236,10 @@ export function practiceNext(input: TodayInput, ids: readonly string[], since: n
   }
   const apart = apartOf(partner, answeredAfter(reviews, since));
   const item = chooseSpaced(ready.sort((a, b) => a.at - b.at).map(each => each.item), holdOrders(fresh, each => !memories.has(each.id)), apart)
-    ?? earlyPick(waiting, each => each.id, each => cardGroupKey(each.path, each.target), lastCard(reviews));
+    ?? earlyPick(waiting, each => each.id, each => cardGroupKey(each.path, each.target), lastCard(reviews), lt => {
+      const each = items.find(other => other.id === lt);
+      return each && wrong(valid.get(lt)?.at(-1)) ? cardGroupKey(each.path, each.target) : null;
+    });
   if (!item) return { kind: 'done' };
   const priorOf = (id: string): ReviewEntry[] => before.filter(entry => entry.lt === id && entry.src !== 'mistake');
   const prior = priorOf(item.id);

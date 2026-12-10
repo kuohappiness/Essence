@@ -146,7 +146,11 @@ export function nextCard(today: Today, input: TodayInput, pick: Pick): Next {
   const apart = apartOf(partners(pool, false), answeredAfter(input.history.reviews, dayStart(today.day, today.offset)));
   const early = !ready.length && !fresh.length;
   const item = chooseSpaced(ready.sort((a, b) => a.at - b.at).map(({ each }) => each), holdOrders(fresh, each => slotOf(today, each.id).memory === null), apart)?.item
-    ?? earlyPick(waiting, each => each.lt, each => cardGroupKey(each.deck, slotOf(today, each.lt).target), lastCard(input.history.reviews));
+    ?? earlyPick(waiting, each => each.lt, each => cardGroupKey(each.deck, slotOf(today, each.lt).target), lastCard(input.history.reviews), lt => {
+      // 單選從今天的份（share、more）併同一組，比較卡從這個範圍：照大的那個找，比較卡多擋的只是換個順序。
+      const each = [...today.share, ...today.more].find(other => other.lt === lt);
+      return each && wrong(valid.get(lt)?.at(-1)) ? cardGroupKey(each.deck, slotOf(today, lt).target) : null;
+    });
   if (!item) return { kind: 'done' };
   const slot = slotOf(today, item.lt);
   // 照卡型選組卡的方式（題型模組任務說明 §1-4）：比較卡併同組的目標；多音字（tasks/polyphone-pick.md §3）一個目標一張、好幾格，題目照出題歷史挑，不併別的目標。
