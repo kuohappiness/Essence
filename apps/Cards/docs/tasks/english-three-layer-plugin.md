@@ -1,6 +1,6 @@
 # 英文換三層的外掛程式（給 Claude）
 
-狀態：待實機｜下一步：§4 第 5 點與 §5 的 Obsidian 實存、契約查核都做完（2026-12-10，〈結果〉）；契約查核的 F1～F3 在分支 `claude/project-thread-h98iq1` 修，合併前 L2、問使用者；剩 iPhone 併 0.7.0｜等誰：Claude
+狀態：待實機｜下一步：§4、§5 都做完，PR #217 已合併（main 065553a8，契約查核 F1～F3 與 L2 兩輪）；剩 iPhone 併 0.7.0（技術債「補測：英文換三層的例句分行」）｜等誰：實機
 
 來自：[D-263](../../../../docs/decisions.md#d-263-英文不再比現行直接換成三層)、[Cards backlog〈三層接進外掛前的程式工作〉](../backlog.md#三層接進外掛前的程式工作)（B12～B14）、[一課製卡的輸出減半](<../Claude Codex Discussion/2026-12-09-halve-lesson-output.md>) §5 第 1 步
 
