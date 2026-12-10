@@ -227,6 +227,57 @@ void test('§4 拆篇：沒有篇名行是一篇（檔名照 D-081）；兩篇�
   assert.match(errorsOf(onlyCandidates).join('\n'), /6 「國二上英文 L3 補充」沒有任何學習目標/);
 });
 
+// tasks/existing-only-piece.md：一篇只有「加進已有的學習目標」時併進相鄰的一篇，不擋整份（2026-11-23 試用的英文短例）。
+const ADD_BOX = ['> [!note] 加進已有的學習目標', '> - k3m9x2 borrow 英翻中', '>     - 出處：p.42', '>     - I borrowed a pen from Amy. 句中 borrowed 的意思？ :: 借入'];
+const WORD = ['## 單字', '', '- lend 英翻中', '    - 出處：p.40', '    - lend :: 借出'];
+const CANDIDATE = ['> [!note]- 候選卡片', '> - loan 英翻中', '>     - 理由：課本沒有', '>     - 出處：p.40', '>     - loan :: 貸款'];
+const englishReply = (...pieces: [string, string[]][]): string => [...pieces.flatMap(([title, body]) => [`國二上英文 L3 ${title}`, '', ...body, '']), '<<<完>>>'].join('\n');
+const sentBorrow: ExistingTarget[] = [{ id: 'k3m9x2', name: 'borrow 英翻中', source: 'L2 p.30', path: 'Essence Cards/學業/國二上/英文/L2.md' }];
+const nowBorrow = (): ExistingNow => ({ kind: 'one', path: sentBorrow[0].path, name: 'borrow 英翻中' });
+const mergeHint = /「國二上英文 L3 (\S+)」只有加進已有的學習目標：併進「國二上英文 L3 (\S+)」一起存/;
+
+void test('§4 拆篇：只有加進已有的一篇併進上一篇，不擋整份；存草稿只有一份、ID 照舊轉成連結', () => {
+  const reply = englishReply(['單字', WORD], ['文法', ADD_BOX]);
+  const read = inspectReply(reply, englishForm, subject('english'), sentBorrow, nowBorrow);
+  assert.deepEqual(read.errors, []);
+  assert.deepEqual(read.pieces.map(piece => [piece.name, piece.targets, piece.adds.map(add => add.id)]), [['國二上英文 L3 單字', 1, ['k3m9x2']]]);
+  const hint = read.hints.find(each => mergeHint.test(each.message));
+  assert.ok(hint, JSON.stringify(read.hints));
+  assert.equal(hint.line, reply.split('\n').indexOf('國二上英文 L3 文法') + 1);
+  assert.deepEqual(mergeHint.exec(hint.message)!.slice(1), ['文法', '單字']);
+  const plan = planDraft(read, englishForm, subject('english'), sentBorrow, nowBorrow, counter(), new Set(), '2026-12-10');
+  assert.equal(plan.decks.length, 1);
+  assert.ok(plan.decks[0].text.endsWith('\n    - lend :: 借出\n\n> [!note] 加進已有的學習目標\n> - [[L2#^k3m9x2|borrow 英翻中]]\n>     - 出處：p.42\n>     - I borrowed a pen from Amy. 句中 borrowed 的意思？ :: 借入\n'), plan.decks[0].text);
+  assert.ok(!plan.decks[0].text.includes('國二上英文 L3 文法'));
+});
+
+void test('§4 拆篇：只有加進已有的一篇在最前面時併進下一篇；有小標題也併', () => {
+  const read = inspectEnglish(englishReply(['文法', ['## 文法', '', ...ADD_BOX]], ['單字', WORD]));
+  assert.deepEqual(read.errors, []);
+  assert.deepEqual(read.pieces.map(piece => [piece.name, piece.targets, piece.adds.length]), [['國二上英文 L3 單字', 1, 1]]);
+  assert.deepEqual(mergeHint.exec(read.hints.map(each => each.message).join('\n'))!.slice(1), ['文法', '單字']);
+});
+
+void test('§4 拆篇：收的那一篇有候選卡片時，加題的框放在候選之前、中間隔空行；檢查不多出位置的提示', () => {
+  const reply = englishReply(['單字', [...WORD, '', ...CANDIDATE]], ['文法', ADD_BOX]);
+  const read = inspectEnglish(reply);
+  assert.deepEqual(read.errors, []);
+  assert.ok(!read.hints.some(each => /放在學習目標之後|候選卡片只有一段/.test(each.message)), JSON.stringify(read.hints));
+  const plan = planDraft(read, englishForm, subject('english'), [], nobody, counter(), new Set(), '2026-12-10');
+  const text = plan.decks[0].text;
+  assert.ok(text.includes('\n>     - I borrowed a pen from Amy. 句中 borrowed 的意思？ :: 借入\n\n> [!note]- 候選卡片\n'), text);
+  assert.ok(text.indexOf('> [!note] 加進已有的學習目標') > text.indexOf('    - lend :: 借出'));
+});
+
+void test('§4 拆篇：只有加題、另外有備註或候選的一篇，或每一篇都沒有目標，照舊擋', () => {
+  const note = ['> [!note] 給家長的備註', '> - 課本這一頁的例句和習作不同'];
+  assert.match(errorsOf(englishReply(['單字', WORD], ['文法', [...note, '', ...ADD_BOX]])).join('\n'), /「國二上英文 L3 文法」沒有任何學習目標/);
+  assert.match(errorsOf(englishReply(['單字', WORD], ['文法', [...ADD_BOX, '', ...CANDIDATE]])).join('\n'), /「國二上英文 L3 文法」沒有任何學習目標/);
+  const none = errorsOf(englishReply(['文法', ADD_BOX], ['補充', ADD_BOX.map(line => line.replace('k3m9x2', 'p4n8w6'))])).join('\n');
+  assert.match(none, /「國二上英文 L3 文法」沒有任何學習目標/);
+  assert.match(none, /「國二上英文 L3 補充」沒有任何學習目標/);
+});
+
 void test('§4 拆篇：篇與篇之間的分隔線（L2 第四輪 1）：頂格的分隔線結束清單，下一行的篇名照認；整類：五種分隔線 × 前後有沒有空行', () => {
   const lines = ENGLISH.split('\n'), at = lines.indexOf('國二上英文 L3 文法');
   for (const rule of ['---', '***', '- - -', '___', '* * *']) for (const around of [['', rule], [rule], ['', rule, ''], [rule, '']]) {
