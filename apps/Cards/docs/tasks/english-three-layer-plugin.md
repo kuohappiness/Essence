@@ -53,7 +53,7 @@ B12～B14 的原文在[優化三層製卡架構](<../Claude Codex Discussion/202
 
 ## 6. 審查
 
-改的是送給 AI 的規則與貼回的檢查，屬 [quality.md](../../../../docs/agents/quality.md) 的高風險（會影響寫進筆記的內容）：合併前 L2（有 `ESSENCE_REVIEW_API_KEY` 時用 `tools/api-review.ts`，D-262）。動程式前已有使用者 2026-12-09 的同意（「我想全部做完在上0.7.0」），合併前照舊問。
+改的是送給 AI 的規則與貼回的檢查，屬 [quality.md](../../../../docs/agents/quality.md) 的高風險（會影響寫進筆記的內容）：合併前 L2（Codex Sol high；雲端串照 [quality.md〈雲端串的 L2〉](../../../../docs/agents/quality.md#雲端串的-l2)，D-267）。動程式前已有使用者 2026-12-09 的同意（「我想全部做完在上0.7.0」），合併前照舊問。
 
 ## 7. 不在這份
 
