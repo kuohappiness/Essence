@@ -35,6 +35,7 @@ const tailJunk = (line: string): boolean => /^(?:`{3,}|~{3,})?$/.test(line.repla
  * 裡面較短的圍欄不動。裡面有一樣長、可以當成結束的圍欄時，不算被一對包起來（CommonMark 會在那裡結束），不拿。
  * `<<<完>>>` 後面只剩程式碼區塊的結尾符號與引用標記時拿掉（真人測試 2026-11-08：Gemini 在框的結尾符號後面接 `[cite: …]`，
  * 框沒收好，按程式碼區塊的「複製」會連那一行一起複製）；拿掉的結尾符號照樣和開頭的圍欄配成一對。
+ * 框收在 `<<<完>>>` 的前一行、`<<<完>>>` 落在框外時，照它在框裡讀（拿掉那個結尾符號）。
  */
 export function normalizeReply(text: string): Normalized {
   let lines = text.replace(/^\uFEFF/, '').split(/\r\n|\n|\r/);
@@ -58,6 +59,12 @@ export function normalizeReply(text: string): Normalized {
   if (!open) return { lines, raw };
   const plain = (to: number): boolean => !lines.slice(first + 1, to).some(line => fenceCloses(line, open[1]));
   if (closing !== null && pairs && lines.length === from + end!.at + 1) return { lines: lines.slice(first + 1), raw: raw.slice(first + 1) };
+  // 框先收、`<<<完>>>` 寫在框外的下一行（三層小樣本 2026-12-10：接著要的那一段這樣收尾）：照 `<<<完>>>` 在框裡讀，拿掉那個結尾符號。
+  let before = last - 1;
+  while (before > first && lines[before].trim() === '') before--;
+  if (lines[last]?.trim() === `<<<${END}>>>` && before > first && fenceCloses(lines[before], open[1]) && plain(before)) {
+    return { lines: [...lines.slice(first + 1, before), lines[last]], raw: [...raw.slice(first + 1, before), raw[last]] };
+  }
   if (last > first && fenceCloses(lines[last], open[1]) && plain(last)) return { lines: lines.slice(first + 1, last), raw: raw.slice(first + 1, last) };
   return { lines, raw };
 }

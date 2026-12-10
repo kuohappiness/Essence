@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { applyTaskOptions } from '../tools/rule-test/tasks.ts';
-import { buildDeepenPrompt, buildPrompt, deepenRulesOf, deepenSubjectOf, inspectReply, ruleText, RULE_SUBJECTS, taskSection, type CardForm, type ExistingTarget } from '../src/core/ai/index.ts';
+import { buildDeepenPrompt, buildPrompt, normalizeReply, deepenRulesOf, deepenSubjectOf, inspectReply, ruleText, RULE_SUBJECTS, taskSection, type CardForm, type ExistingTarget } from '../src/core/ai/index.ts';
 import { embedRules } from '../tools/build.mjs';
 
 // 國小國語與國中自然換三層（D-265，tasks/chinese-science-three-layer-plugin.md）。規則的字數與雜湊是字面值，
@@ -110,4 +110,15 @@ void test('§2 自然模組的範例照外掛讀得通：公式問意思、分�
   // 舊的科目設定（R3）照通用規則 3 題就提示，也照自然預設 v0.5 要理解型三分之一；三層的自然模組拿掉了這一條（核心前提 1）。
   const legacy = issues(scienceReply, { ...science, core: false });
   assert.ok(legacy.some(each => each.includes('5 題；')) && legacy.some(each => each.includes('理解型目標 0/2')), legacy.join('\n'));
+});
+
+void test('§4 小樣本找到的：框先收、`<<<完>>>` 寫在框外的下一行，照它在框裡讀；整份照常分三段', () => {
+  const body = scienceReply.split('\n');
+  const fenced = ['````markdown', ...body.slice(0, -1), '````', body.at(-1)!, ''].join('\n');
+  assert.deepEqual(normalizeReply(fenced).lines, body);
+  assert.deepEqual(normalizeReply(fenced).raw.at(-1), body.length + 2);
+  assert.deepEqual(issues(fenced, science), []);
+  // 框裡另外有一個一樣長的結尾（框已經在那裡結束）時不認，照舊擋。
+  const early = ['````markdown', ...body.slice(0, 3), '````', ...body.slice(3, -1), '````', body.at(-1)!].join('\n');
+  assert.ok(issues(early, science).some(each => each.startsWith('擋：')));
 });
