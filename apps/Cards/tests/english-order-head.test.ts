@@ -86,3 +86,19 @@ void test('L2 R2 兩個大寫字連著寫、連字號的名字：都算人名', 
   assert.equal(head('Tom', note('Listen: Tom is here.')), 'Tom', '冒號後面');
   assert.equal(head('Then', '- 句子 英翻中 ^thenxx\n    - Then I ate. :: 然後我吃了\n'), 'then', '上一行結尾是小寫字母，換行後的句首不算');
 });
+
+// L2 第二輪：人名只從解析好的目標與題目找，換行寫法、編號清單、續行都照解析器；備註、一般清單、程式碼、引言、帶 BOM 的屬性不算。
+void test('L2 第二輪 人名的證據跟著解析器走：CRLF、編號清單的題目算；備註、沒有題目的清單、程式碼、引言、屬性不算', () => {
+  const tom = '- 主詞 排序 ^head12\n    - 中文。==Tom== ==is== ==here==.\n';
+  const note = '- 句子 英翻中 ^head13\n    - I play with Tom. :: 我和湯姆玩\n';
+  assert.equal(cardFrom(deckOf(tom + note).replace(/\n/g, '\r\n')).blanks[0].answer, 'Tom', 'CRLF');
+  assert.equal(cardFrom(deckOf(tom + '- 句子 英翻中 ^head14\n    1. I play with Tom. :: 我和湯姆玩\n')).blanks[0].answer, 'Tom', '編號清單的題目');
+  const school = '- 主詞 排序 ^head15\n    - 學校八點上課。==School== ==starts== ==at eight==.\n';
+  const head = (text: string): string | undefined => cardFrom(text).blanks[0].answer;
+  assert.equal(head(`﻿---\n科目: 英文\n單元: L1 Back to School\n---\n${school}`), 'school', '帶 BOM 的屬性');
+  assert.equal(head(`--- \n科目: 英文\n單元: L1 Back to School\n---\n${school}`), 'school', '開頭 --- 後面有空白');
+  assert.equal(head(deckOf(`${school}- 單元 ^head16\n    - 備註：from Back to School\n`)), 'school', '沒有題目的清單');
+  assert.equal(head(deckOf(`${school}    - 備註：the unit Back to School\n`)), 'school', '備註');
+  assert.equal(head(deckOf(`${school}\n\`\`\`\n- go back to School\n\`\`\`\n`)), 'school', '程式碼');
+  assert.equal(head(deckOf(`${school}\n> - go back to School\n`)), 'school', '引言');
+});

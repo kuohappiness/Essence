@@ -468,7 +468,7 @@ export function parseDeck(text: string, options?: { layout?: boolean; subject?: 
   }
   manyGroups(targets);
   // 英文句子排序句首那塊寫成大寫的（D-266 第 4 點）：要整份讀完才知道哪些字在句中也大寫。
-  if (english) markLowerHeads(targets, text);
+  if (english) markLowerHeads(targets);
   problems.sort((a, b) => a.line - b.line);
   return result();
 }

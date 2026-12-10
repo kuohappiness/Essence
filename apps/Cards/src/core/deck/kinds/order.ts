@@ -264,23 +264,24 @@ const ALWAYS_CAPITAL = new Set([
 
 /**
  * 卡組裡寫在句子中間的大寫字（前面是小寫字母或逗號、分號、冒號加空白；== * _ 先拿掉）：當成人名、地名這類專有名詞。
- * 只看正文的清單項目（目標與題目，連結照顯示的字），屬性、標題與一般段落裡的不算（L2 R2：`單元: L1 Back to School` 不該讓 School 保留大寫）。
+ * 只看解析好的目標名稱與題目（問答的題目與答案、填空那一行），屬性、備註、補充、另一種排法與一般筆記不算（L2 R2 與第二輪）；
+ * 每一段分開找，連結照顯示的字。換行不算空白：上一行的最後一個字和下一行的句首不連起來。
  * 連字號接著的算同一個字（Anne-Marie）；前一個大寫字不吃掉後一個的位置（John Smith 兩個都算）。
- * 另一種排法的行不算：詞塊和題目那一行同一組，句首那塊照抄到句中也是大寫。
  */
-function capitalNames(text: string): Set<string> {
+function capitalNames(targets: readonly Target[]): Set<string> {
   const names = new Set<string>();
-  const body = text.replace(/^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/u, '');
-  const items = body.split('\n').flatMap(line => {
-    const item = /^[\s>]*[-*+]\s+(.*)$/u.exec(line)?.[1];
-    return item === undefined || ALT_LIKE.test(item) ? [] : [item];
-  });
-  const plain = visibleText(items.join('\n'), 'starts').replace(/[=*_]/g, '');
   // 不用 lookbehind（iOS 16.4 以前不支援）：每找到一個，從它最後一個字母接著找，下一個名字前面的小寫字母才不會被吃掉。
   const find = /[\p{Ll},;:][ \t\u00a0]+(\p{Lu}\p{L}*(?:-\p{L}+)*)/gu;
-  for (let match = find.exec(plain); match; match = find.exec(plain)) {
-    names.add(match[1]);
-    find.lastIndex = match.index + match[0].length - 1;
+  for (const target of targets) {
+    const texts = [target.name, ...target.prompts.flatMap(prompt => prompt.kind === 'qa' ? [prompt.question, prompt.answer] : [prompt.text])];
+    for (const text of texts) {
+      const plain = visibleText(text, 'starts').replace(/[=*_]/g, '');
+      find.lastIndex = 0;
+      for (let match = find.exec(plain); match; match = find.exec(plain)) {
+        names.add(match[1]);
+        find.lastIndex = match.index + match[0].length - 1;
+      }
+    }
   }
   return names;
 }
@@ -296,14 +297,14 @@ function lowersHead(block: string, names: ReadonlySet<string>): boolean {
 }
 
 /** 英文卡組的句子排序，句首那塊要照小寫出的題標上 lower（parse.ts 讀完整份才呼叫，人名要看整份卡組）。 */
-export function markLowerHeads(targets: readonly Target[], text: string): void {
+export function markLowerHeads(targets: readonly Target[]): void {
   let names: Set<string> | null = null;
   for (const target of targets) {
     const kind = target.kind;
     if (kind?.id !== 'order' || kind.order.style !== 'sentence' || kind.order.lang !== undefined) continue;
     const order = kind.order;
     if (!order.prompts.some(cells => cells.starts[0] && /^\p{Lu}/u.test(cells.words[0]))) continue;
-    names ??= capitalNames(text);
+    names ??= capitalNames(targets);
     const seen = names;
     target.kind = { id: 'order', order: { ...order, prompts: order.prompts.map(cells => cells.starts[0] && lowersHead(cells.words[0], seen) ? { ...cells, lower: true as const } : cells) } };
   }
