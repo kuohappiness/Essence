@@ -45,7 +45,7 @@ void test('§1 表：五科全開（§0），規則照表的順序；card-rules 
   const r3 = ['格式', '短規則', '判斷邊界', '五步'];
   assert.deepEqual(Object.fromEntries(RULE_SUBJECTS.map(subject => [subject.key, subject.files.map(file => `${file.name} ${file.version}`)])), {
     chinese: ['共用核心 v1.0', '製作 v1.0', '國小國語 v1.0'],
-    english: ['共用核心 v1.0', '製作 v1.0', '英文 v1.0'],
+    english: ['共用核心 v1.0', '製作 v1.0', '英文 v1.1'],
     science: ['共用核心 v1.0', '製作 v1.0', '國中自然 v1.0'],
     general: ['通用 v0.16', '一般知識 v0.5'],
     social: ['共用核心 v1.0', '製作 v1.0', '國小社會 v1.0'],

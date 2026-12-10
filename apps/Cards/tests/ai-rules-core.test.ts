@@ -23,12 +23,12 @@ void test('§5-1 社會製作送的三份規則：字數與 SHA-256 等於 next/
   assert.deepEqual([v09.name, v09.version, v09.text.length, v09.sha256], ['國小社會', 'v0.9', 6339, 'bd64d4e0bc10fd65b3cbd8ec03088c86b63a1ed1e1eaf899ace063608d7e4ed1']);
 });
 
-void test('english-three-layer-plugin §1 英文製作送的三份規則：核心、製作同社會，英文 v1.0 等於 next/english.md v0.10（dc7d4abc）切到加深之前，決策紀錄的相對連結少一層', async () => {
+void test('english-three-layer-plugin §1 英文製作送的三份規則：核心、製作同社會，英文 v1.1 等於 next/english.md v0.11 切到加深之前，決策紀錄的相對連結少一層', async () => {
   const rules = await embedRules();
   assert.deepEqual(rules.english.map(rule => [rule.name, rule.version, rule.text.length, rule.sha256]), [
     ['共用核心', 'v1.0', 6807, '523b6b62588afe2f6674c569029bfff24d27ff34d89728fdb3e3d67179bcfbae'],
     ['製作', 'v1.0', 2781, '84311308cfc76c10a2bceffa07d5456ca7f0e906d3f686ed41a9bf26efe7de22'],
-    ['英文', 'v1.0', 13101, 'abeb476246542d51ace33de66313b5601e81db13e0f829859316c9206bc2c2af'],
+    ['英文', 'v1.1', 13259, 'bbd2b3b1b3717219bb926681a4905ac7718ea0ff3b841a5830f4fb9f155503e0'],
   ]);
   assert.ok(!rules.english[2].text.includes('以下只在'), '加深與錯題分析兩段不送');
   assert.deepEqual(rules['english/加深'].map(rule => `${rule.name} ${rule.version}`), ['通用 v0.16', '英文 v0.18']);

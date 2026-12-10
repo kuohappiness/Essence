@@ -3,7 +3,7 @@ import { needsOf, parseDeck, splitUnit, TRAILING_ID } from '../deck/index.ts';
 import { laterRelease } from '../version/index.ts';
 import { sha256Hex, titlePrefix } from './prompt.ts';
 import type { CardForm, ExistingTarget, PromptSubject } from './prompt.ts';
-import { checkPiece, nameLineIds, normalizeReply, pieceText, quoteLine, safeFileName, segmentReply, splitReply } from './reply.ts';
+import { checkPiece, nameLineIds, normalizeReply, pieceText, quoteLine, safeFileName, segmentReply, splitReply, unglue } from './reply.ts';
 import type { Normalized, Piece, ReplyIssue } from './reply.ts';
 import type { RuleSubject } from './rules.ts';
 
@@ -61,8 +61,9 @@ export const UNENDED_HINT = '最後一行不是 <<<完>>>：AI 可能還沒寫�
  * 沒有錯誤時 pieces 每一篇都可以存；有錯誤時 pieces 照樣列出（畫面寫原因用），不能存。
  */
 export function inspectReply(reply: string, form: CardForm, subject: PromptSubject, sent: readonly ExistingTarget[], now: (id: string) => ExistingNow): Inspection {
-  const normalized = normalizeReply(reply);
-  const segments = segmentReply(normalized, subject.r3);
+  const first = normalizeReply(reply);
+  const found = segmentReply(first, subject.r3);
+  const { normalized, segments } = found.errors.length ? { normalized: first, segments: found } : unglue(first, found, form, subject);
   const errors = [...segments.errors], hints: ReplyIssue[] = [];
   const removed: Inspection['removed'] = [];
   const pieces: InspectedPiece[] = [];
