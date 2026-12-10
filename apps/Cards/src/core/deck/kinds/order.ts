@@ -264,12 +264,24 @@ const ALWAYS_CAPITAL = new Set([
 
 /**
  * 卡組裡寫在句子中間的大寫字（前面是小寫字母或逗號、分號、冒號加空白；== * _ 先拿掉）：當成人名、地名這類專有名詞。
+ * 只看正文的清單項目（目標與題目，連結照顯示的字），屬性、標題與一般段落裡的不算（L2 R2：`單元: L1 Back to School` 不該讓 School 保留大寫）。
+ * 連字號接著的算同一個字（Anne-Marie）；前一個大寫字不吃掉後一個的位置（John Smith 兩個都算）。
  * 另一種排法的行不算：詞塊和題目那一行同一組，句首那塊照抄到句中也是大寫。
  */
 function capitalNames(text: string): Set<string> {
   const names = new Set<string>();
-  const lines = text.split('\n').filter(line => !ALT_LIKE.test(line.replace(/^[\s>]*[-*+]\s+/, '')));
-  for (const match of lines.join('\n').replace(/[=*_]/g, '').matchAll(/[\p{Ll},;:]\s+(\p{Lu}\p{L}*)/gu)) names.add(match[1]);
+  const body = text.replace(/^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/u, '');
+  const items = body.split('\n').flatMap(line => {
+    const item = /^[\s>]*[-*+]\s+(.*)$/u.exec(line)?.[1];
+    return item === undefined || ALT_LIKE.test(item) ? [] : [item];
+  });
+  const plain = visibleText(items.join('\n'), 'starts').replace(/[=*_]/g, '');
+  // 不用 lookbehind（iOS 16.4 以前不支援）：每找到一個，從它最後一個字母接著找，下一個名字前面的小寫字母才不會被吃掉。
+  const find = /[\p{Ll},;:][ \t\u00a0]+(\p{Lu}\p{L}*(?:-\p{L}+)*)/gu;
+  for (let match = find.exec(plain); match; match = find.exec(plain)) {
+    names.add(match[1]);
+    find.lastIndex = match.index + match[0].length - 1;
+  }
   return names;
 }
 

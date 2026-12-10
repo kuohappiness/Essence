@@ -67,3 +67,22 @@ void test('複習畫面：字鍵是小寫，放進第一格顯示大寫、判對
   await h.state.flush();
   assert.equal(h.log()[0].pick, 'my mother');
 });
+
+// L2 R2：只看卡組正文的題目與目標那幾行（屬性、標題、連結不算），兩個大寫字連著寫、連字號的名字都要認得。
+void test('L2 R2 人名只從正文的目標與題目找：屬性、標題、一般段落裡的大寫字不算', () => {
+  const school = '- 主詞 排序 ^head08\n    - 學校八點上課。==School== ==starts== ==at eight==.\n';
+  const text = `---\n年級學期: 國二上\n科目: 英文\n單元: L1 Back to School\n材料:\n  - "[[國二上英文 L1 Back to School]]"\n---\n## L1 Back to School\n見 [[國二上英文 L1 Back to School]]，或 [Back to School](https://example.com/to School)。\n${school}`;
+  assert.equal(cardFrom(text).blanks[0].answer, 'school');
+});
+
+void test('L2 R2 兩個大寫字連著寫、連字號的名字：都算人名', () => {
+  const head = (block: string, extra: string): string | undefined => cardFrom(deckOf(`- 主詞 排序 ^head10\n    - 中文。==${block}== ==is== ==here==.\n${extra}`)).blanks[0].answer;
+  const note = (sentence: string): string => `- 句子 英翻中 ^head11\n    - ${sentence} :: 中文\n`;
+  assert.equal(head('Smith', note('I saw John Smith yesterday.')), 'Smith');
+  assert.equal(head('John', note('I saw John Smith yesterday.')), 'John');
+  assert.equal(head('Anne-Marie', note('I met Anne-Marie yesterday.')), 'Anne-Marie');
+  assert.equal(head('Anne', note('I met Anne-Marie yesterday.')), 'anne', '只寫過連字號的全名，單獨的 Anne 不算');
+  assert.equal(head('Tom', note('Listen; Tom is here.')), 'Tom', '分號後面');
+  assert.equal(head('Tom', note('Listen: Tom is here.')), 'Tom', '冒號後面');
+  assert.equal(head('Then', '- 句子 英翻中 ^thenxx\n    - Then I ate. :: 然後我吃了\n'), 'then', '上一行結尾是小寫字母，換行後的句首不算');
+});
