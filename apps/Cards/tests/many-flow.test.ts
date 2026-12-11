@@ -284,7 +284,7 @@ void test('回看：全對按記住了之後改成太簡單，新寫的每一行
   ]);
 });
 
-void test('預覽：一題一張，自動展開時直接顯示這一列的整組答案；卡照樣是一列可以放好幾個', () => {
+void test('預覽：一組併成一張，和全部卡一樣（Kuo 2026-12-11）；自動展開時直接顯示每一列的整組答案；卡照樣是一列可以放好幾個', () => {
   const deck = parseDeck('---\n科目: 社會\n狀態: 草稿\n---\n' + TOWNS);
   for (const reveal of [true, false]) {
     const session = createPreview({ path: P, deck, reveal });
@@ -293,14 +293,13 @@ void test('預覽：一題一張，自動展開時直接顯示這一列的整組
     for (let current = session.view(); current.kind === 'card'; current = session.view()) {
       const { card, pick: shown } = current.card;
       assert.equal(card.group?.many, true);
-      seen.push(reveal ? [shown?.stage, shown?.cells.map(cell => [cell.state, cell.chips?.map(chip => [chip.text, chip.state])])] : [shown?.stage, card.blanks.map(blank => blank.answers)]);
+      const rows = card.blanks.map((blank, index) => ({ blank, cell: shown?.cells[index] })).sort((a, b) => (a.blank.answers ?? []).join().localeCompare((b.blank.answers ?? []).join()));
+      seen.push(reveal ? [shown?.stage, rows.map(({ cell }) => [cell?.state, cell?.chips?.map(chip => [chip.text, chip.state])])] : [shown?.stage, rows.map(({ blank }) => blank.answers)]);
       session.forward();
     }
     assert.deepEqual(seen, reveal ? [
-      ['result', [['shown', [['A', 'shown'], ['D', 'shown'], ['E', 'shown']]]]],
-      ['result', [['shown', [['B', 'shown']]]]],
-      ['result', [['shown', [['C', 'shown'], ['D', 'shown']]]]],
-    ] : [['answer', [['A', 'D', 'E']]], ['answer', [['B']]], ['answer', [['C', 'D']]]]);
+      ['result', [['shown', [['A', 'shown'], ['D', 'shown'], ['E', 'shown']]], ['shown', [['B', 'shown']]], ['shown', [['C', 'shown'], ['D', 'shown']]]]],
+    ] : [['answer', [['A', 'D', 'E'], ['B'], ['C', 'D']]]]);
   }
 });
 
