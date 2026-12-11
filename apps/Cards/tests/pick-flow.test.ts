@@ -202,6 +202,9 @@ void test('再選也錯：miss、retry: wrong；再選時按沒印象：miss、r
   assert.equal(stage(s), 'result');
   assert.deepEqual(pick(s).cells.slice(0, 3).map(cell => cell.state), ['miss', 'miss', 'miss']);
   assert.deepEqual(pick(s).cells.map(cell => cell.text), first, '結果階段每一格都是答案');
+  // 選錯的字劃掉留在答案前面（Kuo 2026-12-11）：再選也錯的是第二次選的字；再選時按沒印象的是第一次選的字；第一次就按沒印象的沒有。
+  assert.deepEqual(pick(s).cells.slice(0, 3).map(cell => cell.wrong), [bad(first[0], 1), bad(first[1], 0), undefined]);
+  assert.deepEqual(pick(s).cells.slice(3).map(cell => cell.wrong), pick(s).cells.slice(3).map(() => undefined), '對的格沒有');
   const blanks = view(s).card.blanks;
   h.clock.now += RATE_DELAY;
   assert.equal(s.commit(), true);

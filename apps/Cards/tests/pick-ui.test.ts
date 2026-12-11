@@ -89,6 +89,9 @@ void test('字鍵：照打散的順序，6 個以內一排、7 個以上兩排�
   assert.equal(four.find('ec-pick-keys')[0].props.className, 'ec-pick-keys');
   const words = await show(t, preview(PROPS + group(['make up', 'affect', '質量'])));
   assert.equal(words.find('ec-pick-keys')[0].props.className, 'ec-pick-keys is-words');
+  // 有字鍵要折行時整組靠左（is-long，Kuo 2026-12-11）；都排得成一行的照舊置中。
+  const long = await show(t, preview(PROPS + group(['種植海岸防風林並設置離岸消波設施', '在沙灘上大量興建觀光飯店與停車場', '軍港'])));
+  assert.equal(long.find('ec-pick-keys')[0].props.className, 'ec-pick-keys is-words is-long');
   // 詞比字長（375 寬實測：6 個一排一格 52px，give up 超出字鍵）：一排最多 4 個，5、6 個排成兩排各 3 個。
   const columnsOf = async (members: string[]): Promise<string> => ((await show(t, preview(PROPS + group(members)))).find('ec-pick-keys')[0].props.style as Record<string, string>)['--ec-pick-columns'];
   const WORDS = ['affect', 'effect', 'make up', 'give up', 'carry on', 'take off', 'put on', 'turn on', 'look up'];
@@ -156,7 +159,7 @@ void test('下面的動作：作答時沒印象、對答案；還有空格時對
   const disabled = ui.find('ec-pick-key').filter(key => key.props.disabled === true);
   assert.equal(disabled.length, 1);
   assert.equal(ui.text(ui.find('ec-pick-slot')[0]), ui.text(disabled[0]));
-  assert.equal(ui.find('ec-pick-slot')[0].children.some(child => typeof child !== 'string' && child.type === 's'), true, '剛才選錯的字劃掉');
+  assert.equal(ui.find('ec-pick-fill')[0].children.some(child => typeof child !== 'string' && child.type === 's'), true, '剛才選錯的字劃掉');
   assert.deepEqual(ui.find('ec-pick-mark').map(mark => ui.text(mark)), ['✕', '✓', '✓', '✓', '✓']);
   h.clock.now += 400;
   press(ui, 'ec-pick-key', keys.indexOf(answers(s)[0]));

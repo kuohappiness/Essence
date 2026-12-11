@@ -18,6 +18,8 @@ interface PickCellView {
   /** 這一格畫面上的字；還沒填是空字串。retry 是剛才選錯的字（劃掉）。一列可以放好幾個的卡是放著的字用頓號接（看 chips）。 */
   text: string;
   state: PickCellState;
+  /** 結果裡再選也錯的格才有：最後選錯的字，劃掉放在答案前面，孩子才知道自己選了什麼（Kuo 2026-12-11 iPhone，和連連看劃掉放錯的一致）。排序不放。 */
+  wrong?: string;
   /** 一列可以放好幾個的卡才有：這一列的小塊，照畫面的先後；跳過、沒印象（再選時）是空的。 */
   chips?: readonly PickChip[];
 }
@@ -288,7 +290,10 @@ export function createPick(card: Card, options: { now: () => number; revealed?: 
 
   function cellView(cell: Cell): PickCellView {
     if (shown) return { text: cell.answer, state: 'shown' };
-    if (stage === 'result') return { text: cell.answer, state: cell.status };
+    if (stage === 'result') {
+      const wrong = !order && cell.status === 'miss' && !cell.skipped && cell.filled !== null && cell.filled !== cell.answer ? cell.filled : null;
+      return wrong === null ? { text: cell.answer, state: cell.status } : { text: cell.answer, state: cell.status, wrong };
+    }
     switch (cell.status) {
       case 'open': return cell.skipped ? { text: '？', state: 'skipped' } : { text: cell.filled ?? '', state: cell.filled === null ? 'open' : 'filled' };
       case 'retry': return { text: cell.first ?? '', state: 'retry' };

@@ -61,7 +61,7 @@ function PickBody({ view, app, act, onPainted, onFail }: BodyProps): React.JSX.E
   const rest = group.choice?.rest.length ? group.choice.rest : null;
   /** 一格的內容：一格一個字的卡是一顆按鈕；一列可以放好幾個的卡（tasks/matching-many.md §6）是容器，裡面每個小塊是自己的按鈕（能改的列才能點）。 */
   const slotOf = (cell: PickView['cells'][number], index: number, movable: boolean): React.JSX.Element => {
-    if (!many) return <button type="button" className="ec-pick-slot" data-state={cell.state} data-index={index} aria-label={`第 ${String(index + 1)} 格`}>{cell.state === 'retry' ? <s>{cell.text}</s> : cell.text || '　'}</button>;
+    if (!many) return <button type="button" className="ec-pick-slot" data-state={cell.state} data-index={index} aria-label={`第 ${String(index + 1)} 格`}><span className="ec-pick-fill">{cell.state === 'retry' ? <s>{cell.text}</s> : cell.wrong ? <><s aria-label={`選錯了：${cell.wrong}`}>{cell.wrong}</s> {cell.text}</> : cell.text || '　'}</span></button>;
     const chips = cell.chips ?? [];
     return <span className="ec-pick-slot is-many" data-state={cell.state} data-index={index} role="group" aria-label={`第 ${String(index + 1)} 列`}>
       {chips.length === 0 ? <span className="ec-pick-ask">{cell.text || '　'}</span> : chips.map((chip, at) => movable && chip.state === 'placed'
@@ -133,10 +133,15 @@ const textWidth = (text: string, size: number): number => [...text].reduce((sum,
  */
 function singleColumns(keys: readonly string[], words: boolean): number {
   const size = words ? 17 : 31;
-  const longest = Math.max(...keys.map(key => textWidth(key, size)));
   let columns = keyColumns(keys.length, words);
-  while (columns > 2 && (TRAY - KEY_GAP * (columns - 1)) / columns - KEY_INSIDE < longest) columns--;
+  while (columns > 2 && !fitsOneLine(keys, size, columns)) columns--;
   return Math.ceil(keys.length / Math.ceil(keys.length / columns));
+}
+
+/** 最長的選項在一格裡排得成一行嗎（照 375 寬的手機估）。 */
+function fitsOneLine(keys: readonly string[], size: number, columns: number): boolean {
+  const longest = Math.max(...keys.map(key => textWidth(key, size)));
+  return (TRAY - KEY_GAP * (columns - 1)) / columns - KEY_INSIDE >= longest;
 }
 
 /** 字鍵與兩個動作（§7）：手指最常停的地方，字鍵在上，動作在下，中間留空，連點才不會誤按「對答案」。 */
@@ -150,8 +155,11 @@ function Tray({ view, animating, act, focusApp }: BottomProps): React.JSX.Elemen
   // 全詩順序卡的字鍵是整句，兩個一排（D-204 第 2 點）；相同的句子各一個鍵，用位置當 key。
   const lines = group.order !== undefined && !group.order.starts;
   const words = !lines && group.keys.some(key => [...key].length > 1);
+  const columns = lines ? 2 : group.single ? singleColumns(group.keys, words) : keyColumns(group.keys.length, words);
+  // 有一個字鍵要折行時，這一組的字鍵都靠左排，長句比較好讀；都排得成一行的照舊置中（Kuo 2026-12-11 iPhone 實測）。
+  const long = (lines || words) && !fitsOneLine(group.keys, lines ? 18 : 17, columns);
   return <div className="ec-pick-tray">
-    <div className={'ec-pick-keys' + (lines ? ' is-lines' : words ? ' is-words' : '')} style={{ '--ec-pick-columns': String(lines ? 2 : group.single ? singleColumns(group.keys, words) : keyColumns(group.keys.length, words)) } as React.CSSProperties}>
+    <div className={'ec-pick-keys' + (lines ? ' is-lines' : words ? ' is-words' : '') + (long ? ' is-long' : '')} style={{ '--ec-pick-columns': String(columns) } as React.CSSProperties}>
       {group.keys.map((key, index) => <button key={group.order ? index : key} type="button" className={'ec-pick-key' + (pick.used[index] ? ' is-used' : '')} disabled={animating || key === pick.spent} onClick={event => {
         const target = cursor;
         // 一列可以放好幾個的卡，再點那一列已經有的字是拿掉：不飛（L2 第一輪 R4）。
