@@ -250,16 +250,16 @@ void test('估時：同一組的新目標排在一起，每一格各自的秒數
   assert.deepEqual([tight.share.map(item => item.lt), tight.more.map(item => item.lt)], [['west00', 'east00'], ['plain0']]);
 });
 
-void test('預覽：不併，每一題一張一格，字鍵照樣整組', () => {
+void test('預覽：和真實作答一樣，同一組選項併成一張；其餘的題目各一張一格，字鍵照樣整組（Kuo 2026-12-11）', () => {
   const text = `---\n科目: 社會\n狀態: 草稿\n---\n${COASTS}- 能認出西部的兩題 ^west02\n    - 一 :: 西部\n    - 二 :: 東部\n${OPTIONS}\n`;
   const session = createPreview({ path: P, deck: parseDeck(text), reveal: false });
   assert.ok(session);
   const seen: string[][] = [];
   for (let current = session.view(); current.kind === 'card'; current = session.view()) {
     const c = current.card.card;
-    seen.push(c.blanks.map(blank => `${blank.lt}:${blank.answer ?? ''}`));
+    seen.push(c.blanks.map(blank => `${blank.lt}:${blank.answer ?? ''}`).sort());
     assert.equal(c.group?.keys.length, 4);
     session.forward();
   }
-  assert.deepEqual(seen, [['west00:西部'], ['east00:東部'], ['north0:北部'], ['south0:南部'], ['west02:西部'], ['west02:東部']]);
+  assert.deepEqual(seen, [['east00:東部', 'north0:北部', 'south0:南部', 'west00:西部', 'west02:西部'], ['west02:東部']]);
 });

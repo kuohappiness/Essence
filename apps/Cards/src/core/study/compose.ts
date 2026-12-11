@@ -250,13 +250,21 @@ export function singleCardOf(fields: { deck: string; isNew: boolean; early: bool
   return singleAssembled(fields, chosen, single, cells);
 }
 
-/** 預覽（§4〈哪裡併〉）：不併，這個目標每一題（指紋不同的）一張、一格，字鍵照樣是這一組的選項。 */
-export function singlePreviewCards(deck: string, target: Target): Card[] {
-  const single = singleOf(target);
-  if (!single) throw TypeError('不是單選：' + target.name);
-  const mate: PickMate = { lt: target.id ?? '', target, shown: new Map() as Shown };
+/**
+ * 預覽（§4〈哪裡併〉，Kuo 2026-12-11 改成和真實作答一樣）：同一組選項的目標併成一張，和全部卡、每天複習出的同一張；
+ * 剩下的題目（指紋不同的）各一張、一格，字鍵照樣是這一組的選項，家長還是看得到每一題（比照比較卡的 pickPreviewCards）。
+ * members 是要併的目標，照筆記順序，至少一個；第一個是選中的（選項照它）。
+ */
+export function singlePreviewCards(deck: string, members: readonly Target[]): Card[] {
+  const single = singleOf(members[0]);
+  if (!single) throw TypeError('不是單選：' + members[0].name);
+  const mates = members.map((target): PickMate => ({ lt: target.id ?? '', target, shown: new Map() as Shown }));
   const fields = { deck, isNew: false, early: false };
-  return rotation(target, mate.shown).map(prompt => singleAssembled(fields, mate, single, [singleCell(single, mate, prompt)]));
+  const first = singleCardOf(fields, mates);
+  const rest = mates.flatMap(mate => rotation(mate.target, mate.shown)
+    .filter(prompt => !first.blanks.some(blank => blank.prompt === prompt))
+    .map(prompt => singleAssembled(fields, mates[0], single, [singleCell(single, mate, prompt)])));
+  return [first, ...rest];
 }
 
 /**

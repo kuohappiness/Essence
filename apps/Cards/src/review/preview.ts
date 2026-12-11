@@ -1,5 +1,5 @@
 import type { Deck, Target } from '../core/deck/index.ts';
-import { cardOf, choicePreviewCards, pickPreviewCards, singlePreviewCards } from '../core/study/index.ts';
+import { cardOf, choicePreviewCards, pickPreviewCards, singleCardKey, singlePreviewCards } from '../core/study/index.ts';
 import type { Card } from '../core/study/index.ts';
 import { crumb } from './crumb.ts';
 import { isEnglish } from './english.ts';
@@ -27,7 +27,7 @@ export interface PreviewOptions {
  */
 function cardsOf(path: string, targets: readonly Target[]): Card[] {
   const ok = targets.filter(target => target.ok);
-  const groups = new Set<string>();
+  const groups = new Set<string>(), singles = new Set<string>();
   return ok.flatMap(target => {
     const plain = (): Card[] => target.prompts.map(prompt => cardOf({ lt: target.id ?? '', deck: path, target, prompt, isNew: false, early: false }));
     // 照卡型分（題型模組任務說明 §1-4）。
@@ -39,8 +39,14 @@ function cardsOf(path: string, targets: readonly Target[]): Card[] {
         return pickPreviewCards(path, ok.filter(each => each.kind?.id === 'group' && each.kind.group.key === key), targets);
       }
       case 'polyphone': return choicePreviewCards(path, target);
-      // 單選與配對（tasks/matching-single-choice.md §4）：預覽不併，每一題一張，家長看得到每一題。
-      case 'single': return singlePreviewCards(path, target);
+      // 單選與配對（tasks/matching-single-choice.md §4）：同一組選項併成一張，和真實作答一樣；其餘的題目各一張。沒有 ID 的照舊一個目標自己一組。
+      case 'single': {
+        const key = singleCardKey(target);
+        if (key === null) return singlePreviewCards(path, [target]);
+        if (singles.has(key)) return [];
+        singles.add(key);
+        return singlePreviewCards(path, ok.filter(each => singleCardKey(each) === key));
+      }
       case 'order': case 'typing': case 'couplet': case undefined: return plain();
       default: { const never: never = target.kind; return never; }
     }
