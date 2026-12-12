@@ -18,6 +18,11 @@
 /* 放進空格的長答案可以折行，底線跟著畫到最後一個字（Kuo 2026-12-11 iPhone：16 個字的選項超出底線）；短的字在格子裡置中，折行的靠左 */
 .ec-app .ec-pick-slot, .ec-app .ec-pick-slot:hover, .ec-app .ec-pick-slot:focus { appearance: none; display: inline-flex; justify-content: center; width: auto; height: auto; min-width: 1.9em; padding: 0 .1em; margin: 0; border: 0; border-bottom: 2px solid var(--ec-muted); border-radius: 0; background: none; box-shadow: none; color: var(--ec-ink); font: inherit; line-height: 1.3; text-align: left; vertical-align: baseline; white-space: normal; overflow-wrap: anywhere; max-width: 100%; cursor: pointer; }
 .ec-pick-row.is-locked .ec-pick-slot { cursor: default; }
+/* 一格一個答案的空格（PickCard）：底線畫在字上，折成兩行時每一行都有底線（Kuo 2026-12-12 iPhone）；左右留白讓一個字的空格照舊約 1.9em 寬 */
+.ec-app .ec-pick-slot.is-text, .ec-app .ec-pick-slot.is-text:hover, .ec-app .ec-pick-slot.is-text:focus { display: inline-block; min-width: 0; padding: 0; border-bottom: 0; box-shadow: none; }
+.ec-pick-slot.is-text .ec-pick-fill { padding: 0 .45em; border-bottom: 2px solid var(--ec-muted); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.ec-app .ec-pick-row.is-on .ec-pick-slot.is-text { border-bottom: 0; box-shadow: none; }
+.ec-pick-row.is-on .ec-pick-slot.is-text .ec-pick-fill { border-bottom-color: var(--ec-key); box-shadow: 0 1px 0 var(--ec-key); }
 .ec-app .ec-pick-row.is-on .ec-pick-slot { border-bottom-color: var(--ec-key); box-shadow: 0 1px 0 var(--ec-key); }
 .ec-app .ec-pick-slot[data-state="right"] { color: var(--ec-good); }
 .ec-app .ec-pick-slot[data-state="near"] { color: var(--ec-near); }
