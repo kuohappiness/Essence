@@ -61,7 +61,7 @@ function PickBody({ view, app, act, onPainted, onFail }: BodyProps): React.JSX.E
   const rest = group.choice?.rest.length ? group.choice.rest : null;
   /** 一格的內容：一格一個字的卡是一顆按鈕；一列可以放好幾個的卡（tasks/matching-many.md §6）是容器，裡面每個小塊是自己的按鈕（能改的列才能點）。 */
   const slotOf = (cell: PickView['cells'][number], index: number, movable: boolean): React.JSX.Element => {
-    if (!many) return <button type="button" className="ec-pick-slot" data-state={cell.state} data-index={index} aria-label={`第 ${String(index + 1)} 格`}><span className="ec-pick-fill">{cell.state === 'retry' ? <s>{cell.text}</s> : cell.wrong ? <><s aria-label={`選錯了：${cell.wrong}`}>{cell.wrong}</s> {cell.text}</> : cell.text || '　'}</span></button>;
+    if (!many) return <button type="button" className="ec-pick-slot is-text" data-state={cell.state} data-index={index} aria-label={`第 ${String(index + 1)} 格`}><span className="ec-pick-fill">{cell.state === 'retry' ? <s>{cell.text}</s> : cell.wrong ? <><s aria-label={`選錯了：${cell.wrong}`}>{cell.wrong}</s> {cell.text}</> : cell.text || '　'}</span></button>;
     const chips = cell.chips ?? [];
     return <span className="ec-pick-slot is-many" data-state={cell.state} data-index={index} role="group" aria-label={`第 ${String(index + 1)} 列`}>
       {chips.length === 0 ? <span className="ec-pick-ask">{cell.text || '　'}</span> : chips.map((chip, at) => movable && chip.state === 'placed'
