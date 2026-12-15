@@ -1,6 +1,6 @@
 import type { DeepenRow } from '../core/ai/index.ts';
 import { scopeAfter, scopeCountdown, scopeDates, scopeHasSubject, scopeLabels, scopeNotes, scopeStartDate } from '../core/catalog/index.ts';
-import { folderLabel } from '../core/deck/index.ts';
+import { folderLabel, mergeable } from '../core/deck/index.ts';
 import type { FolderIssue } from '../core/deck/index.ts';
 import type { Pick } from '../core/study/index.ts';
 import type { Catalog, State } from '../state/index.ts';
@@ -86,6 +86,8 @@ export interface FolderActions {
   issues(): readonly FolderIssue[];
   /** 「搬回原位」：成功是 true；結果的通知由防呆自己發。 */
   moveBack(issue: FolderIssue): Promise<boolean>;
+  /** 「合併」（tasks/moved-records.md §3）：成功是 true；結果的通知由防呆自己發。 */
+  merge(issue: FolderIssue): Promise<boolean>;
   /** 「不用了」。 */
   dismiss(folder: string): void;
 }
@@ -96,8 +98,8 @@ export interface DeepenActions {
   rows(): readonly DeepenRow[];
   act(row: DeepenRow, action: 'deepen' | 'skip' | 'open' | 'cancel'): void;
 }
-/** 搬錯位置的系統資料夾（tasks/system-folder-guard.md §2-4）一項：action 是那一項的按鈕（搬回原位、不用了），沒有按鈕是 null。 */
-interface FolderReminder { folder: string; text: string; action: 'move' | 'dismiss' | null; issue: FolderIssue }
+/** 搬錯位置的系統資料夾（tasks/system-folder-guard.md §2-4）一項：action 是那一項的按鈕（搬回原位、合併、不用了），沒有按鈕是 null。 */
+interface FolderReminder { folder: string; text: string; action: 'move' | 'merge' | 'dismiss' | null; issue: FolderIssue }
 /** 提醒一區（D-163 第 5 點）：讀不到、需要新版、搬錯位置的系統資料夾；count 是幾項（狀態列寫「2 項提醒」）。 */
 export interface ReminderView { unread: readonly string[]; needsUpdate: boolean; folders: FolderReminder[]; deepen: readonly DeepenRow[]; count: number }
 
@@ -111,23 +113,38 @@ export function reminderView(state: State | null, issues: readonly FolderIssue[]
   return { unread, needsUpdate, folders, deepen, count: (unread.length ? 1 : 0) + (needsUpdate ? 1 : 0) + folders.length + deepen.length };
 }
 
-/** 搬回去之後會怎樣：照資料夾說，沒有列的寫「外掛就讀得到」。 */
-const BACK: Record<string, string> = {
-  'Essence Cards': '卡組與複習進度就會回來',
-  '紀錄': '複習進度就會回來',
-  '紀錄/錯誤': '錯誤紀錄就會接著寫',
-  '考試範圍': '考試範圍與倒數就會回來',
-  '考試範圍/小考': '小考就會回來',
+/** 資料夾不在原位時看不到什麼（tasks/moved-records.md §4）：照資料夾說，沒有列的寫「裡面的東西」。 */
+const LOST: Record<string, string> = {
+  'Essence Cards': '卡組與複習進度',
+  '紀錄': '複習進度',
+  '紀錄/錯誤': '錯誤紀錄',
+  '紀錄/AI 輸出': 'AI 製卡的紀錄',
+  '紀錄/考試切面': '考試的紀錄',
+  '考試範圍': '考試範圍與倒數',
+  '考試範圍/小考': '小考',
 };
 
+/** 「被移到哪裡」：別處的上一層，Essence Cards 底下的寫相對路徑（「學業」），上一層是 vault 最上層的寫「vault 最上層」。 */
+function placeOf(at: string): string {
+  const up = at.includes('/') ? at.slice(0, at.lastIndexOf('/')) : '';
+  if (!up) return 'vault 最上層';
+  return up === 'Essence Cards' || up.startsWith('Essence Cards/') ? folderLabel(up) : up;
+}
+
+/** 文字先說發生什麼、資料還在，再說怎麼做（使用者 2026-12-15 iPhone 實測時提的）。 */
 function folderReminder(issue: FolderIssue): FolderReminder {
   const label = folderLabel(issue.folder);
   const name = label.slice(label.lastIndexOf('/') + 1);
   const up = issue.folder.includes('/') ? '「' + issue.folder.slice(0, issue.folder.lastIndexOf('/')) + '」底下' : ' vault 最上層';
   const quote = (paths: readonly string[]): string => paths.map(path => '「' + path + '」').join('、');
-  const back = BACK[label] ?? '外掛就讀得到';
-  if (issue.kind === 'missing') return { folder: issue.folder, issue, action: 'dismiss', text: `找不到「${label}」。如果改了名或搬到別處，請改回「${name}」、放回${up}` };
-  if (issue.kind === 'both') return { folder: issue.folder, issue, action: null, text: `有兩個「${label}」：${quote([issue.folder, ...issue.at])}。請把別處那個裡面的檔搬進「${issue.folder}」，再刪掉空的資料夾` };
-  if (issue.at.length === 1) return { folder: issue.folder, issue, action: 'move', text: `「${label}」不在原位，現在在「${issue.at[0]}」。搬回${up}，${back}` };
-  return { folder: issue.folder, issue, action: null, text: `「${label}」不在原位，有好幾個同名的資料夾：${quote(issue.at)}。把對的那一個搬回${up}，${back}` };
+  const lost = LOST[label] ?? '裡面的東西';
+  if (issue.kind === 'missing') return { folder: issue.folder, issue, action: 'dismiss', text: `找不到「${label}」資料夾。如果改了名或搬到別處，請改回「${name}」、放回${up}` };
+  if (issue.kind === 'both') {
+    const other = issue.at.length === 1 ? `「${placeOf(issue.at[0])}」裡的另一個` : `另外 ${String(issue.at.length)} 個：${quote(issue.at)}`;
+    const head = `有${issue.at.length === 1 ? '兩' : ` ${String(issue.at.length + 1)} `}個「${label}」資料夾：原位的「${issue.folder}」，和${other}。`;
+    if (mergeable(issue)) return { folder: issue.folder, issue, action: 'merge', text: `${head}${lost}暫時只看得到原位那一部分，資料都還在。按「合併」，外掛會把兩邊的檔合在一起，一筆都不會少` };
+    return { folder: issue.folder, issue, action: null, text: `${head}外掛只讀原位那一個，別處的檔都還在。請把要用的檔搬進「${issue.folder}」，再刪掉空的資料夾` };
+  }
+  if (issue.at.length === 1) return { folder: issue.folder, issue, action: 'move', text: `「${label}」資料夾被移到「${placeOf(issue.at[0])}」裡了，${lost}暫時看不到，資料都還在。按「搬回原位」就會回來` };
+  return { folder: issue.folder, issue, action: null, text: `「${label}」資料夾不在原位，有好幾個同名的：${quote(issue.at)}。${lost}暫時看不到，資料都還在。把對的那一個搬回${up}就會回來` };
 }

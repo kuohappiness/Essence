@@ -74,12 +74,23 @@ export function folderIssues(files: readonly string[], remembered: readonly stri
     }
     const logs = folder === DECK_ROOT + '/紀錄' || inside(folder, DECK_ROOT + '/紀錄');
     const known = new Set(here);
-    const twins = others.filter(f => filesIn(f).some(rel => known.has(rel) || (logs && !rel.includes('/') && LOG_NAME.test(rel))));
+    /** 紀錄底下外掛用的子資料夾名（`錯誤/`、`AI 輸出/`、`考試切面/`）：「檔案」App 搬走的同步進來時，原位那一份可能已經先刪了，檔名對不上（tasks/moved-records.md §2-2）。 */
+    const own = folder === DECK_ROOT + '/紀錄' ? SUB_FOLDERS.filter(sub => sub.startsWith('紀錄/')).map(sub => sub.slice('紀錄/'.length) + '/') : [];
+    const twins = others.filter(f => filesIn(f).some(rel => known.has(rel) || (logs && !rel.includes('/') && LOG_NAME.test(rel)) || own.some(sub => rel.startsWith(sub))));
     if (!twins.length) continue;
     flagged.add(folder);
     issues.push({ kind: 'both', folder, at: twins });
   }
   return issues;
+}
+
+/**
+ * 提醒一區的「合併」給不給（tasks/moved-records.md §3-1）：紀錄和它底下的，原位與別處都有、別處只有一個。範圍檔、錯題本兩份都留會變成
+ * 兩份範圍或兩個錯題，照舊請家長自己挑。
+ */
+export function mergeable(issue: FolderIssue): boolean {
+  const logs = DECK_ROOT + '/紀錄';
+  return issue.kind === 'both' && issue.at.length === 1 && (issue.folder === logs || inside(issue.folder, logs));
 }
 
 /** 搬錯位置的那幾個資料夾（§2-3）：找到的位置（at）裡面的 .md 不當卡組讀；from 是它的原位。 */

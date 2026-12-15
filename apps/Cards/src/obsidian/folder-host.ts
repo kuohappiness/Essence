@@ -53,6 +53,23 @@ export function wireFolderGuard(plugin: Plugin, options: {
       if (!(folder instanceof TFolder)) throw Error('不是資料夾：' + to);
       await app.fileManager.renameFile(folder, to);
     },
+    // 合併（tasks/moved-records.md §3）：一個檔一個檔搬，連結跟著改；目的地的上一層沒有就先建。
+    async moveFile(path, to) {
+      const file = vault.getAbstractFileByPath(path);
+      if (!(file instanceof TFile)) throw Error('不是檔案：' + path);
+      const up = to.slice(0, to.lastIndexOf('/'));
+      // 同時被別人建好了不算失敗。
+      if (up && !vault.getAbstractFileByPath(up)) await vault.createFolder(up).catch((error: unknown) => { if (!(vault.getAbstractFileByPath(up) instanceof TFolder)) throw error; });
+      await app.fileManager.renameFile(file, to);
+    },
+    async bytes(path) {
+      try { return new Uint8Array(await vault.adapter.readBinary(path)); } catch { return null; }
+    },
+    async trash(path) {
+      const file = vault.getAbstractFileByPath(path);
+      if (!(file instanceof TFile)) throw Error('不是檔案：' + path);
+      await vault.trash(file, true);
+    },
     notify: options.notify,
     fail: options.fail,
     load() {

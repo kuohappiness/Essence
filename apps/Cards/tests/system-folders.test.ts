@@ -102,13 +102,19 @@ void test('§2-4 提醒一區的文字與按鈕', () => {
     { kind: 'missing', folder: `${R}/紀錄/錯誤` },
     { kind: 'missing', folder: R },
     { kind: 'both', folder: `${R}/考試範圍`, at: [`${R}/英文/考試範圍`] },
+    { kind: 'both', folder: `${R}/紀錄`, at: [`${R}/學業/紀錄`] },
+    { kind: 'both', folder: `${R}/紀錄/錯誤`, at: [`${R}/a/錯誤`, `${R}/b/錯誤`] },
+    { kind: 'moved', folder: R, at: ['學校/Essence Cards'] },
   ]);
-  assert.equal(view.count, 5);
+  assert.equal(view.count, 8);
   assert.deepEqual(view.folders.map(item => [item.text, item.action]), [
-    ['「紀錄」不在原位，現在在「Essence Cards/英文/紀錄」。搬回「Essence Cards」底下，複習進度就會回來', 'move'],
-    ['「錯題本」不在原位，有好幾個同名的資料夾：「Essence Cards/學業/錯題本」、「Essence Cards/英文/錯題本」。把對的那一個搬回「Essence Cards」底下，外掛就讀得到', null],
-    ['找不到「紀錄/錯誤」。如果改了名或搬到別處，請改回「錯誤」、放回「Essence Cards/紀錄」底下', 'dismiss'],
-    ['找不到「Essence Cards」。如果改了名或搬到別處，請改回「Essence Cards」、放回 vault 最上層', 'dismiss'],
-    ['有兩個「考試範圍」：「Essence Cards/考試範圍」、「Essence Cards/英文/考試範圍」。請把別處那個裡面的檔搬進「Essence Cards/考試範圍」，再刪掉空的資料夾', null],
+    ['「紀錄」資料夾被移到「英文」裡了，複習進度暫時看不到，資料都還在。按「搬回原位」就會回來', 'move'],
+    ['「錯題本」資料夾不在原位，有好幾個同名的：「Essence Cards/學業/錯題本」、「Essence Cards/英文/錯題本」。裡面的東西暫時看不到，資料都還在。把對的那一個搬回「Essence Cards」底下就會回來', null],
+    ['找不到「紀錄/錯誤」資料夾。如果改了名或搬到別處，請改回「錯誤」、放回「Essence Cards/紀錄」底下', 'dismiss'],
+    ['找不到「Essence Cards」資料夾。如果改了名或搬到別處，請改回「Essence Cards」、放回 vault 最上層', 'dismiss'],
+    ['有兩個「考試範圍」資料夾：原位的「Essence Cards/考試範圍」，和「英文」裡的另一個。外掛只讀原位那一個，別處的檔都還在。請把要用的檔搬進「Essence Cards/考試範圍」，再刪掉空的資料夾', null],
+    ['有兩個「紀錄」資料夾：原位的「Essence Cards/紀錄」，和「學業」裡的另一個。複習進度暫時只看得到原位那一部分，資料都還在。按「合併」，外掛會把兩邊的檔合在一起，一筆都不會少', 'merge'],
+    ['有 3 個「紀錄/錯誤」資料夾：原位的「Essence Cards/紀錄/錯誤」，和另外 2 個：「Essence Cards/a/錯誤」、「Essence Cards/b/錯誤」。外掛只讀原位那一個，別處的檔都還在。請把要用的檔搬進「Essence Cards/紀錄/錯誤」，再刪掉空的資料夾', null],
+    ['「Essence Cards」資料夾被移到「學校」裡了，卡組與複習進度暫時看不到，資料都還在。按「搬回原位」就會回來', 'move'],
   ]);
 });

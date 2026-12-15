@@ -129,7 +129,7 @@ function ExamRow({ state, store }: EntryProps): React.JSX.Element {
 function Reminders({ state, folders, deepen }: { state: State | null; folders: FolderActions | null; deepen: DeepenActions | null }): React.JSX.Element | null {
   const view = reminderView(state, folders?.issues(), deepen?.rows());
   const [open, setOpen] = useState(false);
-  /** 正在搬回的那一項：按鈕停用，不重複按。 */
+  /** 正在搬回或合併的那一項：按鈕停用，不重複按。 */
   const [moving, setMoving] = useState<string | null>(null);
   if (!view.count) return null;
   return <section className="ec-rem">
@@ -146,6 +146,11 @@ function Reminders({ state, folders, deepen }: { state: State | null; folders: F
         // moveBack 不會拒絕：失敗的原因防呆自己通知、記進錯誤紀錄（Codex L2 F3）；這裡只把按鈕恢復。
         void folders.moveBack(item.issue).finally(() => { setMoving(null); });
       }}>搬回原位</button>}
+      {item.action === 'merge' && <button type="button" className="ec-rem-act" disabled={moving === item.folder} onClick={() => {
+        setMoving(item.folder);
+        // merge 不會拒絕：沒合併完的防呆自己通知、記進錯誤紀錄；這裡只把按鈕恢復。
+        void folders.merge(item.issue).finally(() => { setMoving(null); });
+      }}>合併</button>}
       {item.action === 'dismiss' && <button type="button" className="ec-rem-act" onClick={() => { folders.dismiss(item.folder); }}>不用了</button>}
     </div>)}
     {deepen && view.deepen.map(row => <div key={row.path} className="ec-rem-row">

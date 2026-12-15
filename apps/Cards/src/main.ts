@@ -429,6 +429,7 @@ export default class EssenceCardsPlugin extends Plugin {
       folders: {
         issues: () => this.guard?.issues() ?? [],
         moveBack: issue => this.guard?.moveBack(issue) ?? Promise.resolve(false),
+        merge: issue => this.guard?.merge(issue) ?? Promise.resolve(false),
         dismiss: folder => { this.guard?.dismiss(folder); },
       },
       deepen: this.deepen ? { rows: () => this.deepen?.rows() ?? [], act: (row, action) => { void this.deepenAct(row, action); } } : null,

@@ -518,6 +518,11 @@ export function createState(options: StateOptions): State {
     history = appendLine(history, queued.line);
     return queued;
   }
+  /**
+   * 紀錄資料夾不在原位（FolderGuard.displaced，tasks/moved-records.md §2-3）：手上的紀錄不是全部，版本行與狀態、設定的觀察都先不比、不寫，
+   * 免得在原位另建一個紀錄、把搬走的那邊已經有的值再寫一次（0.7.0 A8 的 12 行）。紀錄回來時讀完那一批會再比。作答照寫，不丟。
+   */
+  const logsAway = (): boolean => options.displaced?.(LOG_FOLDER + '/_.jsonl') ?? false;
   /** 這台的版本行（version().own）。 */
   let appState: 'waiting' | 'same' | 'queued' | 'written' | null = options.build === undefined ? null : 'waiting';
   /**
@@ -526,6 +531,7 @@ export function createState(options: StateOptions): State {
    * 那段期間的作答後面（Codex 格式查核 R2）。
    */
   function checkApp(): void {
+    if (logsAway()) return;
     if (appState !== 'waiting' || options.build === undefined || life.closed || [...unread].some(own)) return;
     const reports = lastVersions([...sources].filter(([path]) => own(path)).map(([path, text]) => ({ path, text })), version);
     const at = (report: VersionReport): number => parseTime(report.t)?.at ?? -Infinity;
@@ -564,6 +570,7 @@ export function createState(options: StateOptions): State {
   }
   /** 偵測的唯一出口（§1）：第一次載入、每一批讀完的收尾、自己寫回被採用時都比一次。有讀不到的、紀錄不完整時不比，補齊後一定再比。 */
   function observe(): void {
+    if (logsAway()) return;
     if (life.closed || unread.size || history.incomplete) return;
     observer.compare(observations());
   }

@@ -11,7 +11,7 @@ export { setDeckStatus } from './status.ts';
 export { expandTabs, linesOf, listTree, nameIds, TRAILING_ID } from './markdown.ts';
 export type { Item, Line, NameIds } from './markdown.ts';
 export { isDeckPath, listDeckPaths, readDecks } from './read.ts';
-export { folderIssues, folderLabel, guardedMoves, misplacedFolders, presentFolders } from './folders.ts';
+export { folderIssues, folderLabel, guardedMoves, mergeable, misplacedFolders, presentFolders } from './folders.ts';
 export type { FolderIssue } from './folders.ts';
 export { chapterAlias, codeKey, headingKey, hasOutside, isOutside, outsideSource, readSourceParts, readTerm, sourceLabel, sourceLinks, splitSource, splitSourceItems, splitUnit, termKey, termRank, tidy } from './sources.ts';
 export type { SourceItem, SourceLink, SourceOwner, SourcePart, SourceProblem, SourceScope } from './sources.ts';
