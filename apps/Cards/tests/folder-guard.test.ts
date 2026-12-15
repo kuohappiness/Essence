@@ -1465,3 +1465,34 @@ void test('0.7.1 L2 R1-8 畫面上的舊提醒按「合併」：現在的判斷�
   assert.equal(await guard.merge({ kind: 'both', folder: `${R}/紀錄`, at: [`${R}/英文/紀錄`] }), false);
   assert.deepEqual(f.moves, []);
 });
+
+void test('0.7.1 L2 R2-1 搬走之後才開、按「搬回原位」：判斷一變就叫 recheck，也不在紀錄讀回來之前多寫', async (t: TestContext) => {
+  const ownAway = encodeEntry('2026-10-22T19:00:00.000+08:00', { set: 'app', val: '0.7.1' }) + '\n' + encodeEntry('2026-10-22T19:00:00.001+08:00', { set: 'status', deck: DECK, val: '啟用' }) + '\n';
+  const away = Object.fromEntries(Object.entries(VAULT).filter(([path]) => path.startsWith(`${R}/紀錄/`)).map(([path, text]) => [path.replace(`${R}/紀錄/`, `${R}/學業/紀錄/`), text]));
+  const f = fake({ [DECK]: VAULT[DECK], [RANGE]: VAULT[RANGE], ...away, [OWN_AWAY]: ownAway }, [R, `${R}/考試範圍`, `${R}/紀錄`, `${R}/紀錄/錯誤`]);
+  const guard = started(f);
+  t.after(() => { guard.close(); });
+  const state = createState({ files: guard.wrap(f.files), skip: path => guard.misplaced(path), displaced: path => guard.displaced(path), device: 'PC-test', build: '0.7.1', delay: 1, fillIds: true, random: () => 0,
+    now: () => Date.parse('2026-10-24T19:00:00.000+08:00'), offset: () => 480 });
+  t.after(() => state.close());
+  guard.onChange(() => { state.recheck(); });
+  await state.ready();
+  await state.flush();
+  assert.deepEqual([...f.memory.texts.keys()].filter(path => path.startsWith(`${R}/紀錄/`)), [], '搬走期間原位不建');
+  assert.equal(await guard.moveBack(guard.issues()[0]), true);
+  await settle();
+  await state.flush();
+  // 搬走前寫過的版本行與卡組狀態不再寫一次（沒寫過的設定基準照常補）。
+  const text = f.memory.texts.get(OWN_HOME) ?? '';
+  assert.ok(text.startsWith(ownAway));
+  assert.equal(text.split('"set":"app"').length - 1, 1, '版本行只有一行');
+  assert.equal(text.split('"set":"status"').length - 1, 1, '卡組狀態只有一行');
+});
+
+void test('0.7.1 L2 R2-2 回饋檔也是外掛的檔：認得出、合併得進來', async () => {
+  const feedback = `${R}/學業/紀錄/回饋/2026-10 PC-test 回饋.jsonl`;
+  const f = twoRecords({ [feedback]: '{}\n' });
+  const guard = started(f);
+  assert.equal(await guard.merge(guard.issues()[0]), true);
+  assert.equal(f.memory.texts.get(`${R}/紀錄/回饋/2026-10 PC-test 回饋.jsonl`), '{}\n');
+});

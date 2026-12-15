@@ -1,7 +1,7 @@
 import type { Files } from '../core/files.ts';
 import { isDeckPath, isOutside, parseDeck, setDeckStatus as setStatusLine } from '../core/deck/index.ts';
 import type { Deck, Target } from '../core/deck/index.ts';
-import { buildIndex, deckInScope, editScope, newScopeText, paintCatalog, parseScope, scopeCheck, scopeDate, scopeDay, scopePeriod, scopeUnitKeys, targetsInScope } from '../core/catalog/index.ts';
+import { buildIndex, deckInScope, editScope, SNAPSHOT_FOLDER, newScopeText, paintCatalog, parseScope, scopeCheck, scopeDate, scopeDay, scopePeriod, scopeUnitKeys, targetsInScope } from '../core/catalog/index.ts';
 import type { Catalog, CatalogIndex, QuizInput, QuizResolved, QuizRow, ScopeCheck, ScopeFile, ScopePeriod, ScopeUnit } from '../core/catalog/index.ts';
 export type { Catalog, QuizInput, QuizProblem, QuizRef, QuizResolved, QuizRow, ScopeCheck, ScopeFile, ScopePeriod, ScopeUnit, TermView, UnitProblem, UnitView } from '../core/catalog/index.ts';
 export type { DuplicateId, DuplicateTarget } from '../core/study/index.ts';
@@ -725,8 +725,8 @@ export function createState(options: StateOptions): State {
   const unitList = (): ScopeUnit[] => catalogIndex().units.map(({ term, subject, code }) => ({ term: term ?? '', subject: subject ?? '', code: code ?? '' }));
   /** 這一刻該留下的考試切面（tasks/record-gaps.md §2）；條件都在這裡，等待之後再算一次，結果不同就不寫。紀錄檔讀不到不擋，切面用不到紀錄。 */
   function snapshotPlan(): SnapshotPlan | null {
-    // 紀錄不在原位時不在原位另建考試切面（L2 R1-2）：紀錄回來讀完那一批會再查。
-    if (logsAway()) return null;
+    // 紀錄或考試切面不在原位時不在原位另建考試切面（L2 R1-2、R2-7）：回來讀完那一批會再查。
+    if (options.displaced?.(SNAPSHOT_FOLDER + '/_.jsonl')) return null;
     if (!life.loaded || life.closed || !exam.settled() || exam.unread.size || [...unread].some(path => !isLogPath(path))) return null;
     const at = now(), day = dayOf(at, offsetOf(at));
     const { chosen, usable } = selection(day);
@@ -1195,7 +1195,8 @@ export function createState(options: StateOptions): State {
     },
     unread: () => [...new Set([...unread, ...exam.unread, ...quiz.unread])].sort(),
     recheck() {
-      if (!life.loaded || life.closed) return;
+      // 還有沒讀完的（紀錄剛回來、通知剛放行）：交給那一批的收尾去比，現在比會以為這台還沒寫過（L2 R2-1）。
+      if (!life.loaded || life.closed || reads.waiting()) return;
       checkApp();
       observe();
       snapshots.check();

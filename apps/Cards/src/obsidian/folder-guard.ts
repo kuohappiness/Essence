@@ -102,7 +102,7 @@ const HOLD_LIMIT = 12_000;
 /** 搬回後看幾次 iCloud 留下的空資料夾（§1-5，搬回後幾毫秒）。 */
 const CLEANUP_AT = [3000, 6000, 10_000];
 /** 一次合併最多擋住讀寫多久（L2 R1-4）。 */
-const MERGE_LIMIT = 30_000;
+const MERGE_LIMIT = 20_000;  // 比 state 判定讀取卡住的 30 秒短（L2 R2-5）
 /** 紀錄資料夾的原位。 */
 const DECK_ROOT_RECORDS = 'Essence Cards/紀錄';
 /** 收到檔案變動後等多久才重新判斷。 */
@@ -490,7 +490,7 @@ export function createFolderGuard(host: GuardHost): FolderGuard {
       const at = issue.at[0];
       // 畫面上的可能是舊的（L2 R1-8）：照現在的判斷再確認一次；正在搬回或合併時不做。
       settle();
-      if (holds.length || !current.some(each => each.kind === 'both' && each.folder === issue.folder && each.at.length === 1 && each.at[0] === at)) return false;
+      if (holds.length || merging.includes(at) || !current.some(each => each.kind === 'both' && each.folder === issue.folder && each.at.length === 1 && each.at[0] === at)) return false;
       /**
        * 合併期間原位與別處的讀寫都先等（L2 R1-4）：state 的紀錄、考試切面、錯誤紀錄不會在搬進來的同一個位置同時建檔。最多擋 MERGE_LIMIT，
        * 到了就停在下一個檔之前、放行，剩下的請家長再按一次。
@@ -513,6 +513,8 @@ export function createFolderGuard(host: GuardHost): FolderGuard {
       }
       try { refresh(); } catch (error) { host.fail(error); }
       let left = 0;
+      /** 不是外掛的檔、原位也沒有同名的：不搬，留在原處（再按一次也一樣，L2 R2-4）。 */
+      let foreign = 0;
       const records = DECK_ROOT_RECORDS;
       /** 相對 `紀錄/` 的路徑：只搬外掛的檔，或原位有同名的（L2 R1-1：家長自己的卡組不搬進紀錄）。 */
       const prefix = issue.folder === records ? '' : issue.folder.slice(records.length + 1) + '/';
@@ -521,7 +523,7 @@ export function createFolderGuard(host: GuardHost): FolderGuard {
         for (const path of files) {
           if (closed || late) { left++; continue; }
           const to = issue.folder + path.slice(at.length);
-          if (!recordFile(prefix + path.slice(at.length + 1)) && host.known(to) === null) { left++; continue; }
+          if (!recordFile(prefix + path.slice(at.length + 1)) && host.known(to) === null) { foreign++; continue; }
           try {
             if (await mergeFile(path, to) === 'left') left++;
           } catch (error) {
@@ -529,7 +531,7 @@ export function createFolderGuard(host: GuardHost): FolderGuard {
             left++;
           }
         }
-        if (!left) await sweep(at, files);
+        if (!left && !foreign) await sweep(at, files);
       } catch (error) {
         host.fail(error);
         left++;
@@ -541,10 +543,13 @@ export function createFolderGuard(host: GuardHost): FolderGuard {
         check();
         try { refresh(); } catch (error) { host.fail(error); }
       }
-      host.notify(left
-        ? `Essence Cards：「${folderLabel(issue.folder)}」有 ${String(left)} 個檔沒能合併，還在「${at}」裡，資料都還在。可以再按一次「合併」`
-        : `Essence Cards：已經把兩個「${folderLabel(issue.folder)}」合併成一個，複習紀錄都在`);
-      return !left;
+      const label = folderLabel(issue.folder);
+      const notes = [
+        ...left ? [`有 ${String(left)} 個檔沒能合併，還在「${at}」裡，資料都還在，可以再按一次「合併」`] : [],
+        ...foreign ? [`「${at}」裡有 ${String(foreign)} 個不是外掛的檔，留在原處沒有搬`] : [],
+      ];
+      host.notify(notes.length ? `Essence Cards：「${label}」${notes.join('；')}` : `Essence Cards：已經把兩個「${label}」合併成一個，複習紀錄都在`);
+      return !left && !foreign;
     },
     renamed(path, oldPath, folder, ref) {
       if (closed || !folder) return;

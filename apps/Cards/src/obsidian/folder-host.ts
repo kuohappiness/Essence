@@ -57,9 +57,12 @@ export function wireFolderGuard(plugin: Plugin, options: {
     async moveFile(path, to) {
       const file = vault.getAbstractFileByPath(path);
       if (!(file instanceof TFile)) throw Error('不是檔案：' + path);
-      const up = to.slice(0, to.lastIndexOf('/'));
-      // 同時被別人建好了、或磁碟上已經有（iCloud 留下的空資料夾，Obsidian 還沒掃到；L2 R1-5，同 files.ts 的 createFolder）不算失敗。
-      if (up && !vault.getAbstractFileByPath(up)) {
+      // 一層一層建（L2 R2-6，同 files.ts 的 makeParents）。同時被別人建好了、或磁碟上已經有（iCloud 留下的空資料夾，Obsidian 還沒掃到；
+      // L2 R1-5，同 files.ts 的 createFolder）不算失敗。
+      const parts = to.split('/').slice(0, -1);
+      for (let i = 1; i <= parts.length; i++) {
+        const up = parts.slice(0, i).join('/');
+        if (vault.getAbstractFileByPath(up)) continue;
         try { await vault.createFolder(up); } catch (error) {
           if (!(vault.getAbstractFileByPath(up) instanceof TFolder) && (await vault.adapter.stat(up).catch(() => null))?.type !== 'folder') throw error;
         }

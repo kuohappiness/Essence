@@ -18,6 +18,7 @@ const LOG_NAME = /^\d{4}-\d{2} .+\.jsonl$/;
 const RECORD_FILES: readonly RegExp[] = [
   /^\d{4}-\d{2} .+\.jsonl$/,
   /^錯誤\/\d{4}-\d{2} .+ 錯誤( \d+)?\.jsonl$/,
+  /^回饋\/\d{4}-\d{2} .+ 回饋( \d+)?\.jsonl$/,
   /^考試切面\/\d{4}-\d{2}-\d{2} [0-9a-f]{12} .+\.jsonl$/,
   /^AI 輸出\/原文\/[0-9a-f]{12}( \d+)?\.md$/,
   /^AI 輸出\/\d{4}-\d{2}-\d{2} [^/]+\.md$/,
