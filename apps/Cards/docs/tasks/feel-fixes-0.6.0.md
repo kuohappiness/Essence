@@ -1,6 +1,6 @@
 # 0.6.0 的四個手感問題（D-266，給 Claude）
 
-狀態：待實機｜下一步：iPhone 實機（Cards backlog〈技術債〉的補測列，跟著 0.7.0）｜等誰：使用者
+狀態：已合併｜完成：PR #213、#214 合併；iPhone 實機 0.7.0 第二項 A3 通過（〈登高〉整首揭曉、等待畫面、句首字鍵小寫），隨 0.7.0 上線｜等誰：—
 
 來自：[Cards backlog〈0.6.0 的四個手感問題〉](../backlog.md#060-的四個手感問題)、[D-266](../../../../docs/decisions.md#d-266-060-的四個手感問題排序按沒印象整題揭曉剛答錯的不緊接著重出)（使用者 2026-12-09～10 在 0.7.0 的子串「修 0.6.0 的四個手感問題」逐題選建議）。
 
@@ -53,3 +53,5 @@
 - 程式：§1 `pick.ts` 的 `giveUp`；§2 `practice.ts` 的 `lastCard`、`earlyPick`，`compose.ts` 的 `cardGroupKey`（`plan.ts` 共用），複習畫面的等待畫面與「現在再試」；§3 `PickCard.tsx`；§4 `kinds/order.ts` 的 `markLowerHeads`、`compose.ts` 的 `lowered`、`OrderCard.tsx`。紀錄沒有新欄位。
 - L2：Codex gpt-6.2-sol high 四輪（[審查紀錄](<../Claude Codex Discussion/2026-12-10-feel-fixes-l2.md>)），都沒有 P1。修了：剛答錯的比較目標被同組併回來（R1，與後兩輪的範圍對齊）、英文人名的證據（R2；第 3 代後只收窄，改讀解析好的目標與題目、一行一行找、跳過另一種排法、不讀沒寫名稱的目標的名稱）。四項很少見的寫法記進 Cards backlog〈已知的限制〉（連結標題帶括號、`May`、巢狀答案裡的另一種排法、跨行連結）。
 - 沒做：iPhone 實機（補測列）；Obsidian 實機畫面跟著 0.7.0 的實機測試一起看。
+
+延後的測試：無（iPhone 實機 0.7.0 第二項 A3 通過，補測列 2026-12-16 刪掉）。

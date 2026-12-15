@@ -13,20 +13,14 @@ v1 開發中（2026-10-20 開始寫程式）。開工只讀這一節；還沒開
 | 國小國語預設 | 待實機 | 外掛的國語製作改送三層的 [elementary-chinese-v1.md](card-rules/elementary-chinese-v1.md)（[D-265](../../../docs/decisions.md#d-265-國小國語與國中自然也不再比現行直接換成三層)），這一份只給國語的加深；v0.11 的多音字與 v0.12 跟著外掛 0.7.0 上線，iPhone 實機併那一次（[任務說明](tasks/polyphone-pick.md)） | 實機 | [預設草稿](card-rules/elementary-chinese.md) |
 | 入口與目錄 | 討論中 | 決定第三批（管理模式）要不要進 v1 | 使用者 | [四批](plans/entry-and-catalog.md) |
 | 英文的學習地圖與預設 | 待實機 | 下一次 iPhone 實機測試看換行、句首大寫與朗讀；外掛的英文製作改送三層的 [english-v1.md](card-rules/english-v1.md)，這一份只給英文的加深 | 實機 | [英文預設](card-rules/english.md) |
-| 英文換三層的外掛程式 | 待實機 | §4、§5 都做完，PR #217 已合併（main 065553a8，契約查核 F1～F3 與 L2 兩輪）；剩 iPhone 併 0.7.0（技術債「補測：英文換三層的例句分行」） | 實機 | [任務說明](tasks/english-three-layer-plugin.md) |
-| 升正式版 0.7.0 | 待實機 | 第 2、3 關都做完（〈結果〉，A8 的問題 0.7.1 修）；第 4 關兩個 vault 升正式版，動手前先問使用者 | 使用者 | [清單](tasks/release-0.7.0.md) |
-| 0.6.0 的四個手感問題（D-266：排序按沒印象整題揭曉、剛答錯的不緊接著重出、相似字的對照、英文句首小寫） | 待實機 | iPhone 實機（Cards backlog〈技術債〉的補測列，跟著 0.7.0） | 使用者 | [任務說明](tasks/feel-fixes-0.6.0.md) |
 | 自家孩子的提早試用 | 實作中 | 用 AI 製卡做 Unit 4～6 的卡組；12 月 2 日起開始算數字 | 使用者、Claude | [計畫](plans/early-trial.md) |
 | 家長的手機也能製卡與啟用 | 實作中 | 第一步（手機製卡、存成草稿）L2 四輪審完（[報告](<Claude Codex Discussion/2026-11-24-phone-cards-l2.md>)），使用者同意第四輪的 P1 記成限制並合併；開關文字使用者 2026-11-25 同意（「在這台裝置製卡」）；iPhone 實機測試在提早試用之後；第二步（手機啟用）另開；格式查核已做（[回報](<Claude Codex Discussion/2026-11-24-phone-cards-format-review.md>)，第二步開工前再查一次 §3） | 使用者 | [任務說明](tasks/phone-cards.md) |
 | 驗證卡片評估機制（先確定 AI 評審判得出好卡片，才比規則） | 實作中 | Codex 補跑完，Fable 與 Codex 合起來第 2 層仍沒過、判錯也沒過（§6-5）；判錯改成只報告（D-264），比較測試工具照改；第 3 層等孩子的複習紀錄 | Claude | [討論稿](<Claude Codex Discussion/2026-11-27-validate-evaluation.md>) |
 | 北極星的評估工具（什麼才能判斷製卡系統對準北極星） | 討論中 | 12-21 起使用者把手機給孩子做一次 U3 抽測（§6，手機頁已做好，01-04 前）；做完 Claude 讀結果，和 U3 的紀錄與 §5 的指標表對照 | 使用者 | [討論稿](<Claude Codex Discussion/2026-11-29-north-star-evaluation.md>) |
-| 打字卡答錯時存孩子打的字（D-256：第 1 步拼錯時紀錄多存原字） | 待實機 | 跟著下一版上線；iPhone 實機見技術債「補測：打字卡 `input` 的 iPhone 實機」 | 實機 | [任務說明](tasks/typed-wrong-input.md) |
-| 預覽畫面的單張卡回饋（D-246：家長或開發者在預覽留可以用／要改／不要這張與一句話） | 待實機 | 程式已合併（PR #122，2026-11-29，`e69027c1`）；iPhone 實機併進下一次 iPhone 實機測試（技術債「補測：預覽回饋的 iPhone 實機」） | 實機 | [任務說明](tasks/card-feedback.md) |
 | 製卡規則重整的比較測試 | 實作中 | 國小社會改用三層（[D-259](../../../docs/decisions.md#d-259-國小社會改用三層優化好後重做五上後半)），優化三層的社會回歸 2026-11-30 過了，外掛施工（[另一份任務說明](tasks/rule-restructure-plugin.md) §5）在 PR #183 等審查與合併；英文照 §7 維持現行，下一版照 §9 與[三層架構檢討](<Claude Codex Discussion/2026-11-25-three-layer-review.md>)測試 1 改，用[比較測試工具](tasks/rule-test-tool.md)跑 | Claude | [任務說明](tasks/rule-restructure-test.md) |
 | 使用說明書 | 討論中 | 使用者看〈自己寫卡組〉的內容；其他部分已定案，正文等 v1 的功能都合併才寫 | 使用者 | [規畫](plans/manual.md) |
-| 題型模組（每個學習目標掛上一種題型） | 待實機 | 第 A 步（PR #56，2026-11-26，`ff848530`）與[句子排序好幾種順序都算對](tasks/sentence-order-alternatives.md)（D-238，PR #73，2026-11-27，`8433d5f6`）已合併；[配對與單選](tasks/matching-single-choice.md)第 1 段已合併（PR #117，2026-11-28，`bad3e103`），[第 2 段連連看](tasks/matching-many.md)已合併（PR #138，2026-11-29，`a0110889`，iPhone 實機併 0.7.0），之後照使用者同意的先後做了第 C 步 → 第 B 步（使用者 2026-11-30：「完成"題型模組這串還剩兩步"」「以上做完的都併入0.7.0」），兩步都在 PR #182：第 C 步零差異、[L2](<Claude Codex Discussion/2026-11-30-visible-text-l2.md>) 沒有一定修；第 B 步的[格式查核](<Claude Codex Discussion/2026-11-30-question-type-modules-format-review.md>) F1 使用者選甲、[L2](<Claude Codex Discussion/2026-11-30-sentence-order-any-subject-l2.md>) 沒有 P1；兩個 vault 的 `compare-versions` 兩段都是 0 項，Windows 看過（〈結果〉〈第 C、B 步合併前的檢查〉），長詞塊的字鍵跟著字變高（使用者 2026-12-01「照建議，合併」，同時同意合併）；剩 iPhone 實機併 0.7.0（[Cards backlog](backlog.md)〈技術債〉的「補測：」列）；§6 四題使用者 2026-11-27 都回了（第 1 題寫成 [D-243](../../../docs/decisions.md#d-243-好幾題的排序各科都用點的)、第 3 題寫成 [D-248](../../../docs/decisions.md#d-248-排序是自己一種題型)）；審查者是 Fable 5.2 high（使用者 2026-11-30 選） | 實機 | [任務說明](tasks/question-type-modules.md) |
 
-正式使用的 vault 現在是 `0.6.0`（2026-11-20，見已完成，[清單](tasks/release-0.6.0.md)），換版時外掛做了備份；更新與相容的下一步見〈等觸發點〉。
+正式使用的兩個 vault 現在是 `0.7.0`（2026-12-16，見已完成，[清單](tasks/release-0.7.0.md)），換版時外掛做了備份；更新與相容的下一步見〈等觸發點〉。
 
 第一個里程碑：W1～W6 打通「手寫卡組 → iPhone 複習 → 自評 → 排程」（D-111），2026-10-27 達成（[檢查](<Claude Codex Discussion/2026-10-27-milestone-1-review.md>)已結案）。第二個里程碑：上線前，第一次升正式版 `0.4.0`，2026-11-12 裝到正式 vault；品質檢查見〈等觸發點〉。下一個里程碑還沒定（[quality.md](../../../docs/agents/quality.md#里程碑)）。接下來照 D-111 的順序，從 [backlog 的 v1 任務](backlog.md#v1-需要做的任務)挑下一批。
 
@@ -71,6 +65,12 @@ flowchart LR
 
 | 日期 | 工作 |
 |---|---|
+| 2026-12-16 | **英文換三層的外掛程式**：§4、§5 都做完，PR #217 已合併（main 065553a8，契約查核 F1～F3 與 L2 兩輪）；iPhone 例句分行 0.7.0 第二項 A5 通過，隨 0.7.0 上線（已合併，[入口](tasks/english-three-layer-plugin.md)） |
+| 2026-12-16 | **升正式版 0.7.0**：兩個正式 vault 升到 `0.7.0+88c9ec8b`，電腦與 iPhone 都換好（2026-12-16）；A8 找到的問題 0.7.1 修（Cards backlog）（已合併，[入口](tasks/release-0.7.0.md)） |
+| 2026-12-16 | **0.6.0 的四個手感問題（D-266：排序按沒印象整題揭曉、剛答錯的不緊接著重出、相似字的對照、英文句首小寫）**：PR #213、#214 合併；iPhone 實機 0.7.0 第二項 A3 通過（〈登高〉整首揭曉、等待畫面、句首字鍵小寫），隨 0.7.0 上線（已合併，[入口](tasks/feel-fixes-0.6.0.md)） |
+| 2026-12-16 | **打字卡答錯時存孩子打的字（D-256：第 1 步拼錯時紀錄多存原字）**：iPhone 實機 0.7.0 第二項 A4 通過（`input` 存打的字、組字中按換行不交出），隨 0.7.0 上線（已合併，[入口](tasks/typed-wrong-input.md)） |
+| 2026-12-16 | **預覽畫面的單張卡回饋（D-246：家長或開發者在預覽留可以用／要改／不要這張與一句話）**：程式已合併（PR #122，2026-11-29，`e69027c1`）；iPhone 實機 0.7.0 第二項 A7 通過，隨 0.7.0 上線；長原文的 `cut` 留在技術債「補測：預覽回饋的長原文」（已合併，[入口](tasks/card-feedback.md)） |
+| 2026-12-16 | **題型模組（每個學習目標掛上一種題型）**：第 A 步（PR #56，2026-11-26，`ff848530`）與[句子排序好幾種順序都算對](tasks/sentence-order-alternatives.md)（D-238，PR #73，2026-11-27，`8433d5f6`）已合併；[配對與單選](tasks/matching-single-choice.md)第 1 段已合併（PR #117，2026-11-28，`bad3e103`），[第 2 段連連看](tasks/matching-many.md)已合併（PR #138，2026-11-29，`a0110889`），之後照使用者同意的先後做了第 C 步 → 第 B 步（使用者 2026-11-30：「完成"題型模組這串還剩兩步"」「以上做完的都併入0.7.0」），兩步都在 PR #182：第 C 步零差異、[L2](<Claude Codex Discussion/2026-11-30-visible-text-l2.md>) 沒有一定修；第 B 步的[格式查核](<Claude Codex Discussion/2026-11-30-question-type-modules-format-review.md>) F1 使用者選甲、[L2](<Claude Codex Discussion/2026-11-30-sentence-order-any-subject-l2.md>) 沒有 P1；兩個 vault 的 `compare-versions` 兩段都是 0 項，Windows 看過（〈結果〉〈第 C、B 步合併前的檢查〉），長詞塊的字鍵跟著字變高（使用者 2026-12-01「照建議，合併」，同時同意合併）；iPhone 實機 0.7.0 第二項 A2、B2～B5 通過，隨 0.7.0 上線；第 A 步的畫面（B1）沒有單獨記錄，留在 [Cards backlog](backlog.md)〈技術債〉；§6 四題使用者 2026-11-27 都回了（第 1 題寫成 [D-243](../../../docs/decisions.md#d-243-好幾題的排序各科都用點的)、第 3 題寫成 [D-248](../../../docs/decisions.md#d-248-排序是自己一種題型)）；審查者是 Fable 5.2 high（使用者 2026-11-30 選）（已合併，[入口](tasks/question-type-modules.md)） |
 | 2026-12-10 | **國語與自然換三層的外掛程式**：國小國語與自然的製作改送三層（PR #211，使用者 2026-12-10 同意合併）；兩科真教材小樣本存得了草稿、加入寫得回去；iPhone 實機併 0.7.0（已合併，[入口](tasks/chinese-science-three-layer-plugin.md)） |
 | 2026-12-10 | **找出學習目標過多的規則來源**：英文 v0.10 第一次產 U3（2026-12-10）每個必備 1.15 個目標，比現行少，目標過多解決；四列回來三列，R61 是沒照第 6 類做、不再改規則，比較目標不穩轉進 Cards backlog（§6-5）（已結案，[入口](<Claude Codex Discussion/2026-11-30-target-count-sources.md>)） |
 | 2026-12-10 | **AI 製卡：只有「加進已有的學習目標」的一篇不再擋整份（0.7.0）**：只有加題的一篇併進相鄰一篇，不再擋整份（PR #209，使用者 2026-12-10 同意合併）；不用 iPhone 實機（已合併，[入口](tasks/existing-only-piece.md)） |
