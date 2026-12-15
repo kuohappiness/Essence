@@ -723,7 +723,7 @@ export default class EssenceCardsPlugin extends Plugin {
         ? async path => { await (await import('./desktop/index.ts')).removeEmptyFolder(adapter.getBasePath(), path); }
         : undefined,
     });
-    guard.onChange(() => { this.updateReminders(); this.entry?.refresh(); });
+    guard.onChange(() => { this.state?.recheck(); this.updateReminders(); this.entry?.refresh(); });
     guard.check();
     // 設定檔新增、修改、刪除、改名（舊或新路徑）：別台同步來的或手動改的，重讀（tasks/settings-vault-file.md §2）。自己寫的也會通知，多讀一次無妨。
     // vault 監看不了時，state 的監看是同一個 vault.on，也會失敗並記成 init（tasks/error-log.md §2-3）：這裡不再記一次、不擋住啟動；

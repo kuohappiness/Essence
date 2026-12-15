@@ -58,8 +58,12 @@ export function wireFolderGuard(plugin: Plugin, options: {
       const file = vault.getAbstractFileByPath(path);
       if (!(file instanceof TFile)) throw Error('不是檔案：' + path);
       const up = to.slice(0, to.lastIndexOf('/'));
-      // 同時被別人建好了不算失敗。
-      if (up && !vault.getAbstractFileByPath(up)) await vault.createFolder(up).catch((error: unknown) => { if (!(vault.getAbstractFileByPath(up) instanceof TFolder)) throw error; });
+      // 同時被別人建好了、或磁碟上已經有（iCloud 留下的空資料夾，Obsidian 還沒掃到；L2 R1-5，同 files.ts 的 createFolder）不算失敗。
+      if (up && !vault.getAbstractFileByPath(up)) {
+        try { await vault.createFolder(up); } catch (error) {
+          if (!(vault.getAbstractFileByPath(up) instanceof TFolder) && (await vault.adapter.stat(up).catch(() => null))?.type !== 'folder') throw error;
+        }
+      }
       await app.fileManager.renameFile(file, to);
     },
     async bytes(path) {
@@ -68,7 +72,8 @@ export function wireFolderGuard(plugin: Plugin, options: {
     async trash(path) {
       const file = vault.getAbstractFileByPath(path);
       if (!(file instanceof TFile)) throw Error('不是檔案：' + path);
-      await vault.trash(file, true);
+      // 照使用者在 Obsidian 設定的刪除方式（L2 R1-9）。
+      await app.fileManager.trashFile(file);
     },
     notify: options.notify,
     fail: options.fail,

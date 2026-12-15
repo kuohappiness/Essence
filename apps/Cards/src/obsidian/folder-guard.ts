@@ -1,4 +1,4 @@
-import { folderIssues, folderLabel, guardedMoves, isDeckPath, mergeable, misplacedFolders, presentFolders } from '../core/deck/index.ts';
+import { folderIssues, folderLabel, guardedMoves, isDeckPath, mergeable, misplacedFolders, presentFolders, recordFile } from '../core/deck/index.ts';
 import type { FolderIssue } from '../core/deck/index.ts';
 import type { Files } from '../core/files.ts';
 
@@ -37,7 +37,7 @@ export interface GuardHost {
   moveFile(path: string, to: string): Promise<void>;
   /** 一個檔的內容；讀不到是 null（合併比對兩邊是不是一樣）。 */
   bytes(path: string): Promise<Uint8Array | null>;
-  /** 把檔丟進系統的垃圾桶（合併時兩邊內容一樣的那一份；還撿得回來）。 */
+  /** 把檔丟進垃圾桶（fileManager.trashFile，照 Obsidian 的刪除設定；合併時兩邊內容一樣的那一份）。 */
   trash(path: string): Promise<void>;
   notify(message: string): void;
   /** 交給錯誤紀錄（D-155）。 */
@@ -101,6 +101,10 @@ const RETRY_FOR = 10_000;
 const HOLD_LIMIT = 12_000;
 /** 搬回後看幾次 iCloud 留下的空資料夾（§1-5，搬回後幾毫秒）。 */
 const CLEANUP_AT = [3000, 6000, 10_000];
+/** 一次合併最多擋住讀寫多久（L2 R1-4）。 */
+const MERGE_LIMIT = 30_000;
+/** 紀錄資料夾的原位。 */
+const DECK_ROOT_RECORDS = 'Essence Cards/紀錄';
 /** 收到檔案變動後等多久才重新判斷。 */
 const CHECK_DELAY = 500;
 
@@ -484,16 +488,42 @@ export function createFolderGuard(host: GuardHost): FolderGuard {
     async merge(issue) {
       if (closed || !mergeable(issue) || issue.kind !== 'both') return false;
       const at = issue.at[0];
-      if (merging.includes(at)) return false;
+      // 畫面上的可能是舊的（L2 R1-8）：照現在的判斷再確認一次；正在搬回或合併時不做。
+      settle();
+      if (holds.length || !current.some(each => each.kind === 'both' && each.folder === issue.folder && each.at.length === 1 && each.at[0] === at)) return false;
+      /**
+       * 合併期間原位與別處的讀寫都先等（L2 R1-4）：state 的紀錄、考試切面、錯誤紀錄不會在搬進來的同一個位置同時建檔。最多擋 MERGE_LIMIT，
+       * 到了就停在下一個檔之前、放行，剩下的請家長再按一次。
+       */
+      const move = hold(issue.folder, at, host.folder(at));
+      holds.push(move);
       merging = [...merging, at];
+      let late = false;
+      const cancel = host.later(MERGE_LIMIT, () => { late = true; finish(); });
+      let finished = false;
+      function finish(): void {
+        if (finished) return;
+        finished = true;
+        const index = holds.indexOf(move);
+        if (index >= 0) holds.splice(index, 1);
+        const ready = held.filter(path => !holding(path));
+        held.splice(0, held.length, ...held.filter(holding));
+        for (const path of ready) emit(path);
+        move.finish();
+      }
       try { refresh(); } catch (error) { host.fail(error); }
       let left = 0;
+      const records = DECK_ROOT_RECORDS;
+      /** 相對 `紀錄/` 的路徑：只搬外掛的檔，或原位有同名的（L2 R1-1：家長自己的卡組不搬進紀錄）。 */
+      const prefix = issue.folder === records ? '' : issue.folder.slice(records.length + 1) + '/';
       try {
         const files = host.files().filter(path => inside(path, at) && path !== at).sort();
         for (const path of files) {
-          if (closed) { left++; continue; }
+          if (closed || late) { left++; continue; }
+          const to = issue.folder + path.slice(at.length);
+          if (!recordFile(prefix + path.slice(at.length + 1)) && host.known(to) === null) { left++; continue; }
           try {
-            if (await mergeFile(path, issue.folder + path.slice(at.length)) === 'left') left++;
+            if (await mergeFile(path, to) === 'left') left++;
           } catch (error) {
             host.fail(error);
             left++;
@@ -504,7 +534,9 @@ export function createFolderGuard(host: GuardHost): FolderGuard {
         host.fail(error);
         left++;
       } finally {
+        cancel();
         merging = merging.filter(each => each !== at);
+        finish();
         // 剩下的檔照判斷：還認得出是紀錄的照樣不當卡組。
         check();
         try { refresh(); } catch (error) { host.fail(error); }
@@ -532,7 +564,8 @@ export function createFolderGuard(host: GuardHost): FolderGuard {
       timer = setTimeout(() => { timer = null; check(); }, CHECK_DELAY);
     },
     check() { started = true; check(); },
-    issues: () => { settle(); return current; },
+    // 不在這裡判斷（L2 R1-7）：React 畫面呼叫，判斷會叫 listener、寫這台的記憶。state 讀寫之前已經判斷過。
+    issues: () => current,
     async moveBack(issue) {
       if (closed || issue.kind !== 'moved' || issue.at.length !== 1) return false;
       const move = hold(issue.folder, issue.at[0], host.folder(issue.at[0]));

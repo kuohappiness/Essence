@@ -923,3 +923,20 @@ void test('31 寫失敗：today() 照常，錯誤報 write，同一次執行不�
   assert.equal(writes, 2);
   assert.deepEqual(written(memory), [FILE]);
 });
+
+void test('0.7.1 紀錄不在原位（displaced）：不在原位另建切面；回到原位 recheck 就寫（tasks/moved-records.md，L2 R1-2、R1-6）', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const memory = createMemoryFiles(VAULT);
+  let away = true;
+  const state = createState({ files: memory.files, device: 'PC-test', delay: DELAY, fillIds: false, now: () => OPEN, offset: () => 480, displaced: path => away && path.startsWith('Essence Cards/紀錄/') });
+  t.after(() => state.close());
+  await state.ready();
+  await pump(t, 0);
+  await pump(t);
+  assert.deepEqual(written(memory), []);
+  away = false;
+  state.recheck();
+  await pump(t, 0);
+  await pump(t);
+  assert.deepEqual(written(memory), [FILE]);
+});

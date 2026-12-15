@@ -11,6 +11,19 @@ const GUARDED: readonly string[] = [DECK_ROOT, ...[...SYSTEM_FOLDERS, ...SUB_FOL
 /** 紀錄與錯誤紀錄的檔名（`YYYY-MM 裝置.jsonl`、`YYYY-MM 裝置 錯誤.jsonl`）：家長自己的資料夾不會有。 */
 const LOG_NAME = /^\d{4}-\d{2} .+\.jsonl$/;
 
+/**
+ * `紀錄/` 底下外掛自己寫的檔（相對 `紀錄/` 的路徑，tasks/moved-records.md §2-2）：「檔案」App 搬走的同步進來時，原位那一份可能已經先刪了，
+ * 檔名對不上，照外掛的檔名認。只認檔名不認資料夾名：家長自己的 `紀錄/錯誤/` 卡組資料夾不會符合（L2 R1-1）。
+ */
+const RECORD_FILES: readonly RegExp[] = [
+  /^\d{4}-\d{2} .+\.jsonl$/,
+  /^錯誤\/\d{4}-\d{2} .+ 錯誤( \d+)?\.jsonl$/,
+  /^考試切面\/\d{4}-\d{2}-\d{2} [0-9a-f]{12} .+\.jsonl$/,
+  /^AI 輸出\/原文\/[0-9a-f]{12}( \d+)?\.md$/,
+  /^AI 輸出\/\d{4}-\d{2}-\d{2} [^/]+\.md$/,
+];
+export const recordFile = (rel: string): boolean => RECORD_FILES.some(pattern => pattern.test(rel));
+
 const parentOf = (path: string): string => path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
 const nameOf = (path: string): string => path.slice(path.lastIndexOf('/') + 1);
 const inside = (path: string, folder: string): boolean => path.startsWith(folder + '/');
@@ -74,9 +87,7 @@ export function folderIssues(files: readonly string[], remembered: readonly stri
     }
     const logs = folder === DECK_ROOT + '/紀錄' || inside(folder, DECK_ROOT + '/紀錄');
     const known = new Set(here);
-    /** 紀錄底下外掛用的子資料夾名（`錯誤/`、`AI 輸出/`、`考試切面/`）：「檔案」App 搬走的同步進來時，原位那一份可能已經先刪了，檔名對不上（tasks/moved-records.md §2-2）。 */
-    const own = folder === DECK_ROOT + '/紀錄' ? SUB_FOLDERS.filter(sub => sub.startsWith('紀錄/')).map(sub => sub.slice('紀錄/'.length) + '/') : [];
-    const twins = others.filter(f => filesIn(f).some(rel => known.has(rel) || (logs && !rel.includes('/') && LOG_NAME.test(rel)) || own.some(sub => rel.startsWith(sub))));
+    const twins = others.filter(f => filesIn(f).some(rel => known.has(rel) || (logs && !rel.includes('/') && LOG_NAME.test(rel)) || (folder === DECK_ROOT + '/紀錄' && recordFile(rel))));
     if (!twins.length) continue;
     flagged.add(folder);
     issues.push({ kind: 'both', folder, at: twins });

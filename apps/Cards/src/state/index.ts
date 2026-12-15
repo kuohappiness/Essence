@@ -191,6 +191,11 @@ export interface State {
    * 要再存一次或再離開一次（和 D-134 已列的「一直開著、忘記存檔」同一類）。
    */
   unread(): readonly string[];
+  /**
+   * 系統資料夾的判斷變了（FolderGuard.onChange，L2 R1-6）：紀錄回到原位時，等過的版本行、觀察與考試切面現在就比，不等下一個檔案變動。
+   * 讀不到、還沒載入時照各自的條件不做。
+   */
+  recheck(): void;
   /** 讀得懂的卡組；需要新版的（blocked().decks）不在裡面。 */
   decks(): readonly DeckEntry[];
   history(): History;
@@ -720,6 +725,8 @@ export function createState(options: StateOptions): State {
   const unitList = (): ScopeUnit[] => catalogIndex().units.map(({ term, subject, code }) => ({ term: term ?? '', subject: subject ?? '', code: code ?? '' }));
   /** 這一刻該留下的考試切面（tasks/record-gaps.md §2）；條件都在這裡，等待之後再算一次，結果不同就不寫。紀錄檔讀不到不擋，切面用不到紀錄。 */
   function snapshotPlan(): SnapshotPlan | null {
+    // 紀錄不在原位時不在原位另建考試切面（L2 R1-2）：紀錄回來讀完那一批會再查。
+    if (logsAway()) return null;
     if (!life.loaded || life.closed || !exam.settled() || exam.unread.size || [...unread].some(path => !isLogPath(path))) return null;
     const at = now(), day = dayOf(at, offsetOf(at));
     const { chosen, usable } = selection(day);
@@ -1187,6 +1194,12 @@ export function createState(options: StateOptions): State {
       return loading;
     },
     unread: () => [...new Set([...unread, ...exam.unread, ...quiz.unread])].sort(),
+    recheck() {
+      if (!life.loaded || life.closed) return;
+      checkApp();
+      observe();
+      snapshots.check();
+    },
     addLocked: path => addLocks.has(path),
     deckStatus(path) {
       if (!life.loaded) return { missing: 0, issues: [], malformed: [] };

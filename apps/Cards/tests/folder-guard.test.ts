@@ -1347,7 +1347,7 @@ for (const deleteFirst of [false, true]) void test(`0.7.1 「檔案」App 搬走
   assert.ok(!state.decks().some(entry => entry.path.startsWith(`${R}/學業/紀錄/`)), '搬走的紀錄裡的檔不當卡組');
   assert.deepEqual([...f.memory.texts.keys()].filter(path => path.startsWith(`${R}/紀錄/`)), [], '原位不另建紀錄');
   for (const [path, text] of before) assert.equal(f.memory.texts.get(path.replace(`${R}/紀錄`, `${R}/學業/紀錄`)), text, '搬走的檔都沒被改寫：' + path);
-  assert.ok(moved);
+  assert.ok(f.memory.texts.has(moved));
   assert.deepEqual(guard.issues(), [{ kind: 'moved', folder: `${R}/紀錄`, at: [`${R}/學業/紀錄`] }]);
   // 重開外掛：手上沒有紀錄，版本行與狀態、設定的觀察都不寫（A8 的 12 行）。
   await state.close();
@@ -1423,5 +1423,45 @@ void test('0.7.1 合併只給紀錄：兩個考試範圍不合併', async () => 
   const issue = guard.issues()[0];
   assert.equal(issue.kind, 'both');
   assert.equal(await guard.merge(issue), false);
+  assert.deepEqual(f.moves, []);
+});
+
+void test('0.7.1 L2 R1-1 家長自己的「紀錄/錯誤」卡組資料夾不算第二個紀錄，合併也不把家長的卡組搬進紀錄', async () => {
+  const own = `${R}/數學/紀錄/錯誤/粗心.md`;
+  const f = fake({ ...VAULT, [own]: '- 能說明 X\n    - QX :: AX\n' });
+  const guard = started(f);
+  assert.deepEqual(guard.issues(), []);
+  assert.equal(guard.misplaced(own), false);
+  // 真的兩邊都有的時候，別處裡不像外掛寫的、原位也沒有同名的檔留在原處。
+  const g = twoRecords({ [`${R}/學業/紀錄/筆記.md`]: '- 能說明 Y\n    - QY :: AY\n' });
+  const guard2 = started(g);
+  assert.equal(await guard2.merge(guard2.issues()[0]), false);
+  assert.equal(g.memory.texts.get(`${R}/學業/紀錄/筆記.md`), '- 能說明 Y\n    - QY :: AY\n');
+  assert.equal(g.memory.texts.has(`${R}/紀錄/筆記.md`), false);
+  assert.ok(g.memory.texts.has(`${R}/紀錄/2026-10 iPhone-test.jsonl`), '其他的照樣搬');
+});
+
+void test('0.7.1 L2 R1-4 合併期間原位與別處的讀寫先等，合併完才放行', async () => {
+  const f = twoRecords();
+  const guard = started(f);
+  const issue = guard.issues()[0];
+  let open: () => void = () => {};
+  const gate = new Promise<void>(resolve => { open = resolve; });
+  const bytes = f.host.bytes.bind(f.host);
+  f.host.bytes = async path => { await gate; return bytes(path); };
+  const merging = guard.merge(issue);
+  await tick();
+  assert.ok(guard.pause(OWN_HOME), '這台的紀錄先等');
+  assert.ok(guard.pause(`${R}/學業/紀錄/x.jsonl`));
+  assert.equal(guard.pause(DECK), null, '卡組照常');
+  open();
+  assert.equal(await merging, true);
+  assert.equal(guard.pause(OWN_HOME), null);
+});
+
+void test('0.7.1 L2 R1-8 畫面上的舊提醒按「合併」：現在的判斷對不上就不做', async () => {
+  const f = twoRecords();
+  const guard = started(f);
+  assert.equal(await guard.merge({ kind: 'both', folder: `${R}/紀錄`, at: [`${R}/英文/紀錄`] }), false);
   assert.deepEqual(f.moves, []);
 });
