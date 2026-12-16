@@ -76,6 +76,7 @@ void test('§4 順序：今天到期的 → 還沒到期的（最容易忘的先
   ].sort().join('\n') + '\n';
   const h = await setup(t, { [DECK]: HEAD('2-1') + targets('x1', 'a1', 'a2', 'r1', 'd2', 'd1', 'd3', 'n1', 'n2', 'n3', 'n4', 'n5'), [PHONE]: log });
   const s = await h.open(h.round());
+  s.chooseRound(false);
   assert.equal(remaining(s.view()), '還剩 12 張');
   const order: string[] = [];
   while (s.view().kind === 'card') { order.push(card(s.view())); h.rate(s, 'good'); }
@@ -90,6 +91,7 @@ void test('§4 練全新的單元中途關掉再開：剛答對的排到新卡�
   h.rate(first, 'miss');
   first.close();
   const second = await h.open(h.round());
+  second.chooseRound(false);
   assert.equal(remaining(second.view()), '還剩 4 張');
   const order: string[] = [];
   while (second.view().kind === 'card') { order.push(card(second.view())); h.rate(second, 'good'); }
@@ -145,6 +147,7 @@ void test('§4 中途 ✕ 再按：新的一輪，上方回到總數，剛答過
   assert.equal(card(first.view()), 'b');
   first.close();
   const second = await h.open(h.round());
+  second.chooseRound(false);
   assert.equal(remaining(second.view()), '還剩 3 張');
   const order: string[] = [];
   while (second.view().kind === 'card') { order.push(card(second.view())); h.rate(second, 'good'); }
@@ -178,6 +181,72 @@ void test('§5 當日卡做完：入口那一科的進度跟著增加，單元�
   assert.equal(entryRow(h.state), '2/3');
   const units = h.state.catalog().terms[0].subjects[0].units;
   assert.deepEqual(units.map(unit => unit.today), [0, 1]);
+});
+
+void test('D-269 中途關掉再按全部卡：先問；接著做只出今天還沒答對的，數字從剩下的算', async t => {
+  const h = await setup(t, { [DECK]: HEAD('2-1') + targets('a', 'b', 'c', 'd') });
+  const first = await h.open(h.round());
+  assert.equal(first.view().kind, 'card', '今天還沒答過：不問，直接開始');
+  h.rate(first, 'good');
+  h.rate(first, 'miss');
+  first.close();
+  h.clock.now += 3_600_000;
+  const second = await h.open(h.round());
+  const ask = second.view();
+  assert.equal(ask.kind, 'done');
+  if (ask.kind !== 'done') throw Error();
+  assert.equal(ask.done.ask, true);
+  assert.equal(ask.done.title, '今天已經答對 1 張');
+  assert.deepEqual(ask.done.buttons.map(button => button.kind), ['resume', 'restart']);
+  assert.equal(h.state.history().reviews.length, 2, '問的時候不寫紀錄');
+  second.continueWith({ more: true });
+  assert.equal(second.view().kind, 'done', '還沒選之前不換範圍');
+  second.chooseRound(true);
+  assert.equal(remaining(second.view()), '還剩 3 張');
+  const order: string[] = [];
+  while (second.view().kind === 'card') { order.push(card(second.view())); h.rate(second, 'good'); }
+  assert.deepEqual(order, ['b', 'c', 'd'], 'a 今天答對過，不再出；b 答錯過，最先出');
+  const done = second.view();
+  assert.equal(done.kind === 'done' && done.done.title, '這個單元練完了！');
+});
+
+void test('D-269 今日卡答對的也算：早上做了一部分當日卡，晚上按全部卡接著做只出沒答對的；別台裝置答的也算', async t => {
+  const h = await setup(t, { [DECK]: HEAD('2-1') + targets('a', 'b', 'c'), [PHONE]: line('2026-10-24T08:00:00.000', 'c', 'good') + '\n' });
+  const morning = await h.open({ unit: UNIT });
+  h.rate(morning, 'good');
+  morning.close();
+  h.clock.now += 3_600_000;
+  const s = await h.open(h.round());
+  const ask = s.view();
+  assert.equal(ask.kind === 'done' && ask.done.title, '今天已經答對 2 張');
+  s.chooseRound(true);
+  assert.equal(remaining(s.view()), '還剩 1 張');
+  assert.equal(card(s.view()), 'b');
+});
+
+void test('D-269 從頭練一輪：從現在算，今天答對過的也再出；全部都答對過時不問', async t => {
+  const h = await setup(t, { [DECK]: HEAD('2-1') + targets('a', 'b') });
+  const first = await h.open(h.round());
+  h.rate(first, 'good');
+  first.close();
+  const second = await h.open(h.round());
+  second.chooseRound(false);
+  assert.equal(remaining(second.view()), '還剩 2 張');
+  while (second.view().kind === 'card') h.rate(second, 'good');
+  second.close();
+  const third = await h.open(h.round());
+  assert.equal(third.view().kind, 'card', '今天都答對過：不問，直接一輪');
+  assert.equal(remaining(third.view()), '還剩 2 張');
+});
+
+void test('D-269 跨過清晨 4 點：昨天答對的不算今天，不問', async t => {
+  const h = await setup(t, { [DECK]: HEAD('2-1') + targets('a', 'b') });
+  const first = await h.open(h.round());
+  h.rate(first, 'good');
+  first.close();
+  h.clock.now = Date.parse('2026-10-25T04:30:00.000+08:00');
+  const next = await h.open(h.round());
+  assert.equal(next.view().kind, 'card');
 });
 
 void test('§5 回看把記住了改成沒印象，剩餘數加一', async t => {
@@ -577,6 +646,7 @@ void test('§3 打字卡要 typed 是 right：評分是記住了但第 1 步不�
 void test('§3 這一輪有一筆別台裝置的作答：不顯示；這一輪之前的、錯題補強的不影響', async t => {
   const h = await setup(t, { [DECK]: HEAD('2-1') + targets('a', 'b'), [PHONE]: line('2026-10-24T08:00:00.000', 'a', 'good') + '\n' });
   const s = await h.open(h.round());
+  s.chooseRound(false);
   h.rate(s, 'good');
   h.state.answer({ lt: 'x', r: 'miss', src: 'mistake' });
   h.rate(s, 'good');

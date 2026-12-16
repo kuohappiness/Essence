@@ -8,10 +8,25 @@ export interface DoneView {
   /** 全部卡的「這輪第一次就答對」（D-189 第 2 點）；其他範圍與不顯示時沒有這一欄。 */
   score?: string;
   detail: string;
-  /** more：再複習一些（{ more: true }）；next：接著做那一科；again：等待畫面的「現在再試」；close：結束複習。 */
-  buttons: { kind: 'more' | 'next' | 'again' | 'close'; label: string; pick?: Pick }[];
+  /**
+   * more：再複習一些（{ more: true }）；next：接著做那一科；again：等待畫面的「現在再試」；resume、restart：全部卡開頭的接著做、從頭練一輪（D-269）；
+   * close：結束複習。
+   */
+  buttons: { kind: 'more' | 'next' | 'again' | 'resume' | 'restart' | 'close'; label: string; pick?: Pick }[];
   /** 等待畫面（D-266 第 2 點）：只剩剛答錯的那張，還沒到再出的時間。 */
   wait?: true;
+  /** 全部卡開頭的選擇（D-269）：下方的按鈕是「從頭練一輪」，不是結束複習。 */
+  ask?: true;
+}
+
+/** 全部卡開頭的選擇（D-269）：這個範圍今天已經答對 done 張（今日卡、全部卡、別台裝置都算），接著做只出剩下的。 */
+export function resumeView(done: number, total: number): DoneView {
+  return {
+    title: `今天已經答對 ${String(done)} 張`,
+    detail: `接著做只出剩下的 ${String(total - done)} 張；從頭練一輪是 ${String(total)} 張都再出一次`,
+    buttons: [{ kind: 'resume', label: '接著做' }, { kind: 'restart', label: '從頭練一輪' }],
+    ask: true,
+  };
 }
 
 /** 等待畫面（D-266 第 2 點）：只剩剛答錯的那張時不馬上重出，孩子選現在再試，或先去讀、回來到時間就出。 */

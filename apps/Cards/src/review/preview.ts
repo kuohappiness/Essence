@@ -159,6 +159,7 @@ export function createPreview(options: PreviewOptions): Session | null {
     toCurrent() {},
     continueWith() {},
     retryNow() {},
+    chooseRound() {},
     pause() {},
     resume() { notify(); return false; },
     close() { closed = true; listeners.clear(); },

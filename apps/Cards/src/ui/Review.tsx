@@ -381,7 +381,9 @@ export function Review(props: ReviewProps): React.JSX.Element {
     {view.kind === 'card' && view.card.feedback && session.feedback
       && <FeedbackRow view={view.card.feedback} change={feedback} openNote={openNote} disabled={animating} inert={covered} />}
     {bottom !== null && <div className="ec-actions" inert={covered}>
-      {view.kind === 'done' && <button type="button" className="ec-show" onClick={props.close}>{view.done.buttons.find(button => button.kind === 'close')?.label ?? '結束複習'}</button>}
+      {view.kind === 'done' && (view.done.ask
+        ? <button type="button" className="ec-show" onClick={() => { session.chooseRound(false); }}>{view.done.buttons.find(button => button.kind === 'restart')?.label}</button>
+        : <button type="button" className="ec-show" onClick={props.close}>{view.done.buttons.find(button => button.kind === 'close')?.label ?? '結束複習'}</button>)}
       {bottom}
     </div>}
     {reporting && view.kind === 'card' && <ReportMenu menuRef={menuEl} choose={choose} cancel={closeMenu} />}
@@ -405,10 +407,11 @@ function ReportMenu({ menuRef, choose, cancel }: { menuRef: React.RefObject<HTML
 function Done({ done, session, close }: { done: DoneView; session: Session; close: () => void }): React.JSX.Element {
   const primary = done.buttons.find(button => button.kind !== 'close');
   return <div className="ec-done">
-    <div className={'ec-done-mark' + (done.wait ? ' is-wait' : '')}><Icon type={done.wait ? 'book' : 'check'} /></div>
+    <div className={'ec-done-mark' + (done.wait || done.ask ? ' is-wait' : '')}><Icon type={done.wait ? 'book' : done.ask ? 'forward' : 'check'} /></div>
     <h2>{done.title}</h2>
     {done.score && <p className="ec-done-score">{done.score}</p>}
     <p className="ec-done-sub">{done.detail}</p>
+    {primary?.kind === 'resume' && <button type="button" className="ec-start" onClick={() => { session.chooseRound(true); }}>{primary.label}</button>}
     {primary?.kind === 'again' && <button type="button" className="ec-start" onClick={() => { session.retryNow(); }}>{primary.label}</button>}
     {primary?.pick && <button type="button" className="ec-start" onClick={() => { session.continueWith(primary.pick ?? { more: true }); }}>{primary.label}</button>}
     {!primary && <span className="ec-done-hint" onClick={close} />}

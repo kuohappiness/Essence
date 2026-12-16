@@ -437,6 +437,8 @@ async function borrowAgain(t: Parameters<typeof setup>[0], third: 'near' | 'good
   // borrow（沒印象）到時間了，lendxx（再選才對）與 third0 還在等：只出 borrow。
   h.clock.now += 2 * 60_000;
   const again = await h.open(which);
+  // 全部卡今天已經答對 third0 時先問（D-269）：接著做，和同一輪相同。
+  again.chooseRound(true);
   assert.deepEqual([ltsOnScreen(again), view(again).card.early], [['borrow'], false]);
   fill(h, again, () => null);
   check(h, again);
