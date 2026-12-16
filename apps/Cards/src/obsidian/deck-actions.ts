@@ -131,6 +131,8 @@ export function wireDeckActions(host: DeckActionsHost): { refresh: () => void } 
     }
   });
 
+  /** 正在讀確認那一版的卡組。 */
+  const asking = new Set<string>();
   /** 全部卡的目標：只有啟用的卡組、可出的目標；草稿、暫停、轉錄稿、一般筆記是空的（§6）。 */
   const targetsOf = (path: string): readonly string[] => alive ? host.state()?.deckTargets(path) ?? [] : [];
   /** 預覽：開關打開，而且是讀得懂的卡組；草稿、暫停也可以（§7）。需要新版的不在 state.decks() 裡，不能照舊的讀法顯示。 */
@@ -152,11 +154,20 @@ export function wireDeckActions(host: DeckActionsHost): { refresh: () => void } 
    */
   async function askActivate(view: MarkdownView, path: string): Promise<void> {
     const state = host.state();
-    if (!alive || !state || !host.activate) return;
+    if (!alive || !state || !host.activate || asking.has(path)) return;
     const activate = host.activate;
-    const file = view.getMode() === 'source' ? null : app.vault.getFileByPath(path);
-    // 確認視窗顯示的就是這一版：寫入當下不同就不寫（D-226 第 5 點）。
-    const shown = file ? await app.vault.read(file) : view.editor.getValue();
+    // 讀磁碟的期間連按：只開一個確認視窗（L2 R3-6）。
+    asking.add(path);
+    let shown: string;
+    try {
+      if (view.getMode() === 'source') shown = view.editor.getValue();
+      else {
+        const file = app.vault.getFileByPath(path);
+        // 找不到檔就不拿隱藏編輯器的舊字當確認的那一版（L2 R3-5）。
+        if (!file) { host.notify('找不到這一篇，狀態沒有改'); return; }
+        shown = await app.vault.read(file);
+      }
+    } finally { asking.delete(path); }
     if (!alive) return;
     new ActivateModal(app, activationText(state, path, shown), modals, () => {
       if (!alive) return;

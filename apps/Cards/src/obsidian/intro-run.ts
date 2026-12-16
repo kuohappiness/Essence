@@ -6,7 +6,6 @@ import type { Target } from '../core/deck/index.ts';
 import type { AddResult, EditorHandle, ExistingRequest, ExistingResult, State, WriteBlock } from '../state/index.ts';
 import { resolveSource } from '../ui/sources.ts';
 import type { AddRequest } from './intro-add.ts';
-import { followDisk } from './open-views.ts';
 import { editorOf } from './save.ts';
 
 // 引言框的「加入」按下去之後（tasks/ai-cards-add.md §2、§4）：「全部加入」先問、確認到寫入之間變了重新問；交給 state 寫；做完一則通知。
@@ -143,24 +142,13 @@ export function createIntroRunner(host: IntroRunHost): { busy(path: string): boo
     const file = app.vault.getFileByPath(path);
     return file ? app.vault.read(file) : null;
   };
-  /** 磁碟上現在的全文；沒有這個檔是 null。 */
-  const disk = async (path: string): Promise<string | null> => {
-    const file = app.vault.getFileByPath(path);
-    return file ? app.vault.read(file) : null;
-  };
-  /** 寫過了：開著這一篇的分頁跟上磁碟（tasks/moved-records.md §6，open-views.ts）。 */
-  const follow = (path: string, before: string | null, result: { kind: string }): Promise<void> =>
-    result.kind === 'blocked' || result.kind === 'changed' || result.kind === 'nothing' ? Promise.resolve() : followDisk(app, new Map([[path, before]]), error => { host.onError(error, path); });
   const ask = (text: string): Promise<boolean> => new Promise(resolve => { new ConfirmModal(app, text, modals, resolve).open(); });
 
   /** 寫一次：開著的筆記先確認編輯器的字都存進去了，走編輯器；沒開著的走檔案。 */
   async function write(state: State, path: string, refs: readonly ItemRef[], still: (text: string) => boolean): Promise<AddResult | 'unsaved'> {
     const open = editingView(path);
-    const before = await disk(path);
-    if (open?.file && before !== null && !sameText(open.editor.getValue(), before)) return 'unsaved';
-    const result = await state.addCandidates(path, refs, editing(path), still);
-    await follow(path, before, result);
-    return result;
+    if (open?.file && !sameText(open.editor.getValue(), await app.vault.read(open.file))) return 'unsaved';
+    return state.addCandidates(path, refs, editing(path), still);
   }
 
   async function candidates(state: State, request: AddRequest): Promise<AddResult | 'unsaved' | null> {
@@ -187,20 +175,17 @@ export function createIntroRunner(host: IntroRunHost): { busy(path: string): boo
   /** 加進已有的寫一次：連結照 Obsidian 的解析，出處的教材端點照兩篇各自的材料（§3-2、§3-3）。 */
   async function writeExisting(state: State, path: string, refs: readonly ItemRef[], still: (text: string) => boolean, destStill?: ExistingRequest['destStill']): Promise<ExistingResult | 'unsaved'> {
     const open = editingView(path);
-    const before = await disk(path);
-    if (open?.file && before !== null && !sameText(open.editor.getValue(), before)) return 'unsaved';
+    if (open?.file && !sameText(open.editor.getValue(), await app.vault.read(open.file))) return 'unsaved';
     const materials = (deck: string): readonly string[] => state.decks().find(each => each.path === deck)?.deck.props.materials ?? [];
     const endpoint = (dest: string): Endpoint => (link, side) => {
       const deck = side === 'source' ? path : dest;
       return resolveSource(app, deck, materials(deck), link, (term, code) => state.unitMaterials(deck, term, code));
     };
-    const result = await state.addExisting({
+    return state.addExisting({
       source: path, refs, still, destStill, endpoint,
       editorOf: editing,
       resolve: (link, from) => app.metadataCache.getFirstLinkpathDest(link.split('#')[0], from)?.path ?? null,
     });
-    await follow(path, before, result);
-    return result;
   }
   /** 這個 ID 現在的目的地（state 的索引）。 */
   function destOf(state: State, id: string | null): Dest | null {

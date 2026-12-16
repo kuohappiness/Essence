@@ -221,7 +221,11 @@ export default class EssenceCardsPlugin extends Plugin {
       start: pick => { this.startReview(pick); },
       preview: session => { this.startPreview(session); },
       notify: message => { new Notice(message); },
-      activate: Platform.isDesktopApp ? (path, confirmed) => this.state ? activateDeck(this.app, this.state, path, confirmed, error => { this.fail('write', error, path); }) : Promise.resolve(null) : undefined,
+      activate: Platform.isDesktopApp ? (path, confirmed) => this.state ? activateDeck(this.app, this.state, path, confirmed, error => { this.fail('write', error, path); }, {
+        // 啟用之後被存回草稿時提醒（tasks/moved-records.md §6）；停用外掛時取消。
+        wait: (ms, check) => { const id = window.setTimeout(() => { if (!this.unloaded) check(); }, ms); this.register(() => { window.clearTimeout(id); }); },
+        tell: message => { if (!this.unloaded) new Notice(message, 0); },
+      }) : Promise.resolve(null) : undefined,
       // 預覽的回饋（D-246、syntax.md §11）：一次預覽一份，上限照一次預覽算；寫不進去的記進錯誤紀錄（where: feedback）。
       feedback: (path, text) => previewSink(createFeedbackLog({ files, device: this.device, build: BUILD, failed: (error, file) => { this.fail('feedback', error, file); } }), path, text),
     });
