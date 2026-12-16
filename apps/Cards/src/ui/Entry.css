@@ -50,9 +50,10 @@
 
 /* 提醒一區（D-163 第 5 點）：只在電腦、有事才出現 */
 .ec-rem { margin-top: 30px; }
-.ec-rem h2 { margin: 0 0 4px; font-size: var(--ec-size-small); font-weight: 600; color: var(--ec-muted); letter-spacing: .06em; }
-.ec-rem-row { margin: 0; padding: 12px 0; border-top: 1px solid var(--ec-line); font-size: 14px; line-height: 1.55; }
-.ec-rem-row:last-child { border-bottom: 1px solid var(--ec-line); }
+.ec-rem h2 { margin: 0 0 4px; padding-bottom: 6px; border-bottom: 1px solid var(--ec-line); font-size: var(--ec-size-small); font-weight: 600; color: var(--ec-muted); letter-spacing: .06em; }
+/* 各項之間不用分隔線，只用間距分；標題下留一條（使用者 2026-12-15 iPhone 實測時提的，tasks/moved-records.md §4）。 */
+.ec-rem-row { margin: 0; padding: 10px 0 0; font-size: 14px; line-height: 1.55; }
+.ec-rem-row + .ec-rem-row { margin-top: 10px; }
 .ec-app .ec-rem-go { display: flex; align-items: center; justify-content: space-between; width: 100%; height: auto; padding: 0; border: 0; border-radius: 0; background: none; font-size: 14px; text-align: left; }
 .ec-app .ec-rem-go:hover, .ec-app .ec-rem-go:focus { background: none; }
 .ec-app .ec-rem-go svg { flex: none; color: var(--ec-muted); transition: transform .2s ease; }
@@ -61,7 +62,7 @@
 .ec-rem-paths li + li { margin-top: 4px; }
 /* 搬錯位置的系統資料夾（tasks/system-folder-guard.md §2-4）：一段說明，底下一顆按鈕 */
 .ec-rem-row > .ec-rem-text { margin: 0; overflow-wrap: anywhere; }
-.ec-app .ec-rem-act { margin-top: 8px; min-height: 30px; height: auto; padding: 0 14px; border: 1px solid var(--ec-line); border-radius: 999px; background: none; font-size: var(--ec-size-small); }
+.ec-app .ec-rem-act { margin-top: 6px; min-height: 30px; height: auto; padding: 0 14px; border: 1px solid var(--ec-line); border-radius: 999px; background: none; font-size: var(--ec-size-small); }
 /* 加深的提醒（tasks/ai-cards-deepen.md §4-2）：一篇一行，兩顆按鈕並排，說明在字的下面 */
 .ec-app .ec-rem-act + .ec-rem-act { margin-left: 8px; }
 .ec-rem-note { display: block; color: var(--ec-muted); font-size: var(--ec-size-small); }

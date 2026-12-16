@@ -1,4 +1,4 @@
-import { folderIssues, folderLabel, guardedMoves, isDeckPath, misplacedFolders, presentFolders } from '../core/deck/index.ts';
+import { folderIssues, folderLabel, guardedMoves, isDeckPath, mergeable, misplacedFolders, presentFolders, recordFile } from '../core/deck/index.ts';
 import type { FolderIssue } from '../core/deck/index.ts';
 import type { Files } from '../core/files.ts';
 
@@ -33,6 +33,12 @@ export interface GuardHost {
   intact(folder: FolderRef): Promise<boolean>;
   /** 把資料夾本身搬到 to（fileManager.renameFile：和檔案列拖動同一條路，連結跟著改）。不照路徑找：同一個位置換了資料夾也不會搬錯。 */
   move(folder: FolderRef, to: string): Promise<void>;
+  /** 搬一個檔到 to（fileManager.renameFile，連結跟著改）：to 的上一層沒有就先建；to 已經有東西就失敗（合併，tasks/moved-records.md §3）。 */
+  moveFile(path: string, to: string): Promise<void>;
+  /** 一個檔的內容；讀不到是 null（合併比對兩邊是不是一樣）。 */
+  bytes(path: string): Promise<Uint8Array | null>;
+  /** 把檔丟進垃圾桶（fileManager.trashFile，照 Obsidian 的刪除設定；合併時兩邊內容一樣的那一份）。 */
+  trash(path: string): Promise<void>;
   notify(message: string): void;
   /** 交給錯誤紀錄（D-155）。 */
   fail(error: unknown): void;
@@ -60,6 +66,12 @@ export interface FolderGuard {
   issues(): readonly FolderIssue[];
   /** 提醒的「搬回原位」按鈕（§5 第 1 題）：只有找到一個位置的那一種。 */
   moveBack(issue: FolderIssue): Promise<boolean>;
+  /**
+   * 提醒的「合併」（tasks/moved-records.md §3）：紀錄（或它底下的子資料夾）原位和別處都有、別處只有一個時，把別處的檔搬進原位。
+   * 原位沒有的直接搬；同名、內容一樣的把別處那份丟進垃圾桶；同名、內容不同的改成衝突副本的名字（「 2」）搬進來，兩份都留，
+   * 紀錄的行由讀取合併（同一筆只算一次）。不拒絕：做不完的留在原處、通知家長，回 false。
+   */
+  merge(issue: FolderIssue): Promise<boolean>;
   /** 提醒的「不用了」：拿掉這台的記憶（§2-4）。 */
   dismiss(folder: string): void;
   /** 給 state 的檔案存取：搬回期間的通知先擋住、搬好了再送（§1-8）；搬錯位置的資料夾裡的檔不列、讀不到（§2-3）。 */
@@ -89,6 +101,10 @@ const RETRY_FOR = 10_000;
 const HOLD_LIMIT = 12_000;
 /** 搬回後看幾次 iCloud 留下的空資料夾（§1-5，搬回後幾毫秒）。 */
 const CLEANUP_AT = [3000, 6000, 10_000];
+/** 一次合併最多擋住讀寫多久（L2 R1-4）。 */
+const MERGE_LIMIT = 20_000;  // 比 state 判定讀取卡住的 30 秒短（L2 R2-5）
+/** 紀錄資料夾的原位。 */
+const DECK_ROOT_RECORDS = 'Essence Cards/紀錄';
 /** 收到檔案變動後等多久才重新判斷。 */
 const CHECK_DELAY = 500;
 
@@ -107,6 +123,17 @@ function locked(error: unknown): boolean {
 }
 
 const inside = (path: string, folder: string): boolean => path === folder || path.startsWith(folder + '/');
+/** 衝突副本的名字（iCloud 的寫法）：副檔名前加「 2」「 3」……，taken 的不用。 */
+function copyName(path: string, taken: (path: string) => boolean): string {
+  const slash = path.lastIndexOf('/') + 1;
+  const dot = path.lastIndexOf('.');
+  const [stem, ext] = dot > slash ? [path.slice(0, dot), path.slice(dot)] : [path, ''];
+  for (let n = 2; ; n++) {
+    const name = `${stem} ${String(n)}${ext}`;
+    if (!taken(name)) return name;
+  }
+}
+const sameBytes = (a: Uint8Array, b: Uint8Array): boolean => a.length === b.length && a.every((byte, i) => byte === b[i]);
 const parentOf = (path: string): string => path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
 /**
  * 系統資料夾的原位，而且底下的筆記本來就不是卡組（isDeckPath）：落在這裡的照那個資料夾的規則，不必排除（第四輪 F1c）。
@@ -156,6 +183,8 @@ export function createFolderGuard(host: GuardHost): FolderGuard {
   let stranded: Stray[] = [];
   /** 上一次算出來不當卡組的資料夾：只用來找出變了的，讓 state 重讀（判斷本身每次重算，hidden）。 */
   let excluded: string[] = [];
+  /** 正在合併的別處（tasks/moved-records.md §3）：搬到一半剩下的檔不一定還認得出是紀錄，合併完之前一律不當卡組。 */
+  let merging: string[] = [];
   let timer: ReturnType<typeof setTimeout> | null = null;
   let closed = false;
   /** layout ready 之後第一次 check() 才開始：之前 vault 的清單還不完整。 */
@@ -180,7 +209,7 @@ export function createFolderGuard(host: GuardHost): FolderGuard {
    * 不當卡組的位置：判斷出來的，加上沒搬回、還在 vault 裡的。落在某個系統資料夾原位的不算：那裡的檔照那個資料夾的規則（系統資料夾
    * 裡的 .md 本來就不是卡組），別台同步來的紀錄照樣讀得到（第四輪 F1c）；它之後再搬出去又會排除。
    */
-  const unite = (): string[] => [...new Set([...judged.map(each => each.at), ...stranded.flatMap(each => {
+  const unite = (): string[] => [...new Set([...judged.map(each => each.at), ...merging, ...stranded.flatMap(each => {
     const at = strayAt(each);
     return at === null || at === each.from || ownRules(at) ? [] : [at];
   })])];
@@ -210,6 +239,17 @@ export function createFolderGuard(host: GuardHost): FolderGuard {
   /** 不會拋錯（計時器、release、按鈕都會呼叫）：讀不到清單、存不了記憶時交給錯誤紀錄。 */
   function check(): void {
     try { judge(); } catch (error) { host.fail(error); }
+  }
+  /**
+   * 收到檔案變動、還沒判斷的，現在就判斷（tasks/moved-records.md §2-1）：state 讀、列、寫之前和問 misplaced、displaced 時都先叫。
+   * 只靠 CHECK_DELAY 的計時器時，「檔案」App 搬走的資料夾同步進來是新位置一個一個建、原位一個一個刪，刪除（state 不看）一直把計時器往後延，
+   * state 先把新位置的檔當卡組讀了（0.7.0 A8）。
+   */
+  function settle(): void {
+    if (timer === null) return;
+    clearTimeout(timer);
+    timer = null;
+    check();
   }
 
   function judge(): void {
@@ -396,7 +436,121 @@ export function createFolderGuard(host: GuardHost): FolderGuard {
     move.finish();
   }
 
+  /** 這個位置現在有沒有東西（Obsidian 的清單或磁碟上）。 */
+  const occupied = async (path: string): Promise<boolean> => host.known(path) !== null || await host.exists(path);
+
+  /** 合併的一個檔：回傳 'moved'、'dropped'（一樣、丟進垃圾桶）、'copied'（不同、改名搬進來）、'left'（讀不到，留在原處）。 */
+  async function mergeFile(path: string, to: string): Promise<'moved' | 'dropped' | 'copied' | 'left'> {
+    for (let tries = 0; tries < 3; tries++) {
+      if (!await occupied(to)) {
+        try {
+          await host.moveFile(path, to);
+          return 'moved';
+        } catch (error) {
+          // 剛好被別的程序建了（例如 state 寫這台的紀錄）：照同名的再來一次；不是的話交給外層。
+          if (!await occupied(to)) throw error;
+        }
+      }
+      const [mine, theirs] = await Promise.all([host.bytes(to), host.bytes(path)]);
+      if (mine === null || theirs === null) return 'left';
+      if (sameBytes(mine, theirs)) {
+        await host.trash(path);
+        return 'dropped';
+      }
+      const taken = new Set<string>();
+      for (let n = 0; n < 50; n++) {
+        const name = copyName(to, each => taken.has(each));
+        taken.add(name);
+        if (await occupied(name)) continue;
+        try {
+          await host.moveFile(path, name);
+          return 'copied';
+        } catch (error) {
+          if (!await occupied(name)) throw error;
+        }
+      }
+    }
+    return 'left';
+  }
+
+  /** 別處裡面的資料夾，由深到淺，空的就刪（非遞迴：有東西就失敗、不刪到內容）。 */
+  async function sweep(at: string, files: readonly string[]): Promise<void> {
+    const folders = new Set<string>([at]);
+    for (const path of files) for (let up = parentOf(path); up.length > at.length && inside(up, at); up = parentOf(up)) folders.add(up);
+    for (const folder of [...folders].sort((a, b) => b.split('/').length - a.split('/').length)) {
+      try {
+        if (await host.exists(folder) && await host.empty(folder)) await host.rmdir(folder);
+      } catch (error) { host.fail(error); }
+    }
+  }
+
   return {
+    async merge(issue) {
+      if (closed || !mergeable(issue) || issue.kind !== 'both') return false;
+      const at = issue.at[0];
+      // 畫面上的可能是舊的（L2 R1-8）：照現在的判斷再確認一次；正在搬回或合併時不做。
+      settle();
+      if (holds.length || merging.includes(at) || !current.some(each => each.kind === 'both' && each.folder === issue.folder && each.at.length === 1 && each.at[0] === at)) return false;
+      /**
+       * 合併期間原位與別處的讀寫都先等（L2 R1-4）：state 的紀錄、考試切面、錯誤紀錄不會在搬進來的同一個位置同時建檔。最多擋 MERGE_LIMIT，
+       * 到了就停在下一個檔之前、放行，剩下的請家長再按一次。
+       */
+      const move = hold(issue.folder, at, host.folder(at));
+      holds.push(move);
+      merging = [...merging, at];
+      let late = false;
+      const cancel = host.later(MERGE_LIMIT, () => { late = true; finish(); });
+      let finished = false;
+      function finish(): void {
+        if (finished) return;
+        finished = true;
+        const index = holds.indexOf(move);
+        if (index >= 0) holds.splice(index, 1);
+        const ready = held.filter(path => !holding(path));
+        held.splice(0, held.length, ...held.filter(holding));
+        for (const path of ready) emit(path);
+        move.finish();
+      }
+      try { refresh(); } catch (error) { host.fail(error); }
+      let left = 0;
+      /** 不是外掛的檔、原位也沒有同名的：不搬，留在原處（再按一次也一樣，L2 R2-4）。 */
+      let foreign = 0;
+      const records = DECK_ROOT_RECORDS;
+      /** 相對 `紀錄/` 的路徑：只搬外掛的檔，或原位有同名的（L2 R1-1：家長自己的卡組不搬進紀錄）。 */
+      const prefix = issue.folder === records ? '' : issue.folder.slice(records.length + 1) + '/';
+      try {
+        const files = host.files().filter(path => inside(path, at) && path !== at).sort();
+        for (const path of files) {
+          if (closed || late) { left++; continue; }
+          const to = issue.folder + path.slice(at.length);
+          if (!recordFile(prefix + path.slice(at.length + 1)) && host.known(to) === null) { foreign++; continue; }
+          try {
+            if (await mergeFile(path, to) === 'left') left++;
+          } catch (error) {
+            host.fail(error);
+            left++;
+          }
+        }
+        if (!left && !foreign) await sweep(at, files);
+      } catch (error) {
+        host.fail(error);
+        left++;
+      } finally {
+        cancel();
+        merging = merging.filter(each => each !== at);
+        finish();
+        // 剩下的檔照判斷：還認得出是紀錄的照樣不當卡組。
+        check();
+        try { refresh(); } catch (error) { host.fail(error); }
+      }
+      const label = folderLabel(issue.folder);
+      const notes = [
+        ...left ? [`有 ${String(left)} 個檔沒能合併，還在「${at}」裡，資料都還在，可以再按一次「合併」`] : [],
+        ...foreign ? [`「${at}」裡有 ${String(foreign)} 個不是外掛的檔，留在原處沒有搬`] : [],
+      ];
+      host.notify(notes.length ? `Essence Cards：「${label}」${notes.join('；')}` : `Essence Cards：已經把兩個「${label}」合併成一個，複習紀錄都在`);
+      return !left && !foreign;
+    },
     renamed(path, oldPath, folder, ref) {
       if (closed || !folder) return;
       try { follow(oldPath, path); } catch (error) { host.fail(error); }
@@ -415,6 +569,7 @@ export function createFolderGuard(host: GuardHost): FolderGuard {
       timer = setTimeout(() => { timer = null; check(); }, CHECK_DELAY);
     },
     check() { started = true; check(); },
+    // 不在這裡判斷（L2 R1-7）：React 畫面呼叫，判斷會叫 listener、寫這台的記憶。state 讀寫之前已經判斷過。
     issues: () => current,
     async moveBack(issue) {
       if (closed || issue.kind !== 'moved' || issue.at.length !== 1) return false;
@@ -441,23 +596,24 @@ export function createFolderGuard(host: GuardHost): FolderGuard {
     },
     // 搬回期間資料夾所在的暫時位置裡的檔也不當卡組：開在編輯器裡的範圍檔存檔、離開筆記都不補 ID（F1）。回到原位、落在系統資料夾
     // 原位的不算。
-    misplaced: path => hidden(path) || holds.some(each => {
+    misplaced: path => { settle(); return hidden(path) || holds.some(each => {
       const at = placeOf(each);
       return at !== null && at !== each.from && !ownRules(at) && inside(path, at);
-    }),
+    }); },
     // 沒搬回的先記下（release 在放行之前），所以等完搬回的讀寫問這裡一定問得到。沒搬回的只記在記憶體：重開之後搬到 Essence Cards 外面的
     // 找不到位置，判斷是 missing，也算不在原位（R4-1），家長放回去或按「不用了」就解除。
-    displaced: path => current.some(issue => issue.kind === 'missing' && inside(path, issue.folder)) || judged.some(each => inside(path, each.from)) || stranded.some(each => {
+    displaced: path => { settle(); return current.some(issue => issue.kind === 'missing' && inside(path, issue.folder)) || judged.some(each => inside(path, each.from)) || stranded.some(each => {
       const at = strayAt(each);
       return at !== null && at !== each.from && inside(path, each.from);
-    }),
+    }); },
     wrap(files) {
       // 搬回期間原位與暫時位置的讀寫都先等（when），寫入的門檻在 modify 的回呼裡會再看一次（writes.ts）。
       // 這一層之下的 obsidian/files.ts 排隊之後、真正碰檔案之前，再用 pause 問一次。
       return {
-        list: folder => when(onFolder(folder), async () => (await files.list(folder)).filter(path => !hidden(path))),
-        read: path => when(onPath(path), () => hidden(path) ? Promise.resolve(null) : files.read(path)),
-        readBytes: path => when(onPath(path), () => hidden(path) ? Promise.resolve(null) : files.readBytes(path)),
+        // 列完再判斷一次：列的期間才到的變動也算進去。
+        list: folder => when(onFolder(folder), async () => { settle(); const found = await files.list(folder); settle(); return found.filter(path => !hidden(path)); }),
+        read: path => when(onPath(path), () => { settle(); return hidden(path) ? Promise.resolve(null) : files.read(path); }),
+        readBytes: path => when(onPath(path), () => { settle(); return hidden(path) ? Promise.resolve(null) : files.readBytes(path); }),
         modify: (path, edit) => when(onPath(path), () => files.modify(path, edit)),
         append: (path, line) => when(onPath(path), () => files.append(path, line)),
         replace: (path, check, bytes) => when(onPath(path), () => files.replace(path, check, bytes)),

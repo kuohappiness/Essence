@@ -221,7 +221,11 @@ export default class EssenceCardsPlugin extends Plugin {
       start: pick => { this.startReview(pick); },
       preview: session => { this.startPreview(session); },
       notify: message => { new Notice(message); },
-      activate: Platform.isDesktopApp ? (path, confirmed) => this.state ? activateDeck(this.app, this.state, path, confirmed, error => { this.fail('write', error, path); }) : Promise.resolve(null) : undefined,
+      activate: Platform.isDesktopApp ? (path, confirmed) => this.state ? activateDeck(this.app, this.state, path, confirmed, error => { this.fail('write', error, path); }, {
+        // 啟用之後被存回草稿時提醒（tasks/moved-records.md §6）；停用外掛時取消。
+        wait: (ms, check) => { const id = window.setTimeout(() => { if (!this.unloaded) check(); }, ms); this.register(() => { window.clearTimeout(id); }); },
+        tell: message => { if (!this.unloaded) new Notice(message, 0); },
+      }) : Promise.resolve(null) : undefined,
       // 預覽的回饋（D-246、syntax.md §11）：一次預覽一份，上限照一次預覽算；寫不進去的記進錯誤紀錄（where: feedback）。
       feedback: (path, text) => previewSink(createFeedbackLog({ files, device: this.device, build: BUILD, failed: (error, file) => { this.fail('feedback', error, file); } }), path, text),
     });
@@ -429,6 +433,7 @@ export default class EssenceCardsPlugin extends Plugin {
       folders: {
         issues: () => this.guard?.issues() ?? [],
         moveBack: issue => this.guard?.moveBack(issue) ?? Promise.resolve(false),
+        merge: issue => this.guard?.merge(issue) ?? Promise.resolve(false),
         dismiss: folder => { this.guard?.dismiss(folder); },
       },
       deepen: this.deepen ? { rows: () => this.deepen?.rows() ?? [], act: (row, action) => { void this.deepenAct(row, action); } } : null,
@@ -722,7 +727,7 @@ export default class EssenceCardsPlugin extends Plugin {
         ? async path => { await (await import('./desktop/index.ts')).removeEmptyFolder(adapter.getBasePath(), path); }
         : undefined,
     });
-    guard.onChange(() => { this.updateReminders(); this.entry?.refresh(); });
+    guard.onChange(() => { this.state?.recheck(); this.updateReminders(); this.entry?.refresh(); });
     guard.check();
     // 設定檔新增、修改、刪除、改名（舊或新路徑）：別台同步來的或手動改的，重讀（tasks/settings-vault-file.md §2）。自己寫的也會通知，多讀一次無妨。
     // vault 監看不了時，state 的監看是同一個 vault.on，也會失敗並記成 init（tasks/error-log.md §2-3）：這裡不再記一次、不擋住啟動；

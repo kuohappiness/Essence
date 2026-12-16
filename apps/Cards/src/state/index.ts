@@ -1,7 +1,7 @@
 import type { Files } from '../core/files.ts';
 import { isDeckPath, isOutside, parseDeck, setDeckStatus as setStatusLine } from '../core/deck/index.ts';
 import type { Deck, Target } from '../core/deck/index.ts';
-import { buildIndex, deckInScope, editScope, newScopeText, paintCatalog, parseScope, scopeCheck, scopeDate, scopeDay, scopePeriod, scopeUnitKeys, targetsInScope } from '../core/catalog/index.ts';
+import { buildIndex, deckInScope, editScope, SNAPSHOT_FOLDER, newScopeText, paintCatalog, parseScope, scopeCheck, scopeDate, scopeDay, scopePeriod, scopeUnitKeys, targetsInScope } from '../core/catalog/index.ts';
 import type { Catalog, CatalogIndex, QuizInput, QuizResolved, QuizRow, ScopeCheck, ScopeFile, ScopePeriod, ScopeUnit } from '../core/catalog/index.ts';
 export type { Catalog, QuizInput, QuizProblem, QuizRef, QuizResolved, QuizRow, ScopeCheck, ScopeFile, ScopePeriod, ScopeUnit, TermView, UnitProblem, UnitView } from '../core/catalog/index.ts';
 export type { DuplicateId, DuplicateTarget } from '../core/study/index.ts';
@@ -191,6 +191,11 @@ export interface State {
    * 要再存一次或再離開一次（和 D-134 已列的「一直開著、忘記存檔」同一類）。
    */
   unread(): readonly string[];
+  /**
+   * 系統資料夾的判斷變了（FolderGuard.onChange，L2 R1-6）：紀錄回到原位時，等過的版本行、觀察與考試切面現在就比，不等下一個檔案變動。
+   * 讀不到、還沒載入時照各自的條件不做。
+   */
+  recheck(): void;
   /** 讀得懂的卡組；需要新版的（blocked().decks）不在裡面。 */
   decks(): readonly DeckEntry[];
   history(): History;
@@ -518,6 +523,11 @@ export function createState(options: StateOptions): State {
     history = appendLine(history, queued.line);
     return queued;
   }
+  /**
+   * 紀錄資料夾不在原位（FolderGuard.displaced，tasks/moved-records.md §2-3）：手上的紀錄不是全部，版本行與狀態、設定的觀察都先不比、不寫，
+   * 免得在原位另建一個紀錄、把搬走的那邊已經有的值再寫一次（0.7.0 A8 的 12 行）。紀錄回來時讀完那一批會再比。作答照寫，不丟。
+   */
+  const logsAway = (): boolean => options.displaced?.(LOG_FOLDER + '/_.jsonl') ?? false;
   /** 這台的版本行（version().own）。 */
   let appState: 'waiting' | 'same' | 'queued' | 'written' | null = options.build === undefined ? null : 'waiting';
   /**
@@ -526,6 +536,7 @@ export function createState(options: StateOptions): State {
    * 那段期間的作答後面（Codex 格式查核 R2）。
    */
   function checkApp(): void {
+    if (logsAway()) return;
     if (appState !== 'waiting' || options.build === undefined || life.closed || [...unread].some(own)) return;
     const reports = lastVersions([...sources].filter(([path]) => own(path)).map(([path, text]) => ({ path, text })), version);
     const at = (report: VersionReport): number => parseTime(report.t)?.at ?? -Infinity;
@@ -564,6 +575,7 @@ export function createState(options: StateOptions): State {
   }
   /** 偵測的唯一出口（§1）：第一次載入、每一批讀完的收尾、自己寫回被採用時都比一次。有讀不到的、紀錄不完整時不比，補齊後一定再比。 */
   function observe(): void {
+    if (logsAway()) return;
     if (life.closed || unread.size || history.incomplete) return;
     observer.compare(observations());
   }
@@ -713,6 +725,8 @@ export function createState(options: StateOptions): State {
   const unitList = (): ScopeUnit[] => catalogIndex().units.map(({ term, subject, code }) => ({ term: term ?? '', subject: subject ?? '', code: code ?? '' }));
   /** 這一刻該留下的考試切面（tasks/record-gaps.md §2）；條件都在這裡，等待之後再算一次，結果不同就不寫。紀錄檔讀不到不擋，切面用不到紀錄。 */
   function snapshotPlan(): SnapshotPlan | null {
+    // 紀錄或考試切面不在原位時不在原位另建考試切面（L2 R1-2、R2-7）：回來讀完那一批會再查。
+    if (options.displaced?.(SNAPSHOT_FOLDER + '/_.jsonl')) return null;
     if (!life.loaded || life.closed || !exam.settled() || exam.unread.size || [...unread].some(path => !isLogPath(path))) return null;
     const at = now(), day = dayOf(at, offsetOf(at));
     const { chosen, usable } = selection(day);
@@ -1180,6 +1194,13 @@ export function createState(options: StateOptions): State {
       return loading;
     },
     unread: () => [...new Set([...unread, ...exam.unread, ...quiz.unread])].sort(),
+    recheck() {
+      // 還有沒讀完的（紀錄剛回來、通知剛放行）：交給那一批的收尾去比，現在比會以為這台還沒寫過（L2 R2-1）。
+      if (!life.loaded || life.closed || reads.waiting()) return;
+      checkApp();
+      observe();
+      snapshots.check();
+    },
     addLocked: path => addLocks.has(path),
     deckStatus(path) {
       if (!life.loaded) return { missing: 0, issues: [], malformed: [] };

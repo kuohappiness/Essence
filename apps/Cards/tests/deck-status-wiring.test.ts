@@ -31,7 +31,7 @@ const TIPS = {
 type Result = { kind: string; reason?: string; error?: unknown };
 interface Module {
   changeDeckStatus: (app: unknown, state: unknown, path: string, value: string, onError: (error: unknown) => void) => Promise<string | null>;
-  activateDeck: (app: unknown, state: unknown, path: string, confirmed: string, onError: (error: unknown) => void) => Promise<string | null>;
+  activateDeck: (app: unknown, state: unknown, path: string, confirmed: string, onError: (error: unknown) => void, later?: { wait: (ms: number, check: () => void) => void; tell: (message: string) => void }) => Promise<string | null>;
 }
 interface Fake { stub: ObsidianStub; module: Module; run: (result?: Result) => Promise<string | null>; calls: { path: string; value: string; editor: { path: string; text(): string | null } | null }[]; errors: unknown[] }
 
@@ -163,4 +163,55 @@ void test('不會 reject：讀不到磁碟也是提示加錯誤紀錄，不寫',
   assert.equal(await changeDeckStatus(stub.app, { setDeckStatus() { called = true; return Promise.resolve({ kind: 'done' }); } }, DECK, '暫停', error => { errors.push(error); }), TIPS.failed);
   assert.equal(called, false);
   assert.equal(errors.length, 1);
+});
+
+// ---- 0.7.1：啟用之後被開著的分頁存回「草稿」（2026-12-16 重做社會卡，tasks/moved-records.md §6） ----
+
+const DRAFT = TEXT.replace('啟用', '草稿');
+/** state 直接改磁碟上的檔（啟用一律走檔案）。 */
+const writesDisk = (h: Fake, next: string) => (): Promise<Result> => { h.stub.texts.set(DECK, next); return Promise.resolve({ kind: 'done' }); };
+function later() {
+  const checks: (() => void)[] = [], told: string[] = [];
+  return { checks, told, wait: (_ms: number, check: () => void) => { checks.push(check); }, tell: (message: string) => { told.push(message); } };
+}
+const REVERTED = '這一篇剛啟用，又被 Obsidian 存回「草稿」了。請關掉這篇的分頁，從左邊的檔案列表重新打開，再按一次「啟用」';
+const flushAll = async (): Promise<void> => { for (let i = 0; i < 5; i++) await new Promise(resolve => { setImmediate(resolve); }); };
+
+void test('0.7.1 啟用寫成了、幾秒後又是草稿：提醒家長、記進錯誤紀錄；還是啟用就什麼都不說', async () => {
+  for (const reverted of [true, false]) {
+    const h = setup();
+    h.stub.texts.set(DECK, DRAFT);
+    const l = later(), errors: unknown[] = [];
+    assert.equal(await h.module.activateDeck(h.stub.app, { activateDraft: writesDisk(h, TEXT) }, DECK, DRAFT, error => { errors.push(error); }, l), null);
+    assert.equal(l.checks.length, 1);
+    if (reverted) h.stub.texts.set(DECK, DRAFT);
+    l.checks[0]();
+    await flushAll();
+    assert.deepEqual(l.told, reverted ? [REVERTED] : []);
+    assert.equal(errors.length, reverted ? 1 : 0);
+  }
+});
+
+void test('0.7.1 沒寫成（改過了）不排檢查', async () => {
+  const h = setup();
+  h.stub.texts.set(DECK, DRAFT);
+  const l = later();
+  const changed = (): Promise<Result> => Promise.resolve({ kind: 'changed' });
+  assert.equal(await h.module.activateDeck(h.stub.app, { activateDraft: changed }, DECK, DRAFT, () => {}, l), TIPS.changed);
+  assert.deepEqual(l.checks, []);
+});
+
+void test('0.7.1 L2 R3-2 檔案是 CRLF、編輯模式的分頁只差換行：先讓分頁存一次再寫；完全相同不存', async () => {
+  for (const crlf of [true, false]) {
+    const h = setup();
+    h.stub.texts.set(DECK, crlf ? DRAFT.replace(/\n/g, '\r\n') : DRAFT);
+    openTab(h, DRAFT, 'source');
+    const order: string[] = [];
+    const view = h.stub.leaves[0].view as { saves: number; save(): Promise<void> };
+    const save = view.save.bind(view);
+    view.save = () => { order.push('save'); return save(); };
+    const activateDraft = (): Promise<Result> => { order.push('write'); return Promise.resolve({ kind: 'done' }); };
+    assert.equal(await h.module.activateDeck(h.stub.app, { activateDraft }, DECK, DRAFT, () => {}), null);
+    assert.deepEqual(order, crlf ? ['save', 'write'] : ['write']);
+  }
 });

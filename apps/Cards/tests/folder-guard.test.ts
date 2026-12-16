@@ -140,6 +140,15 @@ function fake(initial: Record<string, string> = VAULT, seen?: string[]): Fake {
       if (residue.on) disk.add(from);
       return Promise.resolve();
     },
+    moveFile(path, to) {
+      if (!memory.texts.has(path)) return Promise.reject(Error('找不到檔案：' + path));
+      if (memory.texts.has(to) || has(to)) return Promise.reject(Error('Destination file already exists!'));
+      moves.push(path + ' → ' + to);
+      memory.rename(path, to);
+      return Promise.resolve();
+    },
+    bytes: path => Promise.resolve(memory.texts.has(path) ? new TextEncoder().encode(memory.texts.get(path)) : null),
+    trash(path) { removed.push(path); memory.remove(path); return Promise.resolve(); },
     notify: message => { notices.push(message); },
     fail: error => { failures.push(error); },
     load: () => saved,
@@ -1292,4 +1301,198 @@ void test('紀錄/考試切面 搬動或改名會搬回（tasks/record-gaps.md �
   await f.run();
   assert.equal(f.memory.texts.get(path), 'x\n');
   assert.deepEqual(f.moves, [`${R}/英文/切面 → ${R}/紀錄/考試切面`]);
+});
+
+// ---- 0.7.1：「檔案」App 把 紀錄/ 搬進別的資料夾（Cards backlog「修：搬走的 `紀錄/` 被當成卡組讀」，tasks/moved-records.md） ----
+
+const SNAP_MD = `${R}/紀錄/AI 輸出/2026-12-01 國二上英文 L3.md`;
+const OWN_HOME = `${R}/紀錄/2026-10 PC-test.jsonl`;
+
+/**
+ * iCloud 同步到電腦的樣子：Obsidian 以外搬的，看到的是新位置一個一個建、原位一個一個刪，交錯著來；每個事件都叫一次 changed()
+ * （folder-host.ts 的 create、delete）。between 是每個事件之間等多久（毫秒）。
+ */
+async function syncMove(f: Fake, guard: FolderGuard, from: string, to: string, between: number, deleteFirst = false): Promise<void> {
+  // 子資料夾裡的先到（倒過來排：錯誤/、AI 輸出/ 在紀錄檔之前）：新位置還沒有紀錄檔時就有 AI 輸出。
+  const paths = [...f.memory.texts.keys()].filter(p => p.startsWith(from + '/')).sort().reverse();
+  const wait = (): Promise<void> => new Promise(resolve => { setTimeout(resolve, between); });
+  for (const path of paths) {
+    const text = f.memory.texts.get(path) ?? '';
+    const steps = [() => { f.memory.write(to + path.slice(from.length), text); }, () => { f.memory.remove(path); }];
+    for (const step of deleteFirst ? steps.reverse() : steps) {
+      step();
+      guard.changed();
+      await wait();
+    }
+  }
+}
+
+for (const deleteFirst of [false, true]) void test(`0.7.1 「檔案」App 搬走紀錄、同步陸續到（${deleteFirst ? '先刪' : '先建'}）：先到的 AI 輸出不當卡組，原位不另建紀錄`, async (t: TestContext) => {
+  const f = fake({ ...VAULT, [SNAP_MD]: '- 能說明 S ^s2m4p6\n    - QS :: AS\n', [SNAP_MD.replace('L3', 'L4')]: '- 能說明 T ^t2m4p6\n    - QT :: AT\n' });
+  const guard = started(f);
+  t.after(() => { guard.close(); });
+  const state = createState({ files: guard.wrap(f.files), skip: path => guard.misplaced(path), displaced: path => guard.displaced(path), device: 'PC-test', delay: 1, fillIds: true, random: () => 0,
+    now: () => Date.parse('2026-10-24T19:00:00.000+08:00'), offset: () => 480 });
+  t.after(() => state.close());
+  await state.ready();
+  await state.flush();
+  const before = new Map([...f.memory.texts].filter(([path]) => path.startsWith(`${R}/紀錄/`)));
+  assert.ok(before.has(OWN_HOME), '先寫好這台的基準');
+  // 刪除一直來，防呆的計時器一直往後延（A8 的推測）：事件間隔 40 ms，遠小於 500 ms。
+  await syncMove(f, guard, `${R}/紀錄`, `${R}/學業/紀錄`, 40, deleteFirst);
+  await state.flush();
+  await new Promise(resolve => { setTimeout(resolve, 700); });
+  await state.flush();
+  const moved = SNAP_MD.replace(`${R}/紀錄`, `${R}/學業/紀錄`);
+  assert.ok(!state.decks().some(entry => entry.path.startsWith(`${R}/學業/紀錄/`)), '搬走的紀錄裡的檔不當卡組');
+  assert.deepEqual([...f.memory.texts.keys()].filter(path => path.startsWith(`${R}/紀錄/`)), [], '原位不另建紀錄');
+  for (const [path, text] of before) assert.equal(f.memory.texts.get(path.replace(`${R}/紀錄`, `${R}/學業/紀錄`)), text, '搬走的檔都沒被改寫：' + path);
+  assert.ok(f.memory.texts.has(moved));
+  assert.deepEqual(guard.issues(), [{ kind: 'moved', folder: `${R}/紀錄`, at: [`${R}/學業/紀錄`] }]);
+  // 重開外掛：手上沒有紀錄，版本行與狀態、設定的觀察都不寫（A8 的 12 行）。
+  await state.close();
+  const again = createState({ files: guard.wrap(f.files), skip: path => guard.misplaced(path), displaced: path => guard.displaced(path), device: 'PC-test', build: '0.7.1', delay: 1, fillIds: true, random: () => 0,
+    now: () => Date.parse('2026-10-24T20:00:00.000+08:00'), offset: () => 480 });
+  t.after(() => again.close());
+  await again.ready();
+  await again.flush();
+  assert.deepEqual([...f.memory.texts.keys()].filter(path => path.startsWith(`${R}/紀錄/`)), [], '重開後原位也不另建紀錄');
+});
+
+const OWN_AWAY = `${R}/學業/紀錄/2026-10 PC-test.jsonl`;
+/** A8 之後的樣子：紀錄 整個在「學業」裡，原位又建了一個只有這台紀錄檔的（同名、內容不同）。 */
+function twoRecords(extra: Record<string, string> = {}): Fake {
+  const away = Object.fromEntries(Object.entries(VAULT).filter(([path]) => path.startsWith(`${R}/紀錄/`)).map(([path, text]) => [path.replace(`${R}/紀錄/`, `${R}/學業/紀錄/`), text]));
+  return fake({
+    [DECK]: VAULT[DECK], [RANGE]: VAULT[RANGE], ...away,
+    [OWN_AWAY]: encodeEntry('2026-10-22T19:00:00.000+08:00', { lt: 'k3m9x2', r: 'near', v: '12345678' }) + '\n',
+    [OWN_HOME]: encodeEntry('2026-10-24T19:00:00.000+08:00', { set: 'app', val: '0.7.0' }) + '\n',
+    ...extra,
+  }, [R, `${R}/考試範圍`, `${R}/紀錄`, `${R}/紀錄/錯誤`]);
+}
+
+void test('0.7.1 合併兩個紀錄：別處的檔搬進原位，同名不同的改成「 2」兩份都留，一樣的丟進垃圾桶；別處的資料夾清掉', async (t: TestContext) => {
+  const same = `${R}/紀錄/AI 輸出/2026-10-01 L1.md`;
+  const f = twoRecords({ [same]: '快照\n', [same.replace(`${R}/紀錄/`, `${R}/學業/紀錄/`)]: '快照\n' });
+  const guard = started(f);
+  t.after(() => { guard.close(); });
+  const issue = guard.issues().find(each => each.folder === `${R}/紀錄`);
+  assert.deepEqual(issue, { kind: 'both', folder: `${R}/紀錄`, at: [`${R}/學業/紀錄`] });
+  const state = study(f, guard, t);
+  await state.ready();
+  await state.flush();
+  const before = JSON.stringify(state.progress());
+  assert.equal(await guard.merge(issue), true);
+  await settle();
+  await state.flush();
+  assert.deepEqual([...f.memory.texts.keys()].filter(path => path.startsWith(`${R}/學業/`)), []);
+  assert.equal(f.memory.texts.get(`${R}/紀錄/2026-10 PC-test 2.jsonl`), encodeEntry('2026-10-22T19:00:00.000+08:00', { lt: 'k3m9x2', r: 'near', v: '12345678' }) + '\n');
+  assert.match(f.memory.texts.get(OWN_HOME) ?? '', /"set":"app","val":"0.7.0"/, '原位這台的紀錄沒動');
+  assert.equal(f.memory.texts.get(LOG), VAULT[LOG]);
+  assert.equal(f.memory.texts.get(`${R}/紀錄/錯誤/2026-10 PC-test 錯誤.jsonl`), '');
+  assert.equal(f.memory.texts.get(same), '快照\n');
+  assert.deepEqual(f.removed, [same.replace(`${R}/紀錄/`, `${R}/學業/紀錄/`)]);
+  assert.deepEqual(guard.issues(), []);
+  assert.deepEqual(f.notices, ['Essence Cards：已經把兩個「紀錄」合併成一個，複習紀錄都在']);
+  assert.deepEqual(f.failures, []);
+  // 搬進來的紀錄讀得到：兩筆作答都算進進度。
+  assert.notEqual(JSON.stringify(state.progress()), before);
+});
+
+void test('0.7.1 合併到一半有檔讀不到：留在原處、通知可以再按一次；再按一次合併完', async () => {
+  const f = twoRecords();
+  const guard = started(f);
+  const issue = guard.issues()[0];
+  const bytes = f.host.bytes.bind(f.host);
+  f.host.bytes = path => path === OWN_AWAY ? Promise.resolve(null) : bytes(path);
+  assert.equal(await guard.merge(issue), false);
+  assert.ok(f.memory.texts.has(OWN_AWAY));
+  assert.match(f.notices.at(-1) ?? '', /有 1 個檔沒能合併，還在「Essence Cards\/學業\/紀錄」裡，資料都還在/);
+  assert.equal(guard.misplaced(OWN_AWAY), true, '剩下的照樣不當卡組');
+  f.host.bytes = bytes;
+  const again = guard.issues()[0];
+  assert.equal(again.kind, 'both');
+  assert.equal(await guard.merge(again), true);
+  assert.deepEqual([...f.memory.texts.keys()].filter(path => path.startsWith(`${R}/學業/`)), []);
+  assert.deepEqual(guard.issues(), []);
+});
+
+void test('0.7.1 合併只給紀錄：兩個考試範圍不合併', async () => {
+  const f = fake({ ...VAULT, [`${R}/英文/考試範圍/段考.md`]: '---\n考試日期: 2026-11-21\n---\n' });
+  const guard = started(f);
+  const issue = guard.issues()[0];
+  assert.equal(issue.kind, 'both');
+  assert.equal(await guard.merge(issue), false);
+  assert.deepEqual(f.moves, []);
+});
+
+void test('0.7.1 L2 R1-1 家長自己的「紀錄/錯誤」卡組資料夾不算第二個紀錄，合併也不把家長的卡組搬進紀錄', async () => {
+  const own = `${R}/數學/紀錄/錯誤/粗心.md`;
+  const f = fake({ ...VAULT, [own]: '- 能說明 X\n    - QX :: AX\n' });
+  const guard = started(f);
+  assert.deepEqual(guard.issues(), []);
+  assert.equal(guard.misplaced(own), false);
+  // 真的兩邊都有的時候，別處裡不像外掛寫的、原位也沒有同名的檔留在原處。
+  const g = twoRecords({ [`${R}/學業/紀錄/筆記.md`]: '- 能說明 Y\n    - QY :: AY\n' });
+  const guard2 = started(g);
+  assert.equal(await guard2.merge(guard2.issues()[0]), false);
+  assert.equal(g.memory.texts.get(`${R}/學業/紀錄/筆記.md`), '- 能說明 Y\n    - QY :: AY\n');
+  assert.equal(g.memory.texts.has(`${R}/紀錄/筆記.md`), false);
+  assert.ok(g.memory.texts.has(`${R}/紀錄/2026-10 iPhone-test.jsonl`), '其他的照樣搬');
+});
+
+void test('0.7.1 L2 R1-4 合併期間原位與別處的讀寫先等，合併完才放行', async () => {
+  const f = twoRecords();
+  const guard = started(f);
+  const issue = guard.issues()[0];
+  let open: () => void = () => {};
+  const gate = new Promise<void>(resolve => { open = resolve; });
+  const bytes = f.host.bytes.bind(f.host);
+  f.host.bytes = async path => { await gate; return bytes(path); };
+  const merging = guard.merge(issue);
+  await tick();
+  assert.ok(guard.pause(OWN_HOME), '這台的紀錄先等');
+  assert.ok(guard.pause(`${R}/學業/紀錄/x.jsonl`));
+  assert.equal(guard.pause(DECK), null, '卡組照常');
+  open();
+  assert.equal(await merging, true);
+  assert.equal(guard.pause(OWN_HOME), null);
+});
+
+void test('0.7.1 L2 R1-8 畫面上的舊提醒按「合併」：現在的判斷對不上就不做', async () => {
+  const f = twoRecords();
+  const guard = started(f);
+  assert.equal(await guard.merge({ kind: 'both', folder: `${R}/紀錄`, at: [`${R}/英文/紀錄`] }), false);
+  assert.deepEqual(f.moves, []);
+});
+
+void test('0.7.1 L2 R2-1 搬走之後才開、按「搬回原位」：判斷一變就叫 recheck，也不在紀錄讀回來之前多寫', async (t: TestContext) => {
+  const ownAway = encodeEntry('2026-10-22T19:00:00.000+08:00', { set: 'app', val: '0.7.1' }) + '\n' + encodeEntry('2026-10-22T19:00:00.001+08:00', { set: 'status', deck: DECK, val: '啟用' }) + '\n';
+  const away = Object.fromEntries(Object.entries(VAULT).filter(([path]) => path.startsWith(`${R}/紀錄/`)).map(([path, text]) => [path.replace(`${R}/紀錄/`, `${R}/學業/紀錄/`), text]));
+  const f = fake({ [DECK]: VAULT[DECK], [RANGE]: VAULT[RANGE], ...away, [OWN_AWAY]: ownAway }, [R, `${R}/考試範圍`, `${R}/紀錄`, `${R}/紀錄/錯誤`]);
+  const guard = started(f);
+  t.after(() => { guard.close(); });
+  const state = createState({ files: guard.wrap(f.files), skip: path => guard.misplaced(path), displaced: path => guard.displaced(path), device: 'PC-test', build: '0.7.1', delay: 1, fillIds: true, random: () => 0,
+    now: () => Date.parse('2026-10-24T19:00:00.000+08:00'), offset: () => 480 });
+  t.after(() => state.close());
+  guard.onChange(() => { state.recheck(); });
+  await state.ready();
+  await state.flush();
+  assert.deepEqual([...f.memory.texts.keys()].filter(path => path.startsWith(`${R}/紀錄/`)), [], '搬走期間原位不建');
+  assert.equal(await guard.moveBack(guard.issues()[0]), true);
+  await settle();
+  await state.flush();
+  // 搬走前寫過的版本行與卡組狀態不再寫一次（沒寫過的設定基準照常補）。
+  const text = f.memory.texts.get(OWN_HOME) ?? '';
+  assert.ok(text.startsWith(ownAway));
+  assert.equal(text.split('"set":"app"').length - 1, 1, '版本行只有一行');
+  assert.equal(text.split('"set":"status"').length - 1, 1, '卡組狀態只有一行');
+});
+
+void test('0.7.1 L2 R2-2 回饋檔也是外掛的檔：認得出、合併得進來', async () => {
+  const feedback = `${R}/學業/紀錄/回饋/2026-10 PC-test 回饋.jsonl`;
+  const f = twoRecords({ [feedback]: '{}\n' });
+  const guard = started(f);
+  assert.equal(await guard.merge(guard.issues()[0]), true);
+  assert.equal(f.memory.texts.get(`${R}/紀錄/回饋/2026-10 PC-test 回饋.jsonl`), '{}\n');
 });
