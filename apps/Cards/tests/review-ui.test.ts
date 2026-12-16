@@ -666,6 +666,21 @@ void test('§3 全部卡的完成畫面：標題下面是「這輪第一次就�
   assert.deepEqual(daily.ui.find('ec-done-score'), []);
 });
 
+void test('D-269 全部卡開頭的選擇：「接著做」在中間，底下是「從頭練一輪」；按了才開始', async t => {
+  const texts = { [NATURAL]: naturalText, [PHONE]: encodeEntry('2026-10-24T08:00:00.000+08:00', { lt: 'a1', r: 'good', v: '12345678' }) + '\n' };
+  const o = await open(t, { deck: NATURAL, since: START }, { texts });
+  assert.deepEqual(o.ui.find('ec-done-sub').map(o.ui.text), ['接著做只出剩下的 1 張；從頭練一輪是 2 張都再出一次']);
+  assert.deepEqual(o.ui.find('ec-start').map(o.ui.text), ['接著做']);
+  assert.deepEqual(o.ui.find('ec-show').map(o.ui.text), ['從頭練一輪']);
+  o.ui.click(o.ui.find('ec-show')[0]);
+  await o.ui.settle();
+  assert.equal(o.session.view().top.center, '還剩 2 張');
+  const again = await open(t, { deck: NATURAL, since: START }, { texts });
+  again.ui.click(again.ui.find('ec-start')[0]);
+  await again.ui.settle();
+  assert.equal(again.session.view().top.center, '還剩 1 張');
+});
+
 void test('D-266 等待畫面：書的圖示、標題與說明，「現在再試」出剛才那張，底下是結束複習', async t => {
   const o = await open(t, { subject: '自然' });
   revealAndRate(o, '3');

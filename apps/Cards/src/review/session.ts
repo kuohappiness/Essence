@@ -1,9 +1,9 @@
-import { lastCard } from '../core/study/index.ts';
+import { dayStart, lastCard } from '../core/study/index.ts';
 import type { Card, Pick, Rating } from '../core/study/index.ts';
 import type { State, StudyPick } from '../state/index.ts';
 import { crumb } from './crumb.ts';
 import { isEnglish, speaksEnglish } from './english.ts';
-import { doneView, firstTry, todayStats, WAIT_VIEW, type DoneView } from './done.ts';
+import { doneView, firstTry, resumeView, todayStats, WAIT_VIEW, type DoneView } from './done.ts';
 import { createFlow, type Flow, type FlowAction, type LookBack, type ReviewLine } from './flow.ts';
 import type { PickView } from './pick.ts';
 import type { TypedView } from './typed.ts';
@@ -100,6 +100,8 @@ export interface Session {
   continueWith(pick: Pick): void;
   /** 等待畫面的「現在再試」（D-266 第 2 點）：出剛才那張。 */
   retryNow(): void;
+  /** 全部卡開頭的選擇（D-269）：true 接著做（跳過今天已答對的），false 從頭練一輪（從現在算）。 */
+  chooseRound(resume: boolean): void;
   /** 切到背景（visibilityState 變 hidden）：記下時間。 */
   pause(): void;
   /** 回到前景：離開超過 AWAY_LIMIT 時，目前這張未評分的卡從頭開始（不寫紀錄）；有卡但沒重設時也通知畫面一次。回傳有沒有重設。 */
@@ -136,6 +138,8 @@ export function createSession(options: SessionOptions): Session {
   let current: Current | null = null;
   /** 等待畫面要出的那一張（D-266 第 2 點）；有它時 current 是 null。 */
   let waiting: Card | null = null;
+  /** 全部卡開頭要問接著做或從頭（D-269）：今天已答對的數目與總數；選了就是 null。 */
+  let asking: { done: number; total: number } | null = null;
   let viewing: number | null = null;
   let loaded = false;
   let closed = false;
@@ -188,15 +192,45 @@ export function createSession(options: SessionOptions): Session {
   const readyPromise = state.ready().then(() => {
     if (closed) return;
     loaded = true;
-    load();
+    asking = resumable();
+    if (!asking) load();
     notify();
   });
+  /**
+   * 全部卡（有 since）開頭：這個範圍今天已經有答對的、又還沒全部答對時，先問接著做或從頭（D-269）。今天從今天的界線（清晨 4 點）算，
+   * 今日卡、全部卡、別台裝置答的都算；一個都沒有或全部都答對過就直接從現在開始一輪，不問。
+   */
+  function resumable(): { done: number; total: number } | null {
+    if (!('since' in pick)) return null;
+    const today = state.today();
+    const count = state.scope({ ...pick, since: dayStart(today.day, today.offset) });
+    return count && count.done > 0 && count.done < count.total ? count : null;
+  }
+  /** 問的時候狀態變了（別台的紀錄同步進來、跨過清晨 4 點）：重算；不用再問了就直接從現在開始一輪（L2 P2）。 */
+  function reask(): void {
+    asking = resumable();
+    if (!asking) {
+      if ('since' in pick) pick = { ...pick, since: now() };
+      load();
+    }
+  }
+  function chooseRound(resume: boolean): void {
+    if (!loaded || !asking || !('since' in pick)) return;
+    reask();
+    if (!asking) { notify(); return; }
+    const today = state.today();
+    pick = { ...pick, since: resume ? dayStart(today.day, today.offset) : now() };
+    asking = null;
+    load();
+    notify();
+  }
   // 卡組或別台裝置的紀錄改變：目前這一張不換，上方的「還剩幾張」照新的 progress 重算（W6 §2-1）。
   // 在完成畫面（沒有目前這張）時重新問 next：別台裝置可能做完了別科，也可能又有卡（Codex L2 F2）。
   // 例外是 ID 變成重複的（D-157）：作答只帶 lt 與指紋，衝突解除後分不出這張是哪一個目標的。目前這張丟掉、重新取卡，什麼都不寫
   // （回看中換掉的，回到目前時不補播自動朗讀，D-084）；回看裡這個 ID 的卡之後都不能改評分，衝突解除後也一樣。
   const unsubscribe = state.onChange(() => {
     if (!loaded) return;
+    if (asking) { reask(); notify(); return; }
     const conflicted = new Set(state.conflicts().map(each => each.id));
     for (const entry of done) if (touches(entry.card, conflicted)) entry.changeable = [];
     if (current && touches(current.card, conflicted)) {
@@ -236,6 +270,7 @@ export function createSession(options: SessionOptions): Session {
   function compute(): View {
     const header = top();
     if (!loaded) return { kind: 'loading', top: header };
+    if (asking) return { kind: 'done', top: header, done: resumeView(asking.done, asking.total) };
     const card = cardView();
     if (card) return { kind: 'card', top: header, card };
     if (waiting) return { kind: 'done', top: header, done: WAIT_VIEW };
@@ -350,6 +385,7 @@ export function createSession(options: SessionOptions): Session {
     // 沒有變就不通知，畫面留著同一個物件（同一天回來時什麼都沒換）。
     if (!current) {
       if (!loaded) return false;
+      if (asking) { reask(); notify(); return false; }
       const before = view();
       load();
       cached = null;
@@ -366,7 +402,7 @@ export function createSession(options: SessionOptions): Session {
   }
 
   function continueWith(next: Pick): void {
-    if (!loaded || current) return;
+    if (!loaded || current || asking) return;
     pick = next;
     load();
     notify();
@@ -379,7 +415,7 @@ export function createSession(options: SessionOptions): Session {
     input(text) { act({ kind: 'input', text }); },
     submit() { act({ kind: 'submit' }); },
     skip() { act({ kind: 'skip' }); },
-    act, rate, commit, back, forward, toCurrent, continueWith, retryNow, pause, resume,
+    act, rate, commit, back, forward, toCurrent, continueWith, retryNow, chooseRound, pause, resume,
     close() { closed = true; unsubscribe(); done.length = 0; current = null; listeners.clear(); },
     history: () => done,
     pick: () => pick,
