@@ -151,6 +151,13 @@ void test('更新命令（測試 vault 演練）：--check 備份、比較、記
   const missing = await checkUpdate({ ...options, vault: fresh });
   assert.deepEqual(missing.baseline, { missing: '這個 vault 還沒裝過外掛' });
   assert.match(await readFile(missing.report, 'utf8'), /基線缺失：這個 vault 還沒裝過外掛/);
+  // 每個 vault 各記一份：兩個都 --check 過，各自 --install，不用重跑另一個的 --check（簡化升版）。
+  await checkUpdate({ ...options, checksDone: true });
+  assert.deepEqual(await installUpdate({ ...options, examOk: true }), { build: '0.0.1+' + short, kind: 'test' });
+  assert.deepEqual(await readdir(local), ['test-vaults.json', 'update-check.json'], '另一個 vault 的紀錄還在');
+  await assert.rejects(installUpdate({ ...options, examOk: true }), /這個 vault 還沒跑 --check（跑過的是 /);
+  await installUpdate({ ...options, vault: fresh, examOk: true });
+  assert.deepEqual([installed.length, await readdir(local)], [3, ['test-vaults.json']]);
 });
 
 void test('更新命令：考試範圍/小考/ 留給小考（D-189）：裡面壞掉的、就要考的檔都不提醒，不要求 --exam-ok；放在外面才算', async t => {
