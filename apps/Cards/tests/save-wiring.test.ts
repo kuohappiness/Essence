@@ -986,3 +986,26 @@ void test('0.7.1 L2 S5 存檔前讀不到磁碟：不重讀，照編輯器的字
   assert.deepEqual(texts, ['- 能說明 C\n']);
   assert.equal(errors.length, 1);
 });
+
+void test('0.7.1 L2 T2 存檔前讀磁碟超過 3 秒（雲端檔還在下載）：這次不存、說請再按一次，不拿可能停在舊字的編輯器蓋掉外面改的內容', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const stub = createObsidianStub();
+  const { plugin } = pluginOf(stub);
+  const { wireSave } = stub.load<{ wireSave: (host: unknown) => { save(view: unknown): Promise<void> } }>(code);
+  const saved: unknown[] = [], notified: string[] = [];
+  const state = {
+    decks: () => [], deckStatus: () => ({ missing: 0, issues: [], malformed: [] }), onChange: () => () => {}, ...loadedState,
+    save: (editor: unknown) => { saved.push(editor); return Promise.resolve({ kind: 'unchanged' }); },
+  };
+  const saver = wireSave({ plugin, state: () => state, notify(message: string) { notified.push(message); }, onError() {} });
+  stub.texts.set(DECK, '- 能說明 C\n');
+  Object.assign(stub.app.vault as object, { read: () => new Promise(() => {}) });
+  const leaf = stub.leaf(DECK);
+  stub.leaves.push(leaf);
+  const job = saver.save(leaf.view);
+  await flush();
+  t.mock.timers.tick(3000);
+  await job;
+  assert.deepEqual(saved, []);
+  assert.deepEqual(notified, ['讀不到磁碟上這篇筆記的最新內容，這次沒有存；請等一下再按一次存檔']);
+});

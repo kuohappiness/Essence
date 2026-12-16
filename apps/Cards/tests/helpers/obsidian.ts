@@ -167,13 +167,16 @@ class FakeMarkdownView {
   dirty = false;
   saving = false;
   place: unknown = null;
+  /** 閱讀模式的捲動（getScroll／applyScroll）。 */
+  scroll = 0;
+  previewMode = { getScroll: () => this.scroll, applyScroll: (to: number) => { this.scroll = to; } };
   /** Obsidian 的 lastSavedData：上次存好或讀進的字。沒設時和 data 一樣；測自動存檔失敗（L2 S1）時設成舊字。 */
   lastSaved: string | null = null;
   get lastSavedData(): string { return this.lastSaved ?? this.data; }
   setEphemeralState(state: unknown) { this.place = state; }
   get data(): string { return this.loaded ?? this.disk() ?? this.value; }
   set data(text: string) { this.loaded = text; }
-  onLoadFile() { if (this.failReload) return Promise.reject(Error('重讀失敗')); this.reloads++; const now = this.disk(); if (now !== undefined) { this.loaded = null; this.lastSaved = null; this.value = now.replace(/\r\n?/g, '\n'); } return Promise.resolve(); }
+  onLoadFile() { if (this.failReload) return Promise.reject(Error('重讀失敗')); this.reloads++; const now = this.disk(); if (now !== undefined) { this.scroll = 0; this.loaded = null; this.lastSaved = null; this.value = now.replace(/\r\n?/g, '\n'); } return Promise.resolve(); }
   private readonly disk: () => string | undefined;
   constructor(path: string | null, disk: () => string | undefined = () => undefined) { this.file = path ? { path } : null; this.disk = disk; }
   save() { this.saves++; return Promise.resolve(); }

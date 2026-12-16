@@ -352,12 +352,12 @@ void test('0.7.1 L2 R4、R6 加進已有：目的地開在編輯模式又停在�
   openTab(h.stub, OLD, OLD_TEXT + '外部修改之前\n', 'source');
   const dest = h.stub.leaves.at(-1)!.view as { loaded: string | null; reloads: number; value: string };
   dest.loaded = OLD_TEXT + '外部修改之前\n';
-  let before = '';
-  const run = h.calls;
+  // 交給 state 的那一刻記下目的地分頁的字（L2 T3：寫成之後的重讀不能代替寫入前的）。
+  const seen: string[] = [];
+  const calls = h.calls as unknown as { push: (call: unknown) => number };
+  const push = calls.push.bind(calls);
+  calls.push = (call: unknown) => { seen.push(dest.value); return push(call); };
   h.runner.add({ path: SOURCE, kind: 'existing', refs: [boxRefs[0]], all: false });
   await tick();
-  before = dest.value;
-  assert.equal(run.length, 1);
-  assert.equal(before, OLD_TEXT, '交給 state 時目的地的編輯器已是磁碟上的字');
-  assert.equal(dest.reloads, 1);
+  assert.deepEqual(seen, [OLD_TEXT]);
 });

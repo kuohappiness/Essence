@@ -41,12 +41,13 @@ async function reloadStale(app: App, path: string, disk: string): Promise<boolea
   for (const view of stale) {
     // 等前一個重讀的期間分頁可能換了別篇、或打了字：每次都再確認。
     if (view.file?.path !== path || busy(view) !== false) continue;
-    const place = view.getEphemeralState();
+    // 閱讀模式的 getEphemeralState 沒有捲動（L2 T4）：另外記。
+    const place = view.getEphemeralState(), preview = view.getMode() === 'preview' ? view.previewMode.getScroll() : null;
     await view.onLoadFile(view.file);
     // 重讀途中換了別篇：Obsidian 讀完不再確認檔案，分頁可能裝著這一篇的字（L2 S4）。照現在那一篇再讀一次。
     const now = view.file as TFile | null;
     if (now && now.path !== path) await view.onLoadFile(now);
-    else view.setEphemeralState(place);
+    else { view.setEphemeralState(place); if (preview !== null) view.previewMode.applyScroll(preview); }
   }
   return false;
 }
@@ -70,10 +71,13 @@ export async function reloadQuietly(app: App, paths: Iterable<string>, onError: 
 export const openPaths = (app: App): string[] =>
   [...new Set(app.workspace.getLeavesOfType('markdown').flatMap(leaf => leaf.view instanceof MarkdownView && leaf.view.file ? [leaf.view.file.path] : []))];
 
-/** 存檔按鈕前的重讀：最多等 ms 毫秒，讀不到或逾時就當成沒重讀，照舊存（L2 S5）。 */
-export function reloadWithin(app: App, path: string, ms: number, onError: (error: unknown) => void): Promise<void> {
+/**
+ * 存檔按鈕前的重讀：最多等 ms 毫秒。讀完或讀不到（記錯誤紀錄，照舊存，L2 S5）回 true；逾時回 false，不存：照舊存可能把外面改的內容蓋掉（L2 T2）。
+ * 逾時之後原本的讀取照樣跑完、照樣重讀停在舊字的分頁，有還沒存完的字照樣不動。
+ */
+export function reloadWithin(app: App, path: string, ms: number, onError: (error: unknown) => void): Promise<boolean> {
   return new Promise(resolve => {
-    const timer = window.setTimeout(resolve, ms);
-    readAndReload(app, path).catch(onError).finally(() => { window.clearTimeout(timer); resolve(); });
+    const timer = window.setTimeout(() => { resolve(false); }, ms);
+    readAndReload(app, path).catch(onError).finally(() => { window.clearTimeout(timer); resolve(true); });
   });
 }
