@@ -1,9 +1,9 @@
-import { exec, spawn } from 'node:child_process';
+import { exec, spawn, spawnSync } from 'node:child_process';
 import { access, mkdir, readFile, readdir, realpath, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
-import { lastVersions, readBuild } from '../src/core/backup/index.ts';
+import { hashBytes, lastVersions, readBuild } from '../src/core/backup/index.ts';
 import { LOG_FOLDER } from '../src/core/study/index.ts';
 import { cliPath } from './cli-path.ts';
 import { git, gitEnv } from './git.ts';
@@ -18,7 +18,7 @@ import { pluginConfig } from './vault-io.ts';
  * - `--add <vault>`：登錄一個正式 vault（清單在 .local/release-vaults.json，只在本機，不進 repo）。
  * - `--check [--to <備份資料夾>]`：抓最新的 tag → 在 tag 的乾淨 worktree `npm ci` → 對每個正式 vault 跑 update-vault 的 --check
  *   （三段檢查只跑一次），最後列出「要先問使用者」的事。
- * - `--install [--exam-ok] [--open]`：每個 vault 各自 --install，裝好的跳過；都裝好就移除 worktree；--open 在 Windows 用 Obsidian 打開每個 vault。
+ * - `--install [--exam-ok] [--open]`：每個 vault 各自跑 tag 那一版的 update-vault --install（子程序），三個檔都和正式產物相同的跳過；都裝好就移除 worktree；--open 在 Windows 用 Obsidian 打開每個 vault。
  * - `--status`：讀每個 vault 各裝置最後回報的版本，對照最新的 tag。
  */
 const shell = promisify(exec);
@@ -58,6 +58,22 @@ export function sameBuild(build: string | null, version: string, commit: string)
   return at === version && hash.length >= 7 && !hash.endsWith('.dirty') && commit.startsWith(hash);
 }
 
+/**
+ * vault 裡的三個檔都和這一版的正式產物（.local/releases/<版號>/release.json）相同才算裝好：只看 main.js 的 BUILD，
+ * 複製到一半失敗的 vault 會被當成裝好而跳過（L2 第 1 輪 P2-2）。
+ */
+export async function alreadyInstalled(vault: string, local: string, version: string, commit: string): Promise<boolean> {
+  let release: { commit?: string; sha256?: Record<string, string> };
+  try { release = JSON.parse(await readFile(join(local, 'releases', version, 'release.json'), 'utf8')) as typeof release; } catch { return false; }
+  if (release.commit !== commit || !release.sha256) return false;
+  const folder = join(vault, await pluginConfig(vault), 'plugins/essence-cards');
+  for (const name of ['main.js', 'manifest.json', 'styles.css']) {
+    const bytes = await readFile(join(folder, name)).catch(() => null);
+    if (bytes === null || hashBytes(new Uint8Array(bytes)) !== release.sha256[name]) return false;
+  }
+  return true;
+}
+
 async function installedBuild(vault: string): Promise<string | null> {
   const config = await pluginConfig(vault);
   const text = await readFile(join(vault, config, 'plugins/essence-cards/main.js'), 'utf8').catch(() => null);
@@ -78,25 +94,31 @@ function target(root: string): Target {
 
 const exists = (path: string): Promise<boolean> => access(path).then(() => true, () => false);
 
-/** tag 的乾淨 worktree：沒有就建、`npm ci`；有就確認 HEAD 是 tag、工作樹乾淨。 */
+/**
+ * tag 的乾淨 worktree：沒有就建；有就確認 HEAD 是 tag、工作樹乾淨。相依缺了（第一次，或上次 npm ci 中途失敗）就 `npm ci`。
+ * 資料夾在、卻不是 worktree（Windows 上次移除只刪了一半）時停下，請先刪掉資料夾。
+ */
 async function worktree(root: string, at: Target): Promise<void> {
   if (await exists(at.worktree)) {
-    if (git(at.worktree, ['rev-parse', 'HEAD']) !== at.commit) throw Error(`${at.worktree} 不在 ${at.tag} 上；先移除它（git worktree remove，不加 --force）`);
+    let head: string;
+    try { head = git(at.worktree, ['rev-parse', 'HEAD']); } catch { throw Error(`${at.worktree} 不是完整的 worktree（上次移除可能只刪了一半）：先刪掉這個資料夾再跑`); }
+    if (head !== at.commit) throw Error(`${at.worktree} 不在 ${at.tag} 上；先移除它（git worktree remove，不加 --force）`);
     const dirty = git(at.worktree, ['status', '--porcelain']);
     if (dirty) throw Error(`${at.worktree} 有未提交或未追蹤的檔：\n${dirty}`);
-    return;
+  } else {
+    git(root, ['worktree', 'add', '--detach', at.worktree, at.tag]);
   }
-  git(root, ['worktree', 'add', '--detach', at.worktree, at.tag]);
   const folders = ['tools', 'apps/Cards', ...(await readdir(join(at.worktree, 'packages')).catch(() => [])).map(name => 'packages/' + name)];
   for (const folder of folders) {
-    if (!(await exists(join(at.worktree, folder, 'package-lock.json')))) continue;
+    const cwd = join(at.worktree, folder);
+    if (!(await exists(join(cwd, 'package-lock.json'))) || await exists(join(cwd, 'node_modules/.package-lock.json'))) continue;
     console.log(`npm ci：${folder}`);
-    await shell('npm ci', { cwd: join(at.worktree, folder), env: gitEnv(), maxBuffer: 64 * 1024 * 1024 });
+    await shell('npm ci', { cwd, env: gitEnv(), maxBuffer: 64 * 1024 * 1024 });
   }
 }
 
 /** 用 tag 那一版的 update-vault（worktree 裡的），不是目前資料夾的。 */
-async function updater(at: Target): Promise<{ checkUpdate: (o: UpdateOptions) => Promise<CheckResult>; installUpdate: (o: UpdateOptions) => Promise<{ build: string; kind: string }> }> {
+async function updater(at: Target): Promise<{ checkUpdate: (o: UpdateOptions) => Promise<CheckResult> }> {
   // 路徑是 tag 的 worktree，只能計算出來（同 tools/compare/adapter.ts；這個檔不進外掛，D-148 的邊界檢查管的是 src/）。
   // eslint-disable-next-line essence/module-boundaries
   return await import(pathToFileURL(join(at.cards, 'tools/update-vault.ts')).href) as never;
@@ -134,16 +156,21 @@ async function check(root: string, vaults: string[], to: string | undefined): Pr
   console.log(asks.length ? '\n要先問使用者：\n- ' + asks.join('\n- ') : '\n沒有要先問的；差異逐項對照更新說明，都對得到就可以 --install。');
 }
 
+/**
+ * 安裝用 tag 那一版的 `update-vault --install`，每個 vault 一個子程序：建置（esbuild）的服務程序跟著子程序結束，
+ * Windows 上才刪得掉 worktree 裡的 esbuild.exe（L2 第 1 輪 P2-3）。
+ */
 async function install(root: string, vaults: string[], examOk: boolean, open: boolean): Promise<void> {
   const at = target(root);
   if (!(await exists(at.worktree))) throw Error(`沒有 ${at.tag} 的 worktree；先跑 --check`);
   await worktree(root, at);
-  const { installUpdate } = await updater(at);
+  const local = localFolder(root);
   for (const [i, vault] of vaults.entries()) {
     const name = `第 ${i + 1} 個 vault`;
-    if (sameBuild(await installedBuild(vault), at.version, at.commit)) { console.log(`${name}：已經是 ${at.tag}，跳過`); continue; }
-    const result = await installUpdate({ vault, root: at.cards, examOk });
-    console.log(`${name}：已安裝 ${result.build}（${result.kind}）`);
+    if (await alreadyInstalled(vault, local, at.version, at.commit)) { console.log(`${name}：已經是 ${at.tag}，跳過`); continue; }
+    console.log(`${name}：`);
+    const run = spawnSync(process.execPath, ['tools/update-vault.ts', vault, '--install', ...(examOk ? ['--exam-ok'] : [])], { cwd: at.cards, env: gitEnv(), stdio: 'inherit' });
+    if (run.status !== 0) throw Error(`${name} 沒有裝好（${vault}）；照上面的訊息處理後重跑 --install，裝好的會跳過`);
   }
   if (open) openVaults(vaults);
   try {

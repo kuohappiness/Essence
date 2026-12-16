@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { gitEnv } from '../tools/git.ts';
 import { registerTestVault } from '../tools/install.ts';
-import { addReleaseVault, latestTag, needsAsking, releaseVaults, sameBuild } from '../tools/release.ts';
+import { hashBytes } from '../src/core/backup/index.ts';
+import { addReleaseVault, alreadyInstalled, latestTag, needsAsking, releaseVaults, sameBuild } from '../tools/release.ts';
 import { makeVault, tempFolder } from './helpers/vault.ts';
 
 void test('正式 vault 清單：登錄存實際路徑、不重複；測試 vault 不收；沒有清單是空的', async t => {
@@ -41,4 +42,20 @@ void test('要先問使用者的：考前提醒、基線缺失、無法比較；
   assert.deepEqual(needsAsking('A', { exam: { kind: 'soon', needsOk: true, message: '離段考還有 3 天' }, baseline: { missing: '沒裝過' }, differences: null }),
     ['A：離段考還有 3 天', 'A：發布前比較基線缺失（沒裝過）']);
   assert.deepEqual(needsAsking('A', { exam: none, baseline: { commit: 'x', build: 'y' }, differences: null }), ['A：發布前比較無法比較']);
+});
+
+void test('已經裝好：三個檔都和這一版的正式產物相同才算；只換了 main.js（複製到一半失敗）不算', async t => {
+  const local = await tempFolder(t, 'essence-local-');
+  const files = { 'main.js': '/*! build=0.2.0+abcdef1 */', 'manifest.json': '{"id":"essence-cards"}', 'styles.css': 'a{}' };
+  const vault = await makeVault(t, { '.obsidian/plugins/essence-cards/main.js': files['main.js'] });
+  const commit = 'abcdef1234567890';
+  assert.equal(await alreadyInstalled(vault, local, '0.2.0', commit), false, '沒有正式產物');
+  await mkdir(join(local, 'releases/0.2.0'), { recursive: true });
+  const sha256 = Object.fromEntries(Object.entries(files).map(([name, text]) => [name, hashBytes(new TextEncoder().encode(text))]));
+  await writeFile(join(local, 'releases/0.2.0/release.json'), JSON.stringify({ commit, sha256 }));
+  assert.equal(await alreadyInstalled(vault, local, '0.2.0', commit), false, 'manifest.json 與 styles.css 還是舊的');
+  await writeFile(join(vault, '.obsidian/plugins/essence-cards/manifest.json'), files['manifest.json']);
+  await writeFile(join(vault, '.obsidian/plugins/essence-cards/styles.css'), files['styles.css']);
+  assert.equal(await alreadyInstalled(vault, local, '0.2.0', commit), true);
+  assert.equal(await alreadyInstalled(vault, local, '0.2.0', 'ffffff'), false, '別的 commit 的產物');
 });

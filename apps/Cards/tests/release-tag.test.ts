@@ -49,6 +49,30 @@ void test('自動打 tag：沒有說明檔、已有 tag 不打；有說明檔就
   assert.deepEqual(await planTag(dir), { action: 'skip', reason: 'v0.2.0 已經有了' });
 });
 
+void test('自動打 tag：嵌進 main.js 的製卡規則、搬走的程式、版號檔改了都擋；中文檔名的文件不擋', async t => {
+  const dir = await repo(t);
+  const frozen = git(dir, 'rev-parse', 'HEAD');
+  await put(dir, notesPath('0.2.0'), `待測 commit: ${frozen}\n\nx\n`);
+  await put(dir, 'apps/Cards/docs/研究/筆記.md', '中文檔名\n');
+  commit(dir, 'notes and a doc');
+  assert.equal((await planTag(dir)).action, 'tag');
+  await put(dir, 'apps/Cards/docs/card-rules/general.md', '規則\n');
+  await put(dir, 'experiments/t4/arch/短規則.md', '規則\n');
+  commit(dir, 'rules');
+  await assert.rejects(planTag(dir), /\n- apps\/Cards\/docs\/card-rules\/general\.md\n- experiments\/t4\/arch\/短規則\.md$/);
+  const moved = await repo(t);
+  await put(moved, notesPath('0.2.0'), `待測 commit: ${git(moved, 'rev-parse', 'HEAD')}\n\nx\n`);
+  await mkdir(join(moved, 'apps/Cards/docs'), { recursive: true });
+  git(moved, 'mv', 'apps/Cards/src/a.ts', 'apps/Cards/docs/a.ts');
+  commit(moved, 'move');
+  await assert.rejects(planTag(moved), /\n- apps\/Cards\/src\/a\.ts$/);
+  const bumped = await repo(t);
+  await put(bumped, 'apps/Cards/manifest.json', JSON.stringify({ id: 'essence-cards', version: '0.2.0', x: 1 }));
+  await put(bumped, notesPath('0.2.0'), `待測 commit: ${git(bumped, 'rev-parse', 'HEAD')}\n\nx\n`);
+  commit(bumped, 'bump in release PR');
+  await assert.rejects(planTag(bumped), /版號要在凍結前合併/);
+});
+
 void test('自動打 tag：待測 commit 之後外掛的程式又改了、格式不對、版號不新或不一致，都失敗不打', async t => {
   const dir = await repo(t);
   const frozen = git(dir, 'rev-parse', 'HEAD');
@@ -56,7 +80,7 @@ void test('自動打 tag：待測 commit 之後外掛的程式又改了、格式
   await put(dir, 'packages/x/b.ts', '1\n');
   await put(dir, notesPath('0.2.0'), `待測 commit: ${frozen}\n\nEssence Cards 0.2.0\n`);
   commit(dir, 'changed after freeze');
-  await assert.rejects(planTag(dir), /之後外掛的檔又改了.*\n- apps\/Cards\/src\/a\.ts\n- packages\/x\/b\.ts/s);
+  await assert.rejects(planTag(dir), /之後外掛的建置輸入又改了.*\n- apps\/Cards\/src\/a\.ts\n- packages\/x\/b\.ts$/s);
 
   await put(dir, notesPath('0.2.0'), 'Essence Cards 0.2.0\n');
   commit(dir, 'no frozen line');

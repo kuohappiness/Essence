@@ -8,9 +8,13 @@ import { git } from './git.ts';
  * 就在這個 commit 打附註 tag，內容是說明檔第三行起的更新說明。雲端 session 推 tag 會被擋，交給 GitHub Actions 打。
  *
  * 說明檔的格式：第一行 `待測 commit: <sha>`，第二行空白，第三行起是更新說明。tag 不能移，所以條件不符就失敗、不打：
- * 版號檔不一致、版號不比已有的 tag 新、待測 commit 不在這個 commit 之前，或待測 commit 之後外掛的程式又改了
- * （apps/Cards/ 與 packages/ 底下，docs/ 與 release/ 以外的檔）。
+ * 版號檔不一致、版號不比已有的 tag 新、待測 commit 不在這個 commit 之前，或待測 commit 之後建置的輸入又改了
+ * （BUILD_INPUTS 底下、TEXT_ONLY 以外的檔；嵌進 main.js 的製卡規則在 docs/card-rules/ 與 experiments/t4/arch/，也算）。
+ * 版號要在凍結前就合併：待測 commit 已含新版號，發版 PR 只加說明檔與文件。
  */
+const BUILD_INPUTS = ['apps/Cards', 'packages', 'experiments/t4/arch'];
+const isTextOnly = (path: string): boolean => path.startsWith('apps/Cards/release/')
+  || (path.startsWith('apps/Cards/docs/') && !path.startsWith('apps/Cards/docs/card-rules/'));
 export const CARDS = 'apps/Cards';
 export const notesPath = (version: string): string => `${CARDS}/release/v${version}.txt`;
 
@@ -59,9 +63,13 @@ export async function planTag(root: string): Promise<TagPlan> {
   let commit: string;
   try { commit = git(root, ['rev-parse', '--verify', '--quiet', frozen + '^{commit}']); } catch { throw Error(`找不到待測 commit ${frozen}`); }
   try { git(root, ['merge-base', '--is-ancestor', commit, head]); } catch { throw Error(`待測 commit ${frozen} 不在 ${head.slice(0, 8)} 之前`); }
-  const changed = git(root, ['diff', '--name-only', commit, head, '--', CARDS, 'packages']).split('\n').filter(Boolean)
-    .filter(path => !path.startsWith(`${CARDS}/docs/`) && !path.startsWith(`${CARDS}/release/`));
-  if (changed.length) throw Error(`待測 commit ${frozen} 之後外掛的檔又改了，要重測或改待測 commit：\n- ` + changed.join('\n- '));
+  // 中文路徑不加引號、搬檔兩邊都列（L2 第 1 輪 P3-2、P3-3）。
+  const changed = git(root, ['-c', 'core.quotePath=false', 'diff', '--no-renames', '--name-only', commit, head, '--', ...BUILD_INPUTS])
+    .split('\n').filter(path => path && !isTextOnly(path));
+  if (changed.length) {
+    const bump = changed.some(path => /^apps\/Cards\/(manifest|package(-lock)?)\.json$/.test(path)) ? '\n（版號要在凍結前合併，發版 PR 只加說明檔與文件）' : '';
+    throw Error(`待測 commit ${frozen} 之後外掛的建置輸入又改了，要重測或改待測 commit：\n- ` + changed.join('\n- ') + bump);
+  }
   return { action: 'tag', tag, commit: head, message };
 }
 
@@ -71,12 +79,17 @@ if (import.meta.main) {
   const plan = await planTag(root);
   if (plan.action === 'skip') {
     console.log('不打 tag：' + plan.reason);
+  } else if (!values.push) {
+    // 沒有 --push 只印計畫，不在本機打 tag（L2 第 1 輪 P3-4）。
+    console.log(`會打 ${plan.tag}（${plan.commit.slice(0, 8)}）：\n${plan.message}`);
   } else {
-    git(root, ['tag', '-a', plan.tag, '-m', plan.message, plan.commit]);
-    console.log(`打了 ${plan.tag}（${plan.commit.slice(0, 8)}）：\n${plan.message}`);
-    if (values.push) {
-      git(root, ['push', 'origin', `refs/tags/${plan.tag}`]);
-      console.log('已推上去');
-    }
+    // 只在 GitHub 上的 main 打：名叫 main 的 tag 或分支上的 commit 都不算。
+    try { git(root, ['merge-base', '--is-ancestor', plan.commit, 'refs/remotes/origin/main']); } catch { throw Error(`${plan.commit.slice(0, 8)} 不在 origin/main 上，不打 tag`); }
+    // verbatim：# 開頭的行（#123 這類）不被 git 當註解刪掉；打完讀回比對（L2 第 1 輪 P3-1）。
+    git(root, ['tag', '-a', '--cleanup=verbatim', plan.tag, '-m', plan.message, plan.commit]);
+    const back = git(root, ['tag', '-l', '--format=%(contents)', plan.tag]);
+    if (back !== plan.message) { git(root, ['tag', '-d', plan.tag]); throw Error('tag 讀回來的內容和說明檔不同，沒有推'); }
+    git(root, ['push', 'origin', `refs/tags/${plan.tag}`]);
+    console.log(`打了 ${plan.tag}（${plan.commit.slice(0, 8)}）並推上去：\n${plan.message}`);
   }
 }
