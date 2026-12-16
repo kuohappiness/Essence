@@ -36,6 +36,16 @@ void test('行情：價格換成每百萬 token、長上下文、輸入種類、
   assert.deepEqual(m.models.find(each => each.id === 'google/gemma-4-31b-it:free')?.price, { input: 0, output: 0 });
 });
 
+void test('行情：長上下文找寫了門檻的那一筆，不一定是第一筆（L2 第一輪 6-1）', () => {
+  const entry = (overrides: unknown[]) => ({
+    id: 'x/m', name: 'M', created: 1, context_length: 1000000, architecture: { input_modalities: ['text'], output_modalities: ['text'] },
+    pricing: { prompt: '0.000001', completion: '0.000002', overrides }, top_provider: { max_completion_tokens: 1000 }, supported_parameters: [],
+  });
+  const priced = (overrides: unknown[]) => parseMarket({ data: [entry(overrides)] }, '2026-12-16')?.models[0]?.price;
+  assert.deepEqual(priced([{ prompt: '0.000009' }, { min_prompt_tokens: 200000, prompt: '0.000002', completion: '0.000004' }])?.longContext, { aboveInputTokens: 200000, input: 2, output: 4 });
+  assert.equal(priced([{ prompt: '0.000009' }])?.longContext, undefined);
+});
+
 void test('行情：不是列表的形狀回 null，壞的那一筆跳過', () => {
   assert.equal(parseMarket({ error: { message: 'x' } }, '2026-12-16'), null);
   assert.equal(parseMarket({ data: [{ nope: 1 }] }, '2026-12-16'), null);
@@ -104,6 +114,14 @@ void test('蓋目錄：目錄有的只換價格與上限，新的照行情加進
   const estimate = live.estimate(request, { expectedOutputTokens: { low: 1000, high: 1000 } });
   assert.equal(estimate?.pricesAsOf, '2026-12-16');
   assert.equal(live.estimate({ ...request, model: 'my-fine-tune' }, { expectedOutputTokens: { low: 1, high: 1 } }), null);
+});
+
+void test('蓋目錄：OpenRouter 的模型不寫輸出上限，和讀行情之前一樣照轉去的那一家（L2 第一輪 6-4）', () => {
+  const client = createAiClient();
+  const overrides = marketOverrides(client.providers(), { openrouter: [{ id: 'openai/gpt-6.1-terra', label: null }] }, market());
+  const model = overrides.providers?.find(each => each.id === 'openrouter')?.models?.find(each => each.id === 'openai/gpt-6.1-terra');
+  assert.ok(model?.prices);
+  assert.equal(model.maxOutputTokens, undefined);
 });
 
 void test('蓋目錄：沒有行情時只加服務列出的名稱，目錄的價格不動', () => {

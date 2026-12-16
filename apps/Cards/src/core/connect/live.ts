@@ -32,13 +32,25 @@ function modelInfo(value: unknown): ModelInfo | null {
 }
 
 const isNumberOrNull = (value: unknown): boolean => value === null || (typeof value === 'number' && Number.isFinite(value));
-/** 行情的一筆：存進去的是套件交出的形狀，讀回來只驗會用到的欄位，價格交給套件的目錄驗（壞的那一筆套件會跳過）。 */
+const isCount = (value: unknown): boolean => value === null || (typeof value === 'number' && Number.isInteger(value) && value > 0);
+const isAmount = (value: unknown): boolean => typeof value === 'number' && Number.isFinite(value) && value >= 0;
+const optionalAmount = (value: unknown): boolean => value === undefined || isAmount(value);
+/** 價格的每一欄都驗：壞的值蓋到內建模型上，套件會把整個模型從目錄跳過（L2 第一輪 4）。 */
+function isPrice(value: unknown): boolean {
+  if (value === null) return true;
+  if (!isRecord(value) || !isAmount(value.input) || !isAmount(value.output) || !optionalAmount(value.cachedInput) || !optionalAmount(value.cacheWrite)) return false;
+  const long = value.longContext;
+  return long === undefined || (isRecord(long) && isCount(long.aboveInputTokens) && long.aboveInputTokens !== null && isAmount(long.input) && isAmount(long.output) && optionalAmount(long.cachedInput));
+}
+/** 行情的一筆：存進去的是套件交出的形狀，讀回來每一欄都驗，壞的那一筆跳過。 */
 function marketModel(value: unknown): MarketModel | null {
-  if (!isRecord(value) || typeof value.id !== 'string' || typeof value.text !== 'boolean' || typeof value.reasoning !== 'boolean' || !Array.isArray(value.inputs)) return null;
-  if (!isNumberOrNull(value.created) || !isNumberOrNull(value.maxOutputTokens) || !isNumberOrNull(value.contextTokens)) return null;
-  if (value.price !== null && !isRecord(value.price)) return null;
+  if (!isRecord(value) || typeof value.id !== 'string' || typeof value.text !== 'boolean' || typeof value.reasoning !== 'boolean') return null;
+  if (!Array.isArray(value.inputs) || !value.inputs.every(each => each === 'text' || each === 'image' || each === 'pdf')) return null;
+  if (!isNumberOrNull(value.created) || !isCount(value.maxOutputTokens) || !isCount(value.contextTokens) || !isPrice(value.price)) return null;
   return value as unknown as MarketModel;
 }
+/** 真的日期：2026-02-30 這種不算。 */
+const isDate = (value: unknown): value is string => typeof value === 'string' && DATE.test(value) && localDate(Date.parse(`${value}T00:00:00Z`) || 0, 0) === value;
 
 /** 讀這台裝置存的：讀不懂的那一家或那一筆跳過，整份讀不懂當成沒有。 */
 export function readLive(raw: unknown): LiveCache {
@@ -49,7 +61,7 @@ export function readLive(raw: unknown): LiveCache {
     lists[provider] = { secret: list.secret, at: list.at, models: list.models.map(modelInfo).filter(each => each !== null) };
   }
   const stored = isRecord(value.market) ? value.market : null;
-  const market = stored && time(stored.at) && isRecord(stored.market) && typeof stored.market.fetchedAt === 'string' && DATE.test(stored.market.fetchedAt) && Array.isArray(stored.market.models)
+  const market = stored && time(stored.at) && isRecord(stored.market) && isDate(stored.market.fetchedAt) && Array.isArray(stored.market.models)
     ? { at: stored.at, market: { fetchedAt: stored.market.fetchedAt, models: stored.market.models.map(marketModel).filter(each => each !== null) } }
     : null;
   return { lists, market };
@@ -87,7 +99,9 @@ export function listedModels(cache: LiveCache, provider: string): string[] | nul
   return list ? chatModels(provider, list.models, marketOf(cache)).map(each => each.id) : null;
 }
 
-/** 「12-16」：讀到的那一天（照這台電腦的時區）。 */
-export function shortDay(ms: number, offsetMinutes: number): string {
-  return new Date(ms + offsetMinutes * 60_000).toISOString().slice(5, 10);
+/** 「2026-12-16」：那一刻在這台電腦的時區是哪一天。 */
+export function localDate(ms: number, offsetMinutes: number): string {
+  return new Date(ms + offsetMinutes * 60_000).toISOString().slice(0, 10);
 }
+/** 「12-16」：讀到的那一天（照這台電腦的時區）。 */
+export const shortDay = (ms: number, offsetMinutes: number): string => localDate(ms, offsetMinutes).slice(5);

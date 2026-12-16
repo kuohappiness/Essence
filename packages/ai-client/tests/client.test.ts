@@ -1087,6 +1087,8 @@ void test('估價警告整類：只在費用真的照服務回報的另一個模
   const catalog = { providers: [{ id: 'openrouter', models: [
     { id: 'known-a', prices: [{ input: 1, output: 0 }], pricesAsOf: '2026-11-25' },
     { id: 'known-b', prices: [{ input: 7, output: 0 }], pricesAsOf: '2026-11-25' },
+    // 目錄有、沒有價格（從服務讀到的清單加進來、行情對不到的快照名稱，D-268）：照請求的估（L2 第一輪 2）。
+    { id: 'snapshot-c' },
   ] }] };
   const priceOf: Record<string, number> = { 'known-a': 1, 'known-b': 7 };
   const reply = (model: string, usage: boolean, cost: boolean): MockReply => ({
@@ -1097,7 +1099,7 @@ void test('估價警告整類：只在費用真的照服務回報的另一個模
     ].map(data => `data: ${JSON.stringify(data)}\n\n`).join('') + 'data: [DONE]\n\n'],
   });
   for (const requested of ['known-a', 'unknown-x']) {
-    for (const reported of ['known-a', 'known-b', 'unknown-y']) {
+    for (const reported of ['known-a', 'known-b', 'unknown-y', 'snapshot-c']) {
       for (const [usage, cost] of [[true, true], [true, false], [false, false]]) {
         const label = `請求 ${requested}、服務說 ${reported}、${usage ? '有' : '沒有'}用量、${cost ? '有' : '沒有'}回報金額`;
         const result = await createAiClient({ fetch: mockFetch([reply(reported, usage, cost)]), clock: instantClock(), catalog })

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { mockFetch } from '../../../packages/ai-client/src/testing.ts';
 import { SERVICES } from '../src/obsidian/ai-cards.ts';
-import { cardsClient, keyOf, modelChoices, modelOf, providerChoices, providerName, readConnection, reasoningAvailable, REASONING_CHOICES, sharedWith, testConnection, withSecret } from '../src/core/connect/index.ts';
+import { cardsClient, directRequest, keyOf, modelChoices, modelOf, providerChoices, providerName, readConnection, reasoningAvailable, reasoningOf, REASONING_CHOICES, sharedWith, testConnection, withSecret } from '../src/core/connect/index.ts';
 
 const FAKE_KEY = 'sk-cards-settings-test-1111';
 const client = cardsClient();
@@ -38,6 +38,17 @@ void test('從服務讀到的清單（D-268）：推薦的排最上面，其餘�
   assert.ok(openai);
   assert.equal(reasoningAvailable(openai, 'gpt-6-chat'), false);
   assert.equal(reasoningAvailable(openai, 'gpt-5.6-terra'), true);
+  // 不能調推理的模型：存的等級不送、快照也寫照服務的預設（L2 第一輪 5）。
+  const chat = { ...readConnection({ provider: 'openai', reasoning: 'high', models: { openai: 'gpt-6-chat' } }, live.providers()) };
+  assert.equal(reasoningOf(chat, openai), 'default');
+  assert.equal(directRequest({ connection: chat, provider: openai, apiKey: FAKE_KEY, prompt: 'p', materials: [] }).reasoning, undefined);
+  assert.equal(reasoningOf({ ...chat, models: {} }, openai), 'high');
+  // 讀到清單之後，沒選過的服務照推薦的或內建的第一個；OpenRouter 沒填就是空的，不拿清單的第一個替家長選（L2 第一輪 1）。
+  const router = cardsClient(undefined, { providers: [{ id: 'openrouter', models: [{ id: 'openai/gpt-6.3-astra' }] }, { id: 'anthropic', models: [{ id: 'claude-new-6' }] }] }).providers();
+  const empty = readConnection(undefined, router);
+  assert.equal(modelOf(empty, router.find(p => p.id === 'openrouter') ?? provider('openrouter')), '');
+  assert.equal(modelOf(empty, router.find(p => p.id === 'anthropic') ?? provider('anthropic')), 'claude-opus-5-5');
+  assert.equal(modelOf({ ...empty, models: { openrouter: 'anthropic/claude-sonn' } }, router.find(p => p.id === 'openrouter') ?? provider('openrouter')), 'anthropic/claude-sonn');
 });
 
 void test('這台電腦存的設定：讀不懂的欄位用預設，金鑰的名稱只收 SecretStorage 的格式，換服務再換回來模型還在', () => {
@@ -53,8 +64,8 @@ void test('這台電腦存的設定：讀不懂的欄位用預設，金鑰的名
   assert.equal(modelOf(saved, provider('openai')), 'gpt-5.6-terra');
   assert.equal(modelOf(saved, provider('openrouter')), 'google/gemini-3.8-flash');
   assert.equal(modelOf(empty, provider('openrouter')), '');
-  // 選單上已經沒有的模型（下架）：改回推薦的。
-  assert.equal(modelOf({ ...saved, models: { google: 'gemini-1-gone' } }, provider('google')), 'gemini-3.8-flash');
+  // 選單上已經沒有的模型（下架）：照選的送，失敗照 model_not_found 寫，不默默換成別的（D-268 任務說明 §2 第 3 點，L2 第一輪 1）。
+  assert.equal(modelOf({ ...saved, models: { google: 'gemini-1-gone' } }, provider('google')), 'gemini-1-gone');
 });
 
 void test('金鑰：只記名稱，值向 SecretStorage 拿；沒選、找不到或是空的、樣子不像金鑰，各自分開，都不交出值', () => {

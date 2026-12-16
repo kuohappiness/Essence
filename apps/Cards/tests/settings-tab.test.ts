@@ -563,12 +563,11 @@ void test('AI 連線（D-268）：讀不到模型清單與價格，跳提示、�
   };
   const h = await open(t, { desktop: true, secrets: { 'family-openai': AI_KEY }, localStorage: { [AI_PREFS]: { provider: 'openai', secrets: { openai: 'family-openai' } } }, fetch });
   await settle();
-  // 使用者 2026-12-16：讀不到清單要有提示。跳一次提示，模型那一列也寫（紅字），說先用什麼。
-  const listNotice = h.notices.find(text => text.startsWith('Essence Cards：讀不到 ChatGPT 的模型清單：'));
-  assert.ok(listNotice, h.notices.join('|'));
-  assert.match(listNotice, /先用外掛內建的模型。$/);
-  assert.ok(h.notices.some(text => /^Essence Cards：讀不到最新的模型價格：.+費用先照外掛內建的價格估計。$/.test(text)), h.notices.join('|'));
-  assert.deepEqual(problems(h.row(MODEL).descEl).map(text => `Essence Cards：${text}`), h.notices.filter(text => text.includes('讀不到')));
+  // 使用者 2026-12-16：讀不到清單要有提示。清單與價格合成一則提示，模型那一列也寫（紅字），說先用什麼。
+  const said = h.notices.filter(text => text.includes('讀不到'));
+  assert.equal(said.length, 1, h.notices.join('|'));
+  assert.match(said[0], /^Essence Cards：讀不到 ChatGPT 的模型清單：.+先用外掛內建的模型。讀不到最新的模型價格：.+費用先照外掛內建的價格估計。$/);
+  assert.equal(`Essence Cards：${problems(h.row(MODEL).descEl).join('')}`, said[0]);
   assert.deepEqual(h.row(MODEL).dropdown?.options.map(option => option.label), ['GPT-5.6 Terra']);
 
   // 十分鐘內再打開設定頁：不重讀、不再跳提示，那一列照樣寫原因。
@@ -621,4 +620,36 @@ void test('AI 連線（D-268）：選項超過 80 個（OpenRouter）改成打�
   assert.equal(datalist?.children[0].attr.value, 'vendor/model-89');
   assert.equal(row.desc, '打幾個字就會列出相符的模型，例如 gemini、claude。');
   assert.ok(lines(row.descEl).includes(`模型清單 ${today()} 更新。`), lines(row.descEl).join('|'));
+});
+
+void test('AI 連線（D-268）：選過的模型清單上沒有了，照樣留著、標「清單上沒有」，不換成別的', async t => {
+  const fetch = (url: string) => Promise.resolve(url.startsWith('https://openrouter.ai/') ? json(MARKET) : json({ data: [{ id: 'gpt-6.3-astra', created: 1797000000 }] }));
+  const h = await open(t, { desktop: true, secrets: { 'family-openai': AI_KEY }, fetch,
+    localStorage: { [AI_PREFS]: { provider: 'openai', models: { openai: 'gpt-5.1-gone' }, secrets: { openai: 'family-openai' } } } });
+  await settle();
+  assert.deepEqual(h.row(MODEL).dropdown?.options.map(option => [option.value, option.label]), [['gpt-6.3-astra', 'GPT-6.3 Astra'], ['gpt-5.1-gone', 'gpt-5.1-gone（清單上沒有）']]);
+  assert.equal(h.row(MODEL).dropdown?.value, 'gpt-5.1-gone');
+});
+
+void test('AI 連線（D-268）：正在讀清單時換了服務，讀完再讀新選的那一家，不丟掉（L2 第一輪 3）', async t => {
+  const waiting: (() => void)[] = [];
+  const asked: string[] = [];
+  const fetch = (url: string) => {
+    asked.push(new URL(url).hostname);
+    const body = url.startsWith('https://openrouter.ai/') ? MARKET : url.includes('googleapis') ? { models: [{ name: 'models/gemini-4-argon', displayName: 'Gemini 4 Argon', supportedGenerationMethods: ['generateContent'] }] } : { data: [{ id: 'gpt-6.3-astra' }] };
+    return new Promise<Response>(resolve => { waiting.push(() => { resolve(json(body)); }); });
+  };
+  const h = await open(t, { desktop: true, secrets: { 'family-openai': AI_KEY, 'family-gemini': 'AIza-cards-settings-tab-3333' }, fetch,
+    localStorage: { [AI_PREFS]: { provider: 'openai', secrets: { openai: 'family-openai', google: 'family-gemini' } } } });
+  assert.deepEqual([...asked].sort(), ['api.openai.com', 'openrouter.ai']);
+  assert.ok(lines(h.row(MODEL).descEl).includes('正在讀這個服務的模型清單與價格…'));
+  h.row(PROVIDER).dropdown?.choose('google');
+  await settle();
+  assert.equal(asked.length, 2, '正在讀的時候不另外開一次');
+  for (const done of waiting.splice(0)) done();
+  await settle();
+  assert.deepEqual(asked.slice(2), ['generativelanguage.googleapis.com']);
+  for (const done of waiting.splice(0)) done();
+  await settle();
+  assert.ok(h.row(MODEL).dropdown?.options.some(option => option.value === 'gemini-4-argon'), JSON.stringify(h.row(MODEL).dropdown?.options));
 });

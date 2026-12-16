@@ -52,7 +52,8 @@ function priceOf(pricing: unknown): PriceSpec | null {
   if (cachedInput !== null) price.cachedInput = cachedInput;
   const cacheWrite = perMillion(pricing.input_cache_write);
   if (cacheWrite !== null) price.cacheWrite = cacheWrite;
-  const long = (Array.isArray(pricing.overrides) ? pricing.overrides : []).find(isObject);
+  // 長上下文的價格：找寫了門檻（min_prompt_tokens）的那一筆，不一定是第一筆。
+  const long = (Array.isArray(pricing.overrides) ? (pricing.overrides as unknown[]) : []).filter(isObject).find(each => positive(each.min_prompt_tokens) !== null);
   const above = long ? positive(long.min_prompt_tokens) : null;
   const longInput = long ? perMillion(long.prompt) : null;
   const longOutput = long ? perMillion(long.completion) : null;
@@ -167,7 +168,8 @@ export function marketOverrides(providers: readonly ProviderSpec[], lists: Reado
         if (match && !match.reasoning) spec.reasoning = { path: (provider.defaults?.reasoning?.path ?? 'reasoning'), values: {} };
         if (match?.contextTokens) spec.contextTokens = match.contextTokens;
       }
-      if (match?.maxOutputTokens) spec.maxOutputTokens = match.maxOutputTokens;
+      // OpenRouter 自己的模型不寫輸出上限：照轉去的那一家的預設，和讀行情之前一樣不送 max_tokens（L2 第一輪 6-4）。
+      if (match?.maxOutputTokens && provider.id !== 'openrouter') spec.maxOutputTokens = match.maxOutputTokens;
       if (match?.price && market) {
         spec.prices = [match.price];
         spec.pricesAsOf = market.fetchedAt;

@@ -2,7 +2,7 @@ import {
   baselineOf, beginDeepen, buildDeepenPrompt, chooseBase, composeBatch, deepenPending, deepenRulesOf, deepenRow, deepenSubjectOf, deepenTargets, directJob, goneTargets, inspectDeepen, latestMap, ownSnapshots, readDeepenJobs, readSkips, readSnapshot, remindOf, RULE_SUBJECTS, skipFor, runDeepen, settleUnclear, sha256Hex, stamp, unitSiblings,
 } from '../core/ai/index.ts';
 import type { CardForm, Purpose, DeepenInspection, DeepenJob, DeepenResult, DeepenRow, DeepenStop, DirectEvidence, EmbeddedRules, SentFile, SnapshotInfo } from '../core/ai/index.ts';
-import { directRequest, evidenceOf, failureLog, materialProblem, providerName, providerProblem, sendDirect, sendingLine, sentFiles } from '../core/connect/index.ts';
+import { directRequest, evidenceOf, failureLog, materialProblem, providerName, providerProblem, reasoningOf, sendDirect, sendingLine, sentFiles } from '../core/connect/index.ts';
 import type { Connection, DirectFailure, DirectProgress, Material, ProviderSpec } from '../core/connect/index.ts';
 import { endpoint, NO_KEY } from './ai-cards.ts';
 import type { DirectDeps } from './ai-cards.ts';
@@ -392,7 +392,8 @@ export function createDeepen(deps: DeepenDeps) {
       const request = directRequest({ ...target, apiKey, prompt, materials, signal: controller.signal });
       const sent = await sendDirect(direct.client, request, onProgress);
       if (sent.ok) {
-        const reasoning = target.connection.reasoning === 'default' ? null : target.connection.reasoning;
+        const level = reasoningOf(target.connection, target.provider);
+        const reasoning = level === 'default' ? null : level;
         const evidence = evidenceOf(sent.result, providerName(target.provider), files, reasoning, deps.now());
         const saved = mark(current(job) ?? job, { state: 'received', kind: null, at: at(), files, received: evidence });
         return { kind: 'received', job: saved, reply: evidence.text, evidence };

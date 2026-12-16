@@ -4,7 +4,7 @@ import { FENCE_OPEN, sha256Hex, stamp } from '../ai/index.ts';
 import type { DirectEvidence, SentFile } from '../ai/index.ts';
 import { describeAiError, isAiError } from './client.ts';
 import type { AiClient, AiErrorKind, GenerateRequest, GenerateResult, InputKind, ProgressEvent, ProviderSpec } from './client.ts';
-import { modelOf, providerName } from './connection.ts';
+import { modelOf, providerName, reasoningOf } from './connection.ts';
 import type { Connection } from './connection.ts';
 
 /** 家長選的一個教材檔（§5）：照原樣送出，不切頁、不轉檔，內容不存。 */
@@ -81,7 +81,7 @@ export function directRequest(input: {
   const files = input.materials.map(material => isPdf(material)
     ? { type: 'file' as const, mediaType: material.mediaType, data: material.data, name: `material-${++pdfs}.pdf`, ...material.pages === null ? {} : { pages: material.pages } }
     : { type: 'image' as const, mediaType: material.mediaType, data: material.data });
-  const { reasoning } = input.connection;
+  const reasoning = reasoningOf(input.connection, input.provider);
   return {
     endpoint: { provider: input.provider.id },
     apiKey: input.apiKey,

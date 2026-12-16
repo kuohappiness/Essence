@@ -81,12 +81,21 @@ export function readConnection(raw: unknown, providers: readonly ProviderSpec[])
   return { provider, models: strings(value.models, text => text.trim() !== ''), reasoning, secrets: strings(value.secrets, text => SECRET_ID.test(text)) };
 }
 
-/** 這一家現在用的模型：選過而且還在選單上的；沒有選單（自己填）的照填的；都沒有就是推薦的或第一個，再沒有是空字串。 */
+/**
+ * 這一家現在用的模型：選過或填過的照原樣，清單上沒有了也不換（D-268 任務說明 §2 第 3 點：選單標「清單上沒有」，送出失敗照 model_not_found 寫）。
+ * 沒選過的用推薦的，沒有推薦的用外掛內建目錄的第一個；內建目錄沒有模型的服務（OpenRouter）是空字串，要家長自己填，不拿讀到的清單替家長選（L2 第一輪 1）。
+ */
 export function modelOf(connection: Connection, provider: ProviderSpec): string {
-  const choices = modelChoices(provider);
   const chosen = connection.models[provider.id]?.trim();
-  if (chosen && (!choices.length || choices.some(choice => choice.id === chosen))) return chosen;
-  return choices[0]?.id ?? '';
+  if (chosen) return chosen;
+  const recommended = RECOMMENDED.find(r => r.provider === provider.id)?.model;
+  if (recommended && provider.models.some(model => model.id === recommended)) return recommended;
+  return builtinProviders().find(each => each.id === provider.id)?.models[0]?.id ?? '';
+}
+
+/** 這一次送出的推理等級：模型不能調推理等級時是「照服務的預設」，請求不送、快照也照這個寫（L2 第一輪 5）。 */
+export function reasoningOf(connection: Connection, provider: ProviderSpec): Connection['reasoning'] {
+  return reasoningAvailable(provider, modelOf(connection, provider)) ? connection.reasoning : 'default';
 }
 
 /**
@@ -131,6 +140,10 @@ export function keyOf(connection: Connection, getSecret: (id: string) => string 
  * Cards 用的連線（D-241）：用 fetch；Anthropic 一律加 anthropic-dangerous-direct-browser-access，否則 Obsidian 裡會被 CORS 擋（探針 P1）。
  * live 是從服務讀到的模型清單與行情合成的蓋目錄資料（D-268，live.ts 的 liveOverrides）。fetch 只給測試用，不給就是執行環境的 fetch。
  */
+let builtin: readonly ProviderSpec[] | null = null;
+/** 外掛內建的目錄（沒蓋過清單與行情）。 */
+const builtinProviders = (): readonly ProviderSpec[] => builtin ??= cardsClient().providers();
+
 export function cardsClient(fetch?: FetchLike, live?: CatalogOverrides): AiClient {
   return createAiClient({
     ...fetch ? { fetch } : {},

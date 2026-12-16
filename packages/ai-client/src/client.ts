@@ -289,7 +289,9 @@ export function createAiClient(options: AiClientOptions = {}): AiClient {
         if (!output.text && output.stopReason !== 'length') throw fail('server', `response has no text: ${output.rawStopReason}`, after);
         progress({ type: 'done' });
         // 服務說回答的是目錄裡另一個模型（相容服務、代理、路由換了模型）：照回答的那一個估價；不認得的（快照名稱）照請求的（L2 第二輪 R13）。
-        const answered = output.resolvedModel === null ? undefined : r.models.find(m => m.id === output.resolvedModel);
+        // 認得但沒有價格的（從服務讀到的清單加進目錄、行情對不到的快照名稱，D-268）也照請求的，不讓費用變成不知道。
+        const found = output.resolvedModel === null ? undefined : r.models.find(m => m.id === output.resolvedModel);
+        const answered = found?.prices?.length ? found : undefined;
         const cost = output.reportedCost !== null
           ? { amount: output.reportedCost, currency: 'USD' as const, estimated: false, pricesAsOf: null }
           : costOf(output.usage, answered ?? r.model, dayOf(startedAt));

@@ -1,7 +1,7 @@
 import { abandonJob, beginSave, buildPrompt, directJob, inspectReply, NEWER_SAVE, planDraft, publish, publishedElsewhere, readJobs, rebuildDeck, reservedIds, RULE_SUBJECTS, sha256Hex, skipDeck, stamp, unitCode, withCode } from '../core/ai/index.ts';
 import type { CardForm, CardJob, DeckStop, DirectEvidence, DirectJob, EmbeddedRules, Inspection, PromptSubject, PublishIo, PublishResult, SavedDeck, SentFile } from '../core/ai/index.ts';
 import { blockIds, codeKey, newId, parseDeck, termKey } from '../core/deck/index.ts';
-import { directRequest, evidenceOf, failureLog, materialProblem, modelOf, providerName, providerProblem, sendDirect, sendingLine, sentFiles } from '../core/connect/index.ts';
+import { directRequest, evidenceOf, failureLog, materialProblem, modelOf, providerName, providerProblem, reasoningOf, sendDirect, sendingLine, sentFiles } from '../core/connect/index.ts';
 import type { AiClient, Connection, DirectFailure, DirectLog, DirectProgress, KeyLookup, Material, ProviderSpec } from '../core/connect/index.ts';
 import type { State, WriteBlock } from '../state/index.ts';
 
@@ -261,7 +261,8 @@ export function createAiCards(deps: AiCardsDeps) {
       const request = directRequest({ ...target, apiKey, prompt, materials, signal: controller.signal });
       const sent = await sendDirect(direct.client, request, onProgress);
       if (sent.ok) {
-        const reasoning = target.connection.reasoning === 'default' ? null : target.connection.reasoning;
+        const level = reasoningOf(target.connection, target.provider);
+        const reasoning = level === 'default' ? null : level;
         const evidence = evidenceOf(sent.result, providerName(target.provider), files, reasoning, deps.now());
         const saved = mark(current(job) ?? job, { state: 'received', kind: null, at: at(), files, received: evidence });
         return { kind: 'received', job: saved, reply: evidence.text, evidence };

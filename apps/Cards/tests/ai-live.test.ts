@@ -27,6 +27,12 @@ void test('讀這台裝置存的：讀不懂的整份當成沒有，壞的那一
   assert.deepEqual(cache.lists.openai.models, [{ id: 'gpt-6.3-astra', label: null, created: 1797000000000 }, { id: 'gpt-4o', label: 'GPT-4o', generates: true }]);
   assert.equal(cache.market?.market.models.length, MARKET.models.length);
   assert.equal(readLive({ market: { at: NOW, market: { fetchedAt: '12/16', models: [] } } }).market, null);
+  // 不存在的日期、壞的價格與上限：整份或那一筆不用，免得蓋到內建模型上讓它從目錄消失（L2 第一輪 4）。
+  assert.equal(readLive({ market: { at: NOW, market: { fetchedAt: '2026-02-30', models: [] } } }).market, null);
+  const good = MARKET.models[0];
+  const bad = [{ ...good, price: { input: -1, output: 1 } }, { ...good, price: { input: '1', output: 1 } }, { ...good, price: { input: 1, output: 1, longContext: { aboveInputTokens: 0, input: 1, output: 1 } } },
+    { ...good, maxOutputTokens: 1.5 }, { ...good, contextTokens: 0 }, { ...good, inputs: ['text', 'video'] }];
+  assert.deepEqual(readLive({ market: { at: NOW, market: { fetchedAt: '2026-12-16', models: [...bad, good] } } }).market?.market.models, [good]);
   // 存進去再讀回來一樣（存的是 JSON）。
   const saved = withMarket(withList(empty, 'openai', cache.lists.openai), NOW, MARKET);
   assert.deepEqual(readLive(JSON.parse(JSON.stringify(saved))), saved);

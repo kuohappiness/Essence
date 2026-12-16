@@ -1,6 +1,6 @@
 import { Notice, requireApiVersion } from 'obsidian';
 import type { App } from 'obsidian';
-import { cardsClient, describeAiError, keyOf, listDue, listedModels, liveOverrides, marketDue, providerName, readConnection, readLive, shortDay, withList, withMarket } from '../core/connect/index.ts';
+import { cardsClient, describeAiError, keyOf, listDue, listedModels, liveOverrides, localDate, marketDue, providerName, readConnection, readLive, shortDay, withList, withMarket } from '../core/connect/index.ts';
 import type { AiClient, AiError, FetchLike, LiveCache, ProviderSpec } from '../core/connect/index.ts';
 import { aiConnection, aiModels } from '../ui/prefs.ts';
 
@@ -54,6 +54,7 @@ export function liveModels(app: App, onError: (error: unknown) => void, options:
   const problems: { list: Map<string, string>; market: string | null } = { list: new Map(), market: null };
   const controller = new AbortController();
   let running: Promise<void> | null = null;
+  let queued: { force: boolean; notify: boolean } | null = null;
   let built: { raw: string; client: AiClient } | null = null;
 
   const load = (): LiveCache => readLive(aiModels.get(app));
@@ -72,10 +73,9 @@ export function liveModels(app: App, onError: (error: unknown) => void, options:
     return built.client;
   }
 
-  function failed(what: string, error: AiError, text: string, notify: boolean, t: number): void {
+  function failed(what: string, error: AiError, t: number): void {
     failedAt.set(what, t);
     onError(error);
-    if (notify) new Notice(TEXT.notice(text));
   }
 
   /** 要讀什麼：沒設好金鑰、都還新鮮就是 null（不用重畫）。 */
@@ -98,6 +98,7 @@ export function liveModels(app: App, onError: (error: unknown) => void, options:
   async function run(job: { provider: ProviderSpec; secret: string; apiKey: string; t: number; wantList: boolean; wantMarket: boolean }, notify: boolean): Promise<void> {
     const { provider, secret, t } = job;
     const listKey = `list:${provider.id}`;
+    const said: string[] = [];
     const signal = controller.signal;
     const [list, market] = await Promise.all([
       job.wantList ? base.listModels({ endpoint: { provider: provider.id }, apiKey: job.apiKey, signal }) : null,
@@ -113,21 +114,26 @@ export function liveModels(app: App, onError: (error: unknown) => void, options:
     } else if (list) {
       const text = TEXT.listFailed(providerName(provider), describeAiError(list.error), TEXT.listFallback(day(next.lists[provider.id]?.at)));
       problems.list.set(provider.id, text);
-      failed(listKey, list.error, text, notify, t);
+      failed(listKey, list.error, t);
+      said.push(text);
     }
     if (market?.ok) {
-      next = withMarket(next, t, market.market);
+      // 牌價日期照這台電腦的日期（套件給的是 UTC），和設定頁寫的那一天一樣（L2 第一輪 6-2）。
+      next = withMarket(next, t, { ...market.market, fetchedAt: localDate(t, offset()) });
       failedAt.delete('market');
       problems.market = null;
     } else if (market) {
       const text = TEXT.marketFailed(describeAiError(market.error), TEXT.marketFallback(day(next.market?.at)));
       problems.market = text;
-      failed('market', market.error, text, notify, t);
+      failed('market', market.error, t);
+      said.push(text);
     }
     if (list?.ok || market?.ok) save(next);
+    // 清單與價格都讀不到時合成一則提示（使用者 2026-12-16：讀不到要有提示，一次就好）。
+    if (notify && said.length) new Notice(TEXT.notice(said.join('')));
   }
 
-  return {
+  const api: LiveModels = {
     client,
     status(provider) {
       const cache = load();
@@ -135,15 +141,22 @@ export function liveModels(app: App, onError: (error: unknown) => void, options:
     },
     listed: provider => listedModels(load(), provider),
     refresh({ force = false, notify = false } = {}) {
-      if (running) return running;
+      // 正在讀的時候又叫（換了服務、換了金鑰）：讀完再照現在的設定看一次，不丟掉（L2 第一輪 3）。
+      if (running) {
+        queued = { force: force || (queued?.force ?? false), notify: notify || (queued?.notify ?? false) };
+        return running;
+      }
       let job: ReturnType<typeof plan>;
       try { job = plan(force); } catch (error) { onError(error); return Promise.resolve(); }
       if (!job) return Promise.resolve();
       running = job(notify).catch(onError).finally(() => {
         running = null;
+        const again = queued;
+        queued = null;
         for (const listener of listeners) {
           try { listener(); } catch (error) { onError(error); }
         }
+        if (again && !controller.signal.aborted) void api.refresh(again);
       });
       for (const listener of listeners) {
         try { listener(); } catch (error) { onError(error); }
@@ -154,6 +167,7 @@ export function liveModels(app: App, onError: (error: unknown) => void, options:
       listeners.add(listener);
       return () => { listeners.delete(listener); };
     },
-    stop() { controller.abort(); listeners.clear(); },
+    stop() { controller.abort(); listeners.clear(); queued = null; },
   };
+  return api;
 }
