@@ -15,6 +15,8 @@
     "restore": "node tools/restore.ts",
     "compare-versions": "node tools/compare-versions.ts",
     "update-vault": "node tools/update-vault.ts",
+    "release": "node tools/release.ts",
+    "release-tag": "node tools/release-tag.ts",
     "locate": "node tools/locate.ts",
     "lint": "eslint src tools tests",
     "knip": "node tools/knip.mjs",

@@ -101,6 +101,9 @@ void test('正式版的條件：tag 不在 main 上有 problem，detached 在 ma
   assert.deepEqual((await releaseProblems(side.dir)).problems, ['HEAD 不在 main 上：正式版只從 main 發布']);
   git(side.dir, 'checkout', '-q', '--detach', 'v0.0.1');
   assert.deepEqual((await releaseProblems(side.dir)).problems, ['HEAD 不在 main 上：正式版只從 main 發布']);
+  // 本機 main 落後、GitHub 上的 main（origin/main）已經含這個 tag：也算在 main 上。
+  git(side.dir, 'update-ref', 'refs/remotes/origin/main', 'v0.0.1^{commit}');
+  assert.deepEqual((await releaseProblems(side.dir)).problems, []);
 });
 
 void test('安裝：正式使用的 vault 要工作樹乾淨、HEAD 是 tag、package.json 版號相同、DEV 是 false，不符就拒絕', async t => {

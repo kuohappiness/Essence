@@ -31,6 +31,8 @@ export interface UpdateOptions {
   offset?: (ms: number) => number;
   /** --install：考前 7 天內、考試期間或讀不到考試範圍時要有，維護的 AI 先問過使用者才加。 */
   examOk?: boolean;
+  /** 這一輪已經在同一個 root 跑過三段檢查（release.ts 對第二個 vault 起），不再跑一次。 */
+  checksDone?: boolean;
   /** 測試用：換掉整段檢查（check）或其中每一個 npm run（run）、發布前比較、安裝。 */
   seams?: { check?: (root: string) => Promise<void>; run?: NpmRun; compare?: typeof compareVersions; install?: typeof installVault };
 }
@@ -147,6 +149,24 @@ async function snapshot(vault: string, config: string): Promise<Map<string, Uint
 const recordPath = (local: string): string => join(local, 'update-check.json');
 
 /**
+ * --check 的紀錄每個 vault 一份（簡化升版：一輪檢查所有正式 vault 再一起安裝）。舊格式只有一份，照它的 vault 讀。
+ */
+async function readRecords(local: string): Promise<Record<string, CheckRecord>> {
+  let saved: unknown;
+  try { saved = JSON.parse(await readFile(recordPath(local), 'utf8')); } catch { return {}; }
+  if (!saved || typeof saved !== 'object') return {};
+  if ('records' in saved && saved.records && typeof saved.records === 'object') return saved.records as Record<string, CheckRecord>;
+  if ('vault' in saved && typeof saved.vault === 'string') return { [saved.vault]: saved as CheckRecord };
+  return {};
+}
+
+async function writeRecords(local: string, records: Record<string, CheckRecord>): Promise<void> {
+  if (Object.keys(records).length === 0) { await rm(recordPath(local), { force: true }); return; }
+  await mkdir(local, { recursive: true });
+  await writeFile(recordPath(local), JSON.stringify({ records }, null, 2) + '\n');
+}
+
+/**
  * `--check`（D-149 第 6 點、D-150 第 9 點；任務說明 1-5）：正式版的條件 → 三段檢查（runUpdateChecks）→ 考前提醒 → 備份 → 發布前比較 →
  * 印出摘要，記下這次的備份與報告。登錄過的測試 vault 不查正式版的條件（演練用）。
  */
@@ -162,7 +182,7 @@ export async function checkUpdate(options: UpdateOptions): Promise<CheckResult> 
     const { problems } = await releaseProblems(root);
     if (problems.length) throw Error('正式使用的 vault 只裝正式版，條件不符：\n- ' + problems.join('\n- '));
   }
-  await (options.seams?.check ?? (at => runUpdateChecks(at, options.seams?.run)))(root);
+  if (!options.checksDone) await (options.seams?.check ?? (at => runUpdateChecks(at, options.seams?.run)))(root);
   const exam = await reminder(vault, now, offset);
   const made = await backupVault({ vault, to: options.to, config, by: 'update-vault', now: options.now, offset: options.offset });
   const zip = new Uint8Array(await readFile(made.path));
@@ -189,13 +209,12 @@ export async function checkUpdate(options: UpdateOptions): Promise<CheckResult> 
   let notes = '';
   try { notes = git(root, ['tag', '-l', '--format=%(contents)', 'v' + (JSON.parse(await readFile(join(root, 'manifest.json'), 'utf8')) as { version: string }).version]); } catch { /* 沒有 tag */ }
   const record: CheckRecord = { vault, head, test, backup: made.path, backupSha: hashBytes(zip), report, baseline: base, created: formatTime(now, offset) };
-  await mkdir(local, { recursive: true });
-  await writeFile(recordPath(local), JSON.stringify(record, null, 2) + '\n');
+  await writeRecords(local, { ...await readRecords(local), [vault]: record });
   return { ...record, exam, differences, devices, notes };
 }
 
 /**
- * `--install`：重新確認 --check 之後 HEAD 沒變、卡組與 data.json 沒變（紀錄只多了後面的行可以），變了就要求重跑 --check；
+ * `--install`：找這個 vault 自己的 --check 紀錄，重新確認 --check 之後 HEAD 沒變、卡組與 data.json 沒變（紀錄只多了後面的行可以），變了就要求重跑 --check；
  * 考前提醒在範圍內時要有 --exam-ok；然後照 tools/install.ts 安裝。
  */
 export async function installUpdate(options: UpdateOptions): Promise<{ build: string; kind: string }> {
@@ -205,9 +224,9 @@ export async function installUpdate(options: UpdateOptions): Promise<{ build: st
   const offset = (options.offset ?? (ms => -new Date(ms).getTimezoneOffset()))(now);
   const vault = await realpath(options.vault);
   const config = await pluginConfig(vault, options.config);
-  let record: CheckRecord;
-  try { record = JSON.parse(await readFile(recordPath(local), 'utf8')) as CheckRecord; } catch { throw Error('還沒跑 --check'); }
-  if (record.vault !== vault) throw Error(`上一次 --check 是 ${record.vault}，不是這個 vault；先跑 --check`);
+  const records = await readRecords(local);
+  const record = Object.hasOwn(records, vault) ? records[vault] : undefined;
+  if (!record) throw Error('這個 vault 還沒跑 --check' + (Object.keys(records).length ? `（跑過的是 ${Object.keys(records).join('、')}）` : ''));
   if (git(root, ['rev-parse', 'HEAD']) !== record.head) throw Error('HEAD 在 --check 之後換了；重跑 --check');
   const zip = new Uint8Array(await readFile(record.backup));
   if (hashBytes(zip) !== record.backupSha) throw Error('--check 的備份檔變了；重跑 --check');
@@ -218,7 +237,9 @@ export async function installUpdate(options: UpdateOptions): Promise<{ build: st
   const exam = await reminder(vault, now, offset);
   if (exam.needsOk && !options.examOk) throw Error(exam.message + '。要照樣裝，先問過使用者再加 --exam-ok');
   const result = await (options.seams?.install ?? installVault)({ vault, config, root, local });
-  await rm(recordPath(local), { force: true });
+  const left = await readRecords(local);
+  delete left[vault];
+  await writeRecords(local, left);
   return { build: result.build, kind: result.kind };
 }
 

@@ -1,0 +1,35 @@
+# 升正式版的步驟
+
+> 狀態：💡 助理提案（2026-12-16，分支 `claude/project-thread-rlls7t`）：取代「照 [0.4.0 第五項](tasks/release-0.4.0.md#第五項升正式版)九步」；使用者同意合併這個 PR 後改成 ✅，0.7.1 起照這份做。
+
+每一版的任務說明（`tasks/release-<版號>.md`）只寫這一版的內容、測試與〈結果〉，升版本身照這份。安裝的條件照 [D-149](../../../docs/decisions.md#d-149-更新與相容版本紀錄讀取閘門與正式安裝)，擋法都在程式裡（`tools/install.ts`、`tools/update-vault.ts`），這裡不重寫。
+
+## 為什麼這樣改（和照舊比）
+
+0.7.0 照舊流程的卡點：雲端 session 推 tag 被擋，要在使用者的電腦另外打；`update-vault --install` 只記得最後一次 `--check` 的 vault，第二個 vault 要重跑一次檢查（三段檢查約數分鐘）；兩個 vault 各自下指令、各自讀換版；使用者要說兩次同意。改成下面的做法後，使用者只同意一次，電腦上的工作一個指令一步，tag 由 GitHub 打。
+
+## 使用者要做的
+
+1. 看發版 PR 的說明（更新說明、考前提醒、正式 vault 在用嗎），**同意一次**。
+2. 電腦開著（讓 Claude 在上面跑）；iPhone 等同步後把 Obsidian 完全關掉再開。
+
+只有 `--check` 列出「要先問使用者」的事（考前 7 天內或考試期間、發布前比較的基線缺失或比不了），或差異對不到更新說明時，Claude 才再問一次。
+
+## Claude 的步驟
+
+| 步 | 做什麼 | 在哪裡 |
+|---|---|---|
+| 1 | 核對：這一版的測試都過；記下**待測 commit**（測過的那個 commit） | 雲端 |
+| 2 | 開**發版 PR**：新增 `apps/Cards/release/v<版號>.txt`（格式見下），版號檔（`package.json`、`package-lock.json` 兩處、`manifest.json`）照需要改；PR 說明寫更新說明、當下查的考前提醒、正式 vault 在不在用。**問使用者要不要升**，同意才合併（說明檔不是 Markdown，不走只改文件自動合併） | 雲端 |
+| 3 | 合併後，`main` 的 Check 綠燈時 GitHub 自動打附註 tag（`.github/workflows/release-tag.yml` → `tools/release-tag.ts`）。待測 commit 之後外掛的檔又改了、版號不新或不一致時不打、那個 run 失敗：照訊息改，發新的發版 PR | GitHub |
+| 4 | `npm run release -- --check`：抓 tag、在 tag 的乾淨 worktree（主資料夾旁的 `Essence-release-v<版號>`）`npm ci`、對每個正式 vault 備份與發布前比較（三段檢查只跑一次） | 使用者的電腦（RC） |
+| 5 | 看輸出：「要先問使用者」是空的、每個差異都對得到更新說明，就直接下一步；否則把摘要給使用者看、問 | 雲端 |
+| 6 | `npm run release -- --install --open`：每個 vault 各自安裝（已經是這一版的跳過），裝好移除 worktree，在 Windows 用 Obsidian 打開每個 vault 讓電腦這一台換版。考前提醒在範圍內、使用者同意了才加 `--exam-ok` | 使用者的電腦（RC） |
+| 7 | 等手機同步、使用者重開後 `npm run release -- --status`：每個 vault 各裝置最後回報的版本，對照 tag；不再用的裝置不會回報，對照該版任務說明的裝置清單 | 使用者的電腦（RC） |
+| 8 | 收尾：該版任務說明的〈結果〉、roadmap、技術債表 | 雲端 |
+
+第一次用之前，每個正式 vault 登錄一次：`npm run release -- --add <vault>`（清單在主資料夾的 `.local/release-vaults.json`，各 worktree 共用、不進 repo；登錄過的測試 vault 不收）。
+
+**發版說明檔**：第一行 `待測 commit: <sha>`，第二行空白，第三行起是 tag 的內容（更新說明，請每台裝置更新、完全關掉再打開 Obsidian）。tag 不能移：之後才發現問題就發下一個版號。
+
+**退回**：`npm run install-vault -- <正式 vault> --release <舊版號>`（照舊）。

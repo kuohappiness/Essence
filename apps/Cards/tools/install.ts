@@ -96,7 +96,9 @@ export async function releaseProblems(root = defaultRoot): Promise<{ version: st
     let tagged = '';
     try { tagged = git(root, ['rev-parse', '--verify', '--quiet', `refs/tags/v${manifest.version}^{commit}`]); } catch { /* 沒有這個 tag */ }
     if (tagged !== commit) problems.push(`HEAD 不是 tag v${manifest.version}` + (tagged ? `（那個 tag 在 ${tagged.slice(0, 7)}）` : '（沒有這個 tag）'));
-    try { git(root, ['merge-base', '--is-ancestor', 'HEAD', 'refs/heads/main']); } catch { problems.push('HEAD 不在 main 上：正式版只從 main 發布'); }
+    // 本機的 main 常落後（主資料夾停在別的分支、沒拉）：GitHub 上的 main（上次 fetch 的 origin/main）也算（簡化升版）。
+    const onMain = (ref: string): boolean => { try { git(root, ['merge-base', '--is-ancestor', 'HEAD', ref]); return true; } catch { return false; } };
+    if (!onMain('refs/heads/main') && !onMain('refs/remotes/origin/main')) problems.push('HEAD 不在 main 上：正式版只從 main 發布');
   } catch { problems.push('不在 git 裡，確定不了建置的輸入'); }
   if (pkg.version !== manifest.version) problems.push(`package.json 的版號 ${pkg.version} 和 manifest.json 的 ${manifest.version} 不同`);
   return { version: manifest.version, commit, problems };

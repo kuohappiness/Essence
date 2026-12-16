@@ -1,0 +1,35 @@
+name: Release tag
+# 簡化升版（apps/Cards/docs/release.md）：發版 PR 加了 apps/Cards/release/v<版號>.txt，合併到 main、Check 綠燈後，
+# 在那個 commit 打附註 tag 並推上去。雲端 session 推 tag 會被擋，所以交給這裡打；條件不符時這個 run 失敗、不打（tools/release-tag.ts）。
+# 只在 main 的 push 觸發的 Check 成功後跑：PR 分支的 Check 不算，被取消或失敗的也不算。
+on:
+  workflow_run:
+    workflows: [Check]
+    types: [completed]
+    branches: [main]
+# 推 tag 要寫入權限；只有這個 workflow 有，Check 照舊唯讀。
+permissions:
+  contents: write
+# 同時有兩個 main 的 Check 完成時一個一個來，避免同一個 tag 打兩次。
+concurrency:
+  group: release-tag
+  cancel-in-progress: false
+jobs:
+  tag:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # 打在 Check 驗過的那個 commit，不是現在的 main；要完整歷史與所有 tag 才比得了待測 commit 與已有的版號。
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # 只用 Node 內建的模組，不必安裝相依。
+      - name: Tag
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          node apps/Cards/tools/release-tag.ts --push
