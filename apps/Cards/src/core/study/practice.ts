@@ -9,7 +9,7 @@ import type { PickMate } from './compose.ts';
 import type { DeckEntry, Memory, MemoryColor, Next, ReviewEntry, Slot, TodayInput } from './types.ts';
 
 // 全部卡的一輪（D-097、D-146、D-163 第 4 點）：依目標集合選卡（D-142 原則 5）。Today.slots 只有今天會出的目標，所以不能借 more。
-// 一輪從按下去的時間 since 算：今天稍早答過的這一輪照樣出；since 之後的作答裡最後一次是記住了或太簡單的算完成；答錯照 D-062 的時間再出。
+// 一輪從 since 算：從頭練是按下去的時間，今天稍早答過的這一輪照樣出；接著做（D-269）是今天的界線，今天答對過的不再出；since 之後的作答裡最後一次是記住了或太簡單的算完成；答錯照 D-062 的時間再出。
 
 const IMPORTANCE = { high: 0, medium: 1, low: 2 } as const;
 /** 間隔超過這麼多天算很熟（D-062）。 */

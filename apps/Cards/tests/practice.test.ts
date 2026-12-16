@@ -239,6 +239,39 @@ void test('D-269 從頭練一輪：從現在算，今天答對過的也再出；
   assert.equal(remaining(third.view()), '還剩 2 張');
 });
 
+void test('D-269 問的時候別台的紀錄同步進來、全部都答對了：不再問，直接從現在開始一輪', async t => {
+  const h = await setup(t, { [DECK]: HEAD('2-1') + targets('a', 'b'), [PHONE]: line('2026-10-24T08:00:00.000', 'a', 'good') + '\n' });
+  const s = await h.open(h.round());
+  const ask = s.view();
+  assert.equal(ask.kind === 'done' && ask.done.title, '今天已經答對 1 張');
+  h.write(PHONE, line('2026-10-24T08:00:00.000', 'a', 'good') + '\n' + line('2026-10-24T08:01:00.000', 'b', 'good') + '\n');
+  await h.settle();
+  assert.equal(s.view().kind, 'card');
+  assert.equal(remaining(s.view()), '還剩 2 張');
+});
+
+void test('D-269 問的時候跨過清晨 4 點：回來時照新的一天重算，不再問', async t => {
+  const h = await setup(t, { [DECK]: HEAD('2-1') + targets('a', 'b') }, Date.parse('2026-10-25T03:00:00.000+08:00'));
+  const first = await h.open(h.round());
+  h.rate(first, 'good');
+  first.close();
+  const s = await h.open(h.round());
+  assert.equal(s.view().kind, 'done');
+  s.pause();
+  h.clock.now = Date.parse('2026-10-25T04:10:00.000+08:00');
+  s.resume();
+  assert.equal(s.view().kind, 'card');
+  assert.equal(remaining(s.view()), '還剩 2 張');
+});
+
+for (const [resume, score] of [[true, null], [false, '這輪第一次就答對 2／2']] as const) void test(`D-269 ${resume ? '接著做的完成畫面不顯示「這輪第一次就答對」' : '從頭練一輪的完成畫面照舊顯示「這輪第一次就答對」'}`, async t => {
+  const h = await setup(t, { [DECK]: HEAD('2-1') + targets('a', 'b'), [PHONE]: line('2026-10-24T08:00:00.000', 'a', 'good') + '\n' });
+  const s = await h.open(h.round());
+  s.chooseRound(resume);
+  while (s.view().kind === 'card') h.rate(s, 'good');
+  assert.equal(doneOf(s.view()).score, score ?? undefined);
+});
+
 void test('D-269 跨過清晨 4 點：昨天答對的不算今天，不問', async t => {
   const h = await setup(t, { [DECK]: HEAD('2-1') + targets('a', 'b') });
   const first = await h.open(h.round());

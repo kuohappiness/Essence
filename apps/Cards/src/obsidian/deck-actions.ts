@@ -178,7 +178,7 @@ export function wireDeckActions(host: DeckActionsHost): { refresh: () => void } 
   function startFull(path: string): void {
     const count = targetsOf(path).length;
     if (!count) return;
-    // 一輪從按下去的時間算（D-163 第 4 點）：提醒開著時，從按「開始練習」算。
+    // 一輪從按下去的時間算（D-163 第 4 點）：提醒開著時，從按「開始練習」算；今天答對過一些時，複習畫面先問接著做或從頭（D-269）。
     const begin = (): void => { host.start({ deck: path, since: Date.now() }); };
     if (noRemind.get(app)) { begin(); return; }
     new RemindModal(app, count, modals, off => {

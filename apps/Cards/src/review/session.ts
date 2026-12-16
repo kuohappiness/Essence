@@ -206,8 +206,18 @@ export function createSession(options: SessionOptions): Session {
     const count = state.scope({ ...pick, since: dayStart(today.day, today.offset) });
     return count && count.done > 0 && count.done < count.total ? count : null;
   }
+  /** 問的時候狀態變了（別台的紀錄同步進來、跨過清晨 4 點）：重算；不用再問了就直接從現在開始一輪（L2 P2）。 */
+  function reask(): void {
+    asking = resumable();
+    if (!asking) {
+      if ('since' in pick) pick = { ...pick, since: now() };
+      load();
+    }
+  }
   function chooseRound(resume: boolean): void {
     if (!loaded || !asking || !('since' in pick)) return;
+    reask();
+    if (!asking) { notify(); return; }
     const today = state.today();
     pick = { ...pick, since: resume ? dayStart(today.day, today.offset) : now() };
     asking = null;
@@ -220,7 +230,7 @@ export function createSession(options: SessionOptions): Session {
   // （回看中換掉的，回到目前時不補播自動朗讀，D-084）；回看裡這個 ID 的卡之後都不能改評分，衝突解除後也一樣。
   const unsubscribe = state.onChange(() => {
     if (!loaded) return;
-    if (asking) { notify(); return; }
+    if (asking) { reask(); notify(); return; }
     const conflicted = new Set(state.conflicts().map(each => each.id));
     for (const entry of done) if (touches(entry.card, conflicted)) entry.changeable = [];
     if (current && touches(current.card, conflicted)) {
@@ -374,7 +384,8 @@ export function createSession(options: SessionOptions): Session {
     // 停在完成畫面、跨過清晨 4 點回來：照新的一天重新判斷（技術債「完成畫面跨過 4 點」）。
     // 沒有變就不通知，畫面留著同一個物件（同一天回來時什麼都沒換）。
     if (!current) {
-      if (!loaded || asking) return false;
+      if (!loaded) return false;
+      if (asking) { reask(); notify(); return false; }
       const before = view();
       load();
       cached = null;

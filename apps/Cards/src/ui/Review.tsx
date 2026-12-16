@@ -332,7 +332,8 @@ export function Review(props: ReviewProps): React.JSX.Element {
     });
   };
   // 完成畫面沒有 Markdown 的 onReady：打開就是完成畫面、或自評後換成完成畫面時在這裡量。
-  useLayoutEffect(() => { if (view.kind === 'done' && (!opened.current || pendingNext.current !== null)) painted(); });
+  // 全部卡開頭的選擇（D-269）不算打開：量到選了之後第一張卡畫好。
+  useLayoutEffect(() => { if (view.kind === 'done' && !view.done.ask && (!opened.current || pendingNext.current !== null)) painted(); });
 
   const top = view.top;
   /** 預覽：不作答也能往後（canForward 只有預覽有）。 */
