@@ -740,3 +740,11 @@ void test('§5 疑似重複只認候選名稱底下第一個直接一層的理�
   const plan = planDraft(inspected, form(), science, sent, now, counter(), new Set(), '2026-11-16');
   for (const line of lookalike) assert.ok(plan.decks[0].text.includes('\n' + line + '\n'), line);
 });
+
+void test('0.7.1 貼回的出處讀法有問題（位置前面有一句話）：貼上時就提示，和存檔、啟用同一句；[AI 補充]、位置後面接說明的不提示（2026-12-16 國語 L10～L12）', () => {
+  const reply = (sources: string) => R3_REPLY.replace('    - 出處：p.44｜類型：因果', `    - 出處：${sources}｜類型：因果`);
+  const hints = (sources: string) => inspectReply(reply(sources), form(), subject('science'), [], nobody).hints.map(each => each.message).filter(each => each.includes('的出處'));
+  assert.deepEqual(hints('教師用書 備課資源庫 p.107'), ['〈能用粒子運動說明擴散現象〉的出處「教師用書 備課資源庫 p.107」：位置前面有一句話，不確定是不是出處；位置寫在前面、說明寫在後面（例如「p.107 教師用書」）']);
+  assert.equal(hints('p.112、教師用書 備課資源庫 p.106').length, 1);
+  for (const fine of ['[AI 補充]', 'p.84、[AI 補充]', 'p.100（教師用書形近字）', 'p.95 語詞放大鏡', 'p.44']) assert.deepEqual(hints(fine), [], fine);
+});

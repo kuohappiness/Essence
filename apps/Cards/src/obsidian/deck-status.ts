@@ -2,7 +2,7 @@ import { MarkdownView, type App, type WorkspaceLeaf } from 'obsidian';
 import type { ActivateResult, DeckStatusValue, EditorHandle, State, WriteBlock } from '../state/index.ts';
 import { parseDeck } from '../core/deck/index.ts';
 import { editorOf } from './save.ts';
-import { readAndReload } from './stale-views.ts';
+import { readAndReload, reloadQuietly } from './stale-views.ts';
 
 // 目錄的暫停／恢復（D-183 第 6 點、tasks/quiz-practice.md §5）：只在電腦。開在編輯模式的筆記走編輯器（和存檔同一條），沒開著或只開在閱讀模式的走檔案（和離開筆記補 ID 同一條）。
 // 閱讀模式的分頁改隱藏的編輯器，磁碟上留不住；它也不跟著外部的修改重讀，拿來比對會一直是「還沒存進去的修改」（Windows 實機 2026-11-18，草稿在閱讀模式按「啟用」；引言框的「加入」在 intro-run.ts 是同一個原因）。
@@ -99,7 +99,7 @@ async function change(app: App, path: string, onError: (error: unknown) => void,
     const result = await write(view && editorOf(view, path));
     if (result.kind === 'failed') onError(result.error);
     // 寫成之後：還停在寫入前的分頁（閱讀模式、或 Obsidian 沒收到這次修改的通知）也重讀，切回編輯模式時才不會把舊的字存回去。
-    else if (result.kind === 'done' || result.kind === 'saved') await readAndReload(app, path);
+    else if (result.kind === 'done' || result.kind === 'saved') await reloadQuietly(app, [path], onError);
     return tipOf(result);
   } catch (error) {
     onError(error);

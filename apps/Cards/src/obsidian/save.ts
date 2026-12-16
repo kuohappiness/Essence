@@ -3,6 +3,10 @@ import type { App, Editor, Plugin, WorkspaceLeaf } from 'obsidian';
 import { isDeckPath, parseDeck } from '../core/deck/index.ts';
 import type { DuplicateTarget, EditorHandle, IdIssue, IdIssueKind, Malformed, State, WriteBlock, WriteResult } from '../state/index.ts';
 import { unreadableSources, type UnreadableSource } from '../ui/sources.ts';
+import { reloadWithin } from './stale-views.ts';
+
+/** 存檔前重讀停在舊字的分頁最多等多久。 */
+const RELOAD_LIMIT = 3000;
 import { textChanges } from './diff.ts';
 
 // 存檔按鈕、待處理問題的小視窗與離開筆記時的備援（W5 §8-6、D-134），只在電腦接上。
@@ -308,8 +312,11 @@ export function wireSave(host: SaveHost): Saver {
     if (!state || !path || !isDeckPath(path)) return Promise.resolve();
     const running = saving.get(path);
     if (running) return running;
-    const text = view.editor.getValue();
-    const job = state.save(editorOf(view, path)).then(result => {
+    // 停在舊字的分頁先照磁碟重讀（stale-views.ts，L2 R5）：不然把舊字加上 ID 存回去，外面改的內容不見。有還沒存完的字照舊存。
+    const job = reloadWithin(app, path, RELOAD_LIMIT, host.onError).then(async () => {
+      const text = view.editor.getValue();
+      return { text, result: await state.save(editorOf(view, path)) };
+    }).then(({ text, result }) => {
       // 卸載之後才回來：不提示、不加回按鈕、不開小視窗（技術債 W2）。
       if (!alive) return;
       const status = state.deckStatus(path);

@@ -1,5 +1,5 @@
 import { stringify } from 'yaml';
-import { needsOf, parseDeck, splitUnit, TRAILING_ID } from '../deck/index.ts';
+import { needsOf, parseDeck, readSourceParts, SOURCE_PROBLEM_ORDER, SOURCE_PROBLEM_TEXT, splitUnit, TRAILING_ID } from '../deck/index.ts';
 import { laterRelease } from '../version/index.ts';
 import { sha256Hex, titlePrefix } from './prompt.ts';
 import type { CardForm, ExistingTarget, PromptSubject } from './prompt.ts';
@@ -91,6 +91,17 @@ export function inspectReply(reply: string, form: CardForm, subject: PromptSubje
           hints.push({ line: rawLine(line), message: `AI 自己寫了 ID「^${ids.trailing}」：拿掉，存草稿時重配` });
         }
         names.push(piece.lines[line]);
+      }
+      // 出處讀法本身看得出的問題（位置前面有一句話等）：和存檔、啟用的提示同一句，貼上時就說（2026-12-16 國語 L10～L12，貼上 0 個、啟用時才說）。
+      // 要看目錄與教材的（找不到單元、標題）只在 Obsidian 裡判斷。
+      for (const target of deck.targets) {
+        for (const part of readSourceParts(target.fields.sources, deck.props)) {
+          const problem = SOURCE_PROBLEM_ORDER.find(each => part.items.some(item => item.problem === each));
+          if (!problem) continue;
+          const text = part.items.map(item => item.text).join('、');
+          const how = problem === 'before' ? '；位置寫在前面、說明寫在後面（例如「p.107 教師用書」）' : '';
+          hints.push({ line: rawLine(target.line), message: `〈${target.name}〉的出處「${text}」：${SOURCE_PROBLEM_TEXT[problem]}${how}` });
+        }
       }
       for (const [i, line] of lines.entries()) if (/!\[\[[^\]]*\]\]/.test(line)) hints.push({ line: rawLine(i), message: '附件沒有圖檔，這張圖不會顯示' });
       const adds = result.existing.map(each => ({ line: piece.lines[each.line - 1], id: each.id ?? /^(\S+)/.exec(each.name)?.[1] ?? '' }));

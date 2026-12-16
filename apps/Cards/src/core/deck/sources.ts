@@ -14,6 +14,16 @@ export type SourceLink =
   | { kind: 'text' };
 /** 字面上就知道有問題（不用看目錄與材料，§9-5）：term-only 年級學期沒有完整的編號；position 範圍寫反或可能不是頁碼；before 位置前面有一句話；leftover 字裡有像編號的；negative 有否定字。 */
 export type SourceProblem = 'term-only' | 'position' | 'before' | 'leftover' | 'negative';
+/** 讀法本身看得出的問題（不用看目錄與材料）：存檔、啟用的提示和貼回 AI 回覆的檢查用同一句（2026-12-16 國語 L10：貼上檢查原本不看出處）。 */
+export const SOURCE_PROBLEM_TEXT: Readonly<Record<SourceProblem, string>> = {
+  'term-only': '寫了年級學期，沒有完整的單元編號',
+  position: '頁碼或範圍寫反了，連不到',
+  before: '位置前面有一句話，不確定是不是出處',
+  leftover: '裡面有像單元編號的字，沒有算進去',
+  negative: '有否定的字，外掛不確定意思',
+};
+/** 同一段有好幾個問題時說哪一個：照 syntax §1-3 的表。 */
+export const SOURCE_PROBLEM_ORDER: readonly SourceProblem[] = ['term-only', 'position', 'before', 'leftover', 'negative'];
 /** 一個按鈕。text 是原文，手寫的容錯只影響讀法（D-164 第 6 點）。 */
 export interface SourceItem {
   text: string;
@@ -83,9 +93,11 @@ const mask = (text: string, tokens: string[]): string => text.replace(MASKED, ma
  * 課外那一項到下一個頓號為止。連結裡的字先藏起來再切。
  */
 const ITEM_SPLIT = /[、﹑]|[\s,，﹐;；﹔/／]+(?=課外\s*[：:])/g;
-/** 出處的一欄切成項（連結裡的頓號不切）；`check` 和卡組的讀法用同一種切法。 */
 /** 一項只寫 `[AI 補充]`（全形、半形括號，空格可有可無）。 */
 const AI_ONLY = /^\s*[\[［]\s*AI\s*補充\s*[\]］]\s*$/i;
+/** 這一段是不是只寫 `[AI 補充]`（只顯示的字，syntax §2-5）。 */
+export const isAiSupplement = (text: string): boolean => AI_ONLY.test(tidy(text).replace(RAW_END, ''));
+/** 出處的一欄切成項（連結裡的頓號不切）；`check` 和卡組的讀法用同一種切法。 */
 export const splitSourceItems = (text: string): string[] => splitOutsideLinks(text, ITEM_SPLIT).map(each => each.trim()).filter(Boolean);
 /** `課外：<來源>` 的來源（去掉前後的空白與標點；空的是 ''）；不是課外的一項是 null。課外與冒號之間可以有空白，冒號全形半形都可以。 */
 export function outsideSource(item: string): string | null {
@@ -564,8 +576,9 @@ function readSources(sources: readonly string[], own: SourceOwner): { parts: Sou
       continue;
     }
     // `[AI 補充]` 那一段（教材外、AI 自己補的，例如國語主動建的相似字）：只顯示，不是位置；只寫它也不提示看不懂（2026-12-16 國語 L10）。
-    // 和課外一樣不改前後的承接。
-    if (AI_ONLY.test(tidy(entry).replace(RAW_END, ''))) {
+    // 和先備一樣斷開前後的承接：0.7.0 把它讀成標題，後面的編號也不接前面的單元，兩版的考試範圍才一樣（L2 R2）。
+    if (isAiSupplement(entry)) {
+      forget();
       readings.push({ entry: index, span: spanOf(t), items: [{ text: display, link: { kind: 'text' } }], follows: null, scope: scopeNow() });
       continue;
     }

@@ -158,13 +158,22 @@ class FakeMarkdownView {
   actions: { icon: string; label: string; click: () => void }[] = [];
   /**
    * view.data：Obsidian 上次讀進或存出的全文。沒設時當成磁碟上現在的字（Obsidian 收到修改通知會重讀）；
-   * 測 Obsidian 沒收到外部修改通知（stale-views.ts）時設成舊的字。onLoadFile 照磁碟重讀，reloads 記次數。
+   * 測 Obsidian 沒收到外部修改通知（stale-views.ts）時設成舊的字。onLoadFile 照磁碟重讀，reloads 記次數；failReload 讓它丟錯。
+   * 和 Obsidian 1.15.1 一樣，打字後 data 很快就跟上編輯器、dirty 到存好之前是 true：測「打了還沒存」時 loaded 設成編輯器的字、dirty 設 true。
    */
   loaded: string | null = null;
   reloads = 0;
+  failReload = false;
+  dirty = false;
+  saving = false;
+  place: unknown = null;
+  /** Obsidian 的 lastSavedData：上次存好或讀進的字。沒設時和 data 一樣；測自動存檔失敗（L2 S1）時設成舊字。 */
+  lastSaved: string | null = null;
+  get lastSavedData(): string { return this.lastSaved ?? this.data; }
+  setEphemeralState(state: unknown) { this.place = state; }
   get data(): string { return this.loaded ?? this.disk() ?? this.value; }
   set data(text: string) { this.loaded = text; }
-  onLoadFile() { this.reloads++; const now = this.disk(); if (now !== undefined) { this.loaded = null; this.value = now.replace(/\r\n?/g, '\n'); } return Promise.resolve(); }
+  onLoadFile() { if (this.failReload) return Promise.reject(Error('重讀失敗')); this.reloads++; const now = this.disk(); if (now !== undefined) { this.loaded = null; this.lastSaved = null; this.value = now.replace(/\r\n?/g, '\n'); } return Promise.resolve(); }
   private readonly disk: () => string | undefined;
   constructor(path: string | null, disk: () => string | undefined = () => undefined) { this.file = path ? { path } : null; this.disk = disk; }
   save() { this.saves++; return Promise.resolve(); }

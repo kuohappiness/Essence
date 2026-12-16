@@ -320,11 +320,44 @@ void test('0.7.1 停在舊字、又打了還沒存的字：不重讀，照舊說
   const h = setup();
   const old = TEXT + '外部修改之前\n';
   openTab(h.stub, DECK, old + '剛打的\n', 'source');
-  const view = h.stub.leaves.at(-1)!.view as { loaded: string | null; reloads: number };
-  view.loaded = old;
+  const view = h.stub.leaves.at(-1)!.view as { loaded: string | null; reloads: number; dirty: boolean };
+  // Obsidian 1.15.1：打字後 data 很快跟上編輯器，dirty 到存好之前是 true（L2 R1）。
+  view.loaded = old + '剛打的\n';
+  view.dirty = true;
   h.runner.add(one);
   await tick();
   assert.equal(h.calls.length, 0);
   assert.equal(view.reloads, 0);
   assert.equal(h.stub.notices.length, 1);
+});
+
+void test('0.7.1 L2 R6 加入寫成之後：閱讀模式停在寫入前的分頁也重讀（Obsidian 沒收到這次修改的通知）', async () => {
+  const h = setup([{ kind: 'hold' }]);
+  openTab(h.stub, DECK, TEXT, 'preview');
+  const view = h.stub.leaves.at(-1)!.view as { loaded: string | null; reloads: number };
+  h.runner.add(one);
+  await tick();
+  assert.equal(view.reloads, 0, '寫入前和磁碟一樣，不重讀');
+  // state 寫進磁碟，Obsidian 沒收到通知：分頁停在寫入前。
+  h.stub.texts.set(DECK, TEXT + '加入之後\n');
+  view.loaded = TEXT;
+  h.release();
+  await tick();
+  assert.equal(view.reloads, 1);
+});
+
+void test('0.7.1 L2 R4、R6 加進已有：目的地開在編輯模式又停在舊字，交給 state 之前先重讀', async () => {
+  const h = existingSetup();
+  h.stub.texts.set(OLD, OLD_TEXT);
+  openTab(h.stub, OLD, OLD_TEXT + '外部修改之前\n', 'source');
+  const dest = h.stub.leaves.at(-1)!.view as { loaded: string | null; reloads: number; value: string };
+  dest.loaded = OLD_TEXT + '外部修改之前\n';
+  let before = '';
+  const run = h.calls;
+  h.runner.add({ path: SOURCE, kind: 'existing', refs: [boxRefs[0]], all: false });
+  await tick();
+  before = dest.value;
+  assert.equal(run.length, 1);
+  assert.equal(before, OLD_TEXT, '交給 state 時目的地的編輯器已是磁碟上的字');
+  assert.equal(dest.reloads, 1);
 });

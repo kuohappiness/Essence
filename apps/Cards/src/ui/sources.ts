@@ -1,5 +1,5 @@
 import type { App, TFile } from 'obsidian';
-import { headingKey, readSourceParts, splitSource } from '../review/index.ts';
+import { headingKey, readSourceParts, SOURCE_PROBLEM_TEXT, splitSource } from '../review/index.ts';
 import type { SourceItem, SourceLink, SourceOwner, SourcePart, SourceScope, Span, TargetLayout } from '../review/index.ts';
 
 // 出處的 Obsidian 層（W6 §3-8）：出處的每一項由純函式（core/deck）變成連結的目標；這裡用 metadataCache 判斷
@@ -118,11 +118,7 @@ export function relocateSource(
 /** 看不懂的原因，照 §1-3 的表排：同一段有好幾個時用最前面的。 */
 const REASONS = {
   term: (code: string) => `沒寫年級學期，不知道是哪一個 ${code}`,
-  'term-only': '寫了年級學期，沒有完整的單元編號',
-  position: '頁碼或範圍寫反了，連不到',
-  before: '位置前面有一句話，不確定是不是出處',
-  leftover: '裡面有像單元編號的字，沒有算進去',
-  negative: '有否定的字，外掛不確定意思',
+  ...SOURCE_PROBLEM_TEXT,
   unit: '找不到這個單元',
   heading: '材料裡找不到這個標題',
   rest: '單元後面的字看不懂',

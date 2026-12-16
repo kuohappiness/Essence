@@ -1,13 +1,13 @@
 import { MarkdownView, Modal, type App, type WorkspaceLeaf } from 'obsidian';
 import { boxBatch, boxOf, refOf, WHY } from '../core/ai/index.ts';
 import type { Endpoint, ItemRef } from '../core/ai/index.ts';
-import { parseDeck } from '../core/deck/index.ts';
+import { isDeckPath, parseDeck } from '../core/deck/index.ts';
 import type { Target } from '../core/deck/index.ts';
 import type { AddResult, EditorHandle, ExistingRequest, ExistingResult, State, WriteBlock } from '../state/index.ts';
 import { resolveSource } from '../ui/sources.ts';
 import type { AddRequest } from './intro-add.ts';
 import { editorOf } from './save.ts';
-import { readAndReload } from './stale-views.ts';
+import { openPaths, readAndReload, reloadQuietly } from './stale-views.ts';
 
 // 引言框的「加入」按下去之後（tasks/ai-cards-add.md §2、§4）：「全部加入」先問、確認到寫入之間變了重新問；交給 state 寫；做完一則通知。
 // 同一篇同時只跑一個加入（按鈕停用、雙擊不跑兩次）；寫進磁碟逾時的那一篇，這次開著 Obsidian 的期間不再加入（state 記，State.addLocked）。
@@ -154,7 +154,7 @@ export function createIntroRunner(host: IntroRunHost): { busy(path: string): boo
     if (open?.file && !sameText(open.editor.getValue(), await app.vault.read(open.file))) return 'unsaved';
     const result = await state.addCandidates(path, refs, editing(path), still);
     // 寫成之後：還停在寫入前的分頁也重讀，切回編輯模式時才不會把舊的字存回去。
-    if (result.kind === 'written') await readAndReload(app, path);
+    if (result.kind === 'written') await reloadQuietly(app, [path], error => { host.onError(error, path); });
     return result;
   }
 
@@ -182,6 +182,8 @@ export function createIntroRunner(host: IntroRunHost): { busy(path: string): boo
   /** 加進已有的寫一次：連結照 Obsidian 的解析，出處的教材端點照兩篇各自的材料（§3-2、§3-3）。 */
   async function writeExisting(state: State, path: string, refs: readonly ItemRef[], still: (text: string) => boolean, destStill?: ExistingRequest['destStill']): Promise<ExistingResult | 'unsaved'> {
     if ((await readAndReload(app, path))?.unsaved) return 'unsaved';
+    // 目的地要 state 才知道：開著的卡組分頁都先重讀，停在舊字的目的地才不會被舊字的編輯器寫回去（L2 R4）。有還沒存的字的照舊走編輯器。
+    await reloadQuietly(app, openPaths(app).filter(other => other !== path && isDeckPath(other)), error => { host.onError(error, path); });
     const open = editingView(path);
     if (open?.file && !sameText(open.editor.getValue(), await app.vault.read(open.file))) return 'unsaved';
     const materials = (deck: string): readonly string[] => state.decks().find(each => each.path === deck)?.deck.props.materials ?? [];
@@ -195,7 +197,7 @@ export function createIntroRunner(host: IntroRunHost): { busy(path: string): boo
       resolve: (link, from) => app.metadataCache.getFirstLinkpathDest(link.split('#')[0], from)?.path ?? null,
     });
     // 寫成之後：來源與目的地還停在寫入前的分頁也重讀（同 write）。
-    if (result.kind === 'done') for (const each of new Set([path, ...result.added.map(add => add.dest)])) await readAndReload(app, each);
+    if (result.kind === 'done') await reloadQuietly(app, [path, ...result.added.map(add => add.dest)], error => { host.onError(error, path); });
     return result;
   }
   /** 這個 ID 現在的目的地（state 的索引）。 */
