@@ -302,3 +302,29 @@ void test('§3-1 確認時找不到目的地：交給 state 時不算確認過�
   assert.equal(h.calls.length, 2);
   assert.equal(h.calls[1].destStill?.(OLD, OLD_TEXT), true);
 });
+
+void test('0.7.1 編輯模式的分頁停在外部修改之前（Obsidian 沒收到通知，2026-12-16）：先照磁碟重讀再加入，不說「還沒存進去」', async () => {
+  const h = setup();
+  const old = TEXT + '外部修改之前\n';
+  openTab(h.stub, DECK, old, 'source');
+  const view = h.stub.leaves.at(-1)!.view as { loaded: string | null; reloads: number; value: string };
+  view.loaded = old;
+  h.runner.add(one);
+  await tick();
+  assert.equal(h.calls.length, 1, '交給 state，沒有停在「還沒存進去」');
+  assert.equal(view.reloads, 1);
+  assert.equal(view.value, TEXT);
+});
+
+void test('0.7.1 停在舊字、又打了還沒存的字：不重讀，照舊說還沒存進去', async () => {
+  const h = setup();
+  const old = TEXT + '外部修改之前\n';
+  openTab(h.stub, DECK, old + '剛打的\n', 'source');
+  const view = h.stub.leaves.at(-1)!.view as { loaded: string | null; reloads: number };
+  view.loaded = old;
+  h.runner.add(one);
+  await tick();
+  assert.equal(h.calls.length, 0);
+  assert.equal(view.reloads, 0);
+  assert.equal(h.stub.notices.length, 1);
+});

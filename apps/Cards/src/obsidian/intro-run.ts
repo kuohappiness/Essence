@@ -7,6 +7,7 @@ import type { AddResult, EditorHandle, ExistingRequest, ExistingResult, State, W
 import { resolveSource } from '../ui/sources.ts';
 import type { AddRequest } from './intro-add.ts';
 import { editorOf } from './save.ts';
+import { readAndReload } from './stale-views.ts';
 
 // 引言框的「加入」按下去之後（tasks/ai-cards-add.md §2、§4）：「全部加入」先問、確認到寫入之間變了重新問；交給 state 寫；做完一則通知。
 // 同一篇同時只跑一個加入（按鈕停用、雙擊不跑兩次）；寫進磁碟逾時的那一篇，這次開著 Obsidian 的期間不再加入（state 記，State.addLocked）。
@@ -137,6 +138,8 @@ export function createIntroRunner(host: IntroRunHost): { busy(path: string): boo
     app.workspace.getLeavesOfType('markdown').map(leaf => viewOf(leaf, path)).find(each => each !== null && each.getMode() === 'source') ?? null;
   const editing = (path: string): EditorHandle | null => { const open = editingView(path); return open ? editorOf(open, path) : null; };
   const latest = async (path: string): Promise<string | null> => {
+    // 停在舊字的分頁先照磁碟重讀（Obsidian 沒收到外部修改的通知時，stale-views.ts）。
+    await readAndReload(app, path);
     const open = editingView(path);
     if (open) return open.editor.getValue();
     const file = app.vault.getFileByPath(path);
@@ -146,9 +149,13 @@ export function createIntroRunner(host: IntroRunHost): { busy(path: string): boo
 
   /** 寫一次：開著的筆記先確認編輯器的字都存進去了，走編輯器；沒開著的走檔案。 */
   async function write(state: State, path: string, refs: readonly ItemRef[], still: (text: string) => boolean): Promise<AddResult | 'unsaved'> {
+    if ((await readAndReload(app, path))?.unsaved) return 'unsaved';
     const open = editingView(path);
     if (open?.file && !sameText(open.editor.getValue(), await app.vault.read(open.file))) return 'unsaved';
-    return state.addCandidates(path, refs, editing(path), still);
+    const result = await state.addCandidates(path, refs, editing(path), still);
+    // 寫成之後：還停在寫入前的分頁也重讀，切回編輯模式時才不會把舊的字存回去。
+    if (result.kind === 'written') await readAndReload(app, path);
+    return result;
   }
 
   async function candidates(state: State, request: AddRequest): Promise<AddResult | 'unsaved' | null> {
@@ -174,6 +181,7 @@ export function createIntroRunner(host: IntroRunHost): { busy(path: string): boo
 
   /** 加進已有的寫一次：連結照 Obsidian 的解析，出處的教材端點照兩篇各自的材料（§3-2、§3-3）。 */
   async function writeExisting(state: State, path: string, refs: readonly ItemRef[], still: (text: string) => boolean, destStill?: ExistingRequest['destStill']): Promise<ExistingResult | 'unsaved'> {
+    if ((await readAndReload(app, path))?.unsaved) return 'unsaved';
     const open = editingView(path);
     if (open?.file && !sameText(open.editor.getValue(), await app.vault.read(open.file))) return 'unsaved';
     const materials = (deck: string): readonly string[] => state.decks().find(each => each.path === deck)?.deck.props.materials ?? [];
@@ -181,11 +189,14 @@ export function createIntroRunner(host: IntroRunHost): { busy(path: string): boo
       const deck = side === 'source' ? path : dest;
       return resolveSource(app, deck, materials(deck), link, (term, code) => state.unitMaterials(deck, term, code));
     };
-    return state.addExisting({
+    const result = await state.addExisting({
       source: path, refs, still, destStill, endpoint,
       editorOf: editing,
       resolve: (link, from) => app.metadataCache.getFirstLinkpathDest(link.split('#')[0], from)?.path ?? null,
     });
+    // 寫成之後：來源與目的地還停在寫入前的分頁也重讀（同 write）。
+    if (result.kind === 'done') for (const each of new Set([path, ...result.added.map(add => add.dest)])) await readAndReload(app, each);
+    return result;
   }
   /** 這個 ID 現在的目的地（state 的索引）。 */
   function destOf(state: State, id: string | null): Dest | null {

@@ -6,6 +6,7 @@ import { createPreview } from '../review/index.ts';
 import type { FeedbackSink, Session } from '../review/index.ts';
 import type { State, StudyPick } from '../state/index.ts';
 import { noRemind, previewButton, previewFeedback, previewReveal } from '../ui/prefs.ts';
+import { readAndReload } from './stale-views.ts';
 
 // 卡組筆記標題列的「全部卡」（D-146）與「預覽」（D-161、D-163 第 3 點）：按鈕與同名命令，電腦與 iPhone 都有；
 // 和存檔按鈕同一套掛法與卸載（save.ts，技術債 W2：Obsidian 卸載外掛時不會拿掉 addAction 加的按鈕）。
@@ -160,13 +161,11 @@ export function wireDeckActions(host: DeckActionsHost): { refresh: () => void } 
     asking.add(path);
     let shown: string;
     try {
-      if (view.getMode() === 'source') shown = view.editor.getValue();
-      else {
-        const file = app.vault.getFileByPath(path);
-        // 找不到檔就不拿隱藏編輯器的舊字當確認的那一版（L2 R3-5）。
-        if (!file) { host.notify('找不到這一篇，狀態沒有改'); return; }
-        shown = await app.vault.read(file);
-      }
+      // 停在舊字的分頁先照磁碟重讀（stale-views.ts）；編輯模式有還沒存的字就照舊讀編輯器，寫入時 deck-status 會說「還沒存進去」。
+      // 找不到檔就不拿隱藏編輯器的舊字當確認的那一版（L2 R3-5）。
+      const now = await readAndReload(app, path);
+      if (!now) { host.notify('找不到這一篇，狀態沒有改'); return; }
+      shown = view.getMode() === 'source' ? view.editor.getValue() : now.disk;
     } finally { asking.delete(path); }
     if (!alive) return;
     new ActivateModal(app, activationText(state, path, shown), modals, () => {

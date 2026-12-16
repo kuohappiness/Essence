@@ -156,7 +156,17 @@ class FakeMarkdownView {
   containerEl = { querySelector: () => null };
   /** addAction 加上的按鈕：圖示、提示文字（aria-label 跟著更新）與按下去的動作。 */
   actions: { icon: string; label: string; click: () => void }[] = [];
-  constructor(path: string | null) { this.file = path ? { path } : null; }
+  /**
+   * view.data：Obsidian 上次讀進或存出的全文。沒設時當成磁碟上現在的字（Obsidian 收到修改通知會重讀）；
+   * 測 Obsidian 沒收到外部修改通知（stale-views.ts）時設成舊的字。onLoadFile 照磁碟重讀，reloads 記次數。
+   */
+  loaded: string | null = null;
+  reloads = 0;
+  get data(): string { return this.loaded ?? this.disk() ?? this.value; }
+  set data(text: string) { this.loaded = text; }
+  onLoadFile() { this.reloads++; const now = this.disk(); if (now !== undefined) { this.loaded = null; this.value = now.replace(/\r\n?/g, '\n'); } return Promise.resolve(); }
+  private readonly disk: () => string | undefined;
+  constructor(path: string | null, disk: () => string | undefined = () => undefined) { this.file = path ? { path } : null; this.disk = disk; }
   save() { this.saves++; return Promise.resolve(); }
   getEphemeralState() { return { cursor: 7 }; }
   /** 編輯畫面是 source（引言框的按鈕只重畫閱讀模式）；閱讀模式是 preview。 */
@@ -446,7 +456,7 @@ export function createObsidianStub(options: StubOptions = {}): ObsidianStub {
   }
   const leaf = (path: string | null): Leaf => {
     const history: unknown[] = [];
-    const view = new FakeMarkdownView(path);
+    const view = new FakeMarkdownView(path, () => path ? texts.get(path) : undefined);
     const made: Leaf = { view, getViewState: () => ({ state: path ? { file: path } : {} }), history, setViewState(state) { history.push(state); made.view = (state as { type?: string }).type === 'empty' ? EMPTY : view; return Promise.resolve(); }, setEphemeralState(state) { history.push(state); } };
     return made;
   };
