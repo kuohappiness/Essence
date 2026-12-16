@@ -88,7 +88,7 @@
 
 ## 外掛的預設選單
 
-家長選一個、貼上金鑰；網址與模型由外掛填好，也可以選「自訂」自己填（D-072）。選單照這張表做；服務的名稱只有一套（ChatGPT、Claude、Gemini、OpenRouter），寫在共用套件的目錄 `packages/ai-client/catalog.json`，快照與錯誤紀錄也用同一套（[D-244](decisions.md#d-244-ai-服務的名稱只有一套)）：
+家長選一個、貼上金鑰；網址由外掛填好，也可以選「自訂」自己填（D-072）。模型的選單是這把金鑰在服務上讀得到的模型，價格與輸出上限每天從 OpenRouter 的公開模型列表讀，讀不到才用套件內建的目錄（[D-268](decisions.md#d-268-模型選單從服務即時讀價格與上限每天從-openrouter-的公開列表讀)，[任務說明](tasks/ai-live-models.md)）；下表的模型是推薦，排在選單最上面。服務的選單照這張表做；服務的名稱只有一套（ChatGPT、Claude、Gemini、OpenRouter），寫在共用套件的目錄 `packages/ai-client/catalog.json`，快照與錯誤紀錄也用同一套（[D-244](decisions.md#d-244-ai-服務的名稱只有一套)）：
 
 | 選單上的名稱 | 網址 | 製卡的模型 |
 |---|---|---|
