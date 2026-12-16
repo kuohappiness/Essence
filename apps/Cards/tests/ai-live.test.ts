@@ -33,6 +33,10 @@ void test('讀這台裝置存的：讀不懂的整份當成沒有，壞的那一
   const bad = [{ ...good, price: { input: -1, output: 1 } }, { ...good, price: { input: '1', output: 1 } }, { ...good, price: { input: 1, output: 1, longContext: { aboveInputTokens: 0, input: 1, output: 1 } } },
     { ...good, maxOutputTokens: 1.5 }, { ...good, contextTokens: 0 }, { ...good, inputs: ['text', 'video'] }];
   assert.deepEqual(readLive({ market: { at: NOW, market: { fetchedAt: '2026-12-16', models: [...bad, good] } } }).market?.market.models, [good]);
+  // 多出來的欄位丟掉，不蓋到目錄上；西元 1000 年以前的日期不算（L2 第二輪 N1）。
+  const extra = { ...good, price: good.price ? { ...good.price, effectiveFrom: 'garbage' } : null, junk: 1 };
+  assert.deepEqual(readLive({ market: { at: NOW, market: { fetchedAt: '2026-12-16', models: [extra] } } }).market?.market.models, [good]);
+  assert.equal(readLive({ market: { at: NOW, market: { fetchedAt: '0026-12-16', models: [] } } }).market, null);
   // 存進去再讀回來一樣（存的是 JSON）。
   const saved = withMarket(withList(empty, 'openai', cache.lists.openai), NOW, MARKET);
   assert.deepEqual(readLive(JSON.parse(JSON.stringify(saved))), saved);

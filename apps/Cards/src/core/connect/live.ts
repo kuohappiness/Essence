@@ -35,22 +35,38 @@ const isNumberOrNull = (value: unknown): boolean => value === null || (typeof va
 const isCount = (value: unknown): boolean => value === null || (typeof value === 'number' && Number.isInteger(value) && value > 0);
 const isAmount = (value: unknown): boolean => typeof value === 'number' && Number.isFinite(value) && value >= 0;
 const optionalAmount = (value: unknown): boolean => value === undefined || isAmount(value);
-/** 價格的每一欄都驗：壞的值蓋到內建模型上，套件會把整個模型從目錄跳過（L2 第一輪 4）。 */
-function isPrice(value: unknown): boolean {
-  if (value === null) return true;
-  if (!isRecord(value) || !isAmount(value.input) || !isAmount(value.output) || !optionalAmount(value.cachedInput) || !optionalAmount(value.cacheWrite)) return false;
+type Price = NonNullable<MarketModel['price']>;
+/**
+ * 價格的每一欄都驗，只留認得的欄位重組（L2 第一輪 4、第二輪 N1）：壞的值或多出來的欄位（例如 effectiveFrom）蓋到內建模型上，
+ * 套件會把整個模型從目錄跳過。undefined 是壞的。
+ */
+function priceOf(value: unknown): Price | null | undefined {
+  if (value === null) return null;
+  if (!isRecord(value) || !isAmount(value.input) || !isAmount(value.output) || !optionalAmount(value.cachedInput) || !optionalAmount(value.cacheWrite)) return undefined;
+  const price: Price = { input: value.input as number, output: value.output as number };
+  if (value.cachedInput !== undefined) price.cachedInput = value.cachedInput as number;
+  if (value.cacheWrite !== undefined) price.cacheWrite = value.cacheWrite as number;
   const long = value.longContext;
-  return long === undefined || (isRecord(long) && isCount(long.aboveInputTokens) && long.aboveInputTokens !== null && isAmount(long.input) && isAmount(long.output) && optionalAmount(long.cachedInput));
+  if (long === undefined) return price;
+  if (!isRecord(long) || long.aboveInputTokens === null || !isCount(long.aboveInputTokens) || !isAmount(long.input) || !isAmount(long.output) || !optionalAmount(long.cachedInput)) return undefined;
+  price.longContext = { aboveInputTokens: long.aboveInputTokens as number, input: long.input as number, output: long.output as number };
+  if (long.cachedInput !== undefined) price.longContext.cachedInput = long.cachedInput as number;
+  return price;
 }
-/** 行情的一筆：存進去的是套件交出的形狀，讀回來每一欄都驗，壞的那一筆跳過。 */
+/** 行情的一筆：存進去的是套件交出的形狀，讀回來每一欄都驗、只留認得的欄位，壞的那一筆跳過。 */
 function marketModel(value: unknown): MarketModel | null {
-  if (!isRecord(value) || typeof value.id !== 'string' || typeof value.text !== 'boolean' || typeof value.reasoning !== 'boolean') return null;
+  if (!isRecord(value) || typeof value.id !== 'string' || (value.name !== null && typeof value.name !== 'string') || typeof value.text !== 'boolean' || typeof value.reasoning !== 'boolean') return null;
   if (!Array.isArray(value.inputs) || !value.inputs.every(each => each === 'text' || each === 'image' || each === 'pdf')) return null;
-  if (!isNumberOrNull(value.created) || !isCount(value.maxOutputTokens) || !isCount(value.contextTokens) || !isPrice(value.price)) return null;
-  return value as unknown as MarketModel;
+  if (!isNumberOrNull(value.created) || !isCount(value.maxOutputTokens) || !isCount(value.contextTokens)) return null;
+  const price = priceOf(value.price);
+  if (price === undefined) return null;
+  return {
+    id: value.id, name: value.name, created: value.created as number | null, text: value.text, inputs: value.inputs as MarketModel['inputs'], reasoning: value.reasoning,
+    maxOutputTokens: value.maxOutputTokens as number | null, contextTokens: value.contextTokens as number | null, price,
+  };
 }
-/** 真的日期：2026-02-30 這種不算。 */
-const isDate = (value: unknown): value is string => typeof value === 'string' && DATE.test(value) && localDate(Date.parse(`${value}T00:00:00Z`) || 0, 0) === value;
+/** 真的日期：2026-02-30、西元 1000 年以前（套件把 0～99 年當成 1900 年代）這種不算。 */
+const isDate = (value: unknown): value is string => typeof value === 'string' && DATE.test(value) && value >= '2000' && localDate(Date.parse(`${value}T00:00:00Z`) || 0, 0) === value;
 
 /** 讀這台裝置存的：讀不懂的那一家或那一筆跳過，整份讀不懂當成沒有。 */
 export function readLive(raw: unknown): LiveCache {

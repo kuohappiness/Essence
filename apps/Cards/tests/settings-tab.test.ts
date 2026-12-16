@@ -620,6 +620,13 @@ void test('AI 連線（D-268）：選項超過 80 個（OpenRouter）改成打�
   assert.equal(datalist?.children[0].attr.value, 'vendor/model-89');
   assert.equal(row.desc, '打幾個字就會列出相符的模型，例如 gemini、claude。');
   assert.ok(lines(row.descEl).includes(`模型清單 ${today()} 更新。`), lines(row.descEl).join('|'));
+  // 打字時不重畫（不失焦）；打完離開欄位才重畫，推理等級照新的模型（L2 第二輪 N2：測試的模型都不收推理）。
+  row.text?.type('vendor/model-7');
+  assert.equal(h.row(MODEL), row);
+  row.text?.inputEl.change();
+  assert.notEqual(h.row(MODEL), row);
+  assert.equal(h.row(MODEL).text?.value, 'vendor/model-7');
+  assert.equal(h.row(REASONING).dropdown?.disabled, true);
 });
 
 void test('AI 連線（D-268）：選過的模型清單上沒有了，照樣留著、標「清單上沒有」，不換成別的', async t => {

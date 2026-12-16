@@ -449,6 +449,8 @@ class EssenceSettingTab extends PluginSettingTab {
       const listId = `essence-cards-models-${provider.id}`;
       row.addText(text => {
         text.setPlaceholder(AI.modelExample).setValue(chosen).onChange(save);
+        // 打完離開欄位才重畫（推理等級照新的模型），打字時不重畫，免得失焦（L2 第二輪 N2）。
+        text.inputEl.addEventListener('change', () => { this.refresh(); });
         if (models.length) text.inputEl.setAttribute('list', listId);
       });
       if (models.length) {

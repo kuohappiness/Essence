@@ -38,7 +38,10 @@ export class FakeEl {
   focus() {}
   setAttribute(name: string, value: string) { this.attr[name] = value; }
   toggle(show: boolean) { this.hidden = !show; }
-  addEventListener(type: string, callback: () => void) { if (type === 'click') this.clicks.push(callback); }
+  private readonly changes: (() => void)[] = [];
+  addEventListener(type: string, callback: () => void) { if (type === 'click') this.clicks.push(callback); if (type === 'change') this.changes.push(callback); }
+  /** 照瀏覽器：輸入框打完、離開時送 change。 */
+  change() { for (const callback of this.changes) callback(); }
   /** 照瀏覽器：停用的按鈕不送 click。 */
   click() { if (!this.disabled) for (const callback of this.clicks) callback(); }
   isShown() { return this.shown; }
