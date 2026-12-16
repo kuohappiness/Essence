@@ -9,11 +9,12 @@ import { git } from './git.ts';
  *
  * 說明檔的格式：第一行 `待測 commit: <sha>`，第二行空白，第三行起是更新說明。tag 不能移，所以條件不符就失敗、不打：
  * 版號檔不一致、版號不比已有的 tag 新、待測 commit 不在這個 commit 之前，或待測 commit 之後建置的輸入又改了
- * （BUILD_INPUTS 底下、TEXT_ONLY 以外的檔；嵌進 main.js 的製卡規則在 docs/card-rules/ 與 experiments/t4/arch/，也算）。
+ * （BUILD_INPUTS 底下、isTextOnly 以外的檔；嵌進 main.js 的製卡規則在 docs/card-rules/ 與 experiments/t4/arch/，也算）。
  * 版號要在凍結前就合併：待測 commit 已含新版號，發版 PR 只加說明檔與文件。
  */
 const BUILD_INPUTS = ['apps/Cards', 'packages', 'experiments/t4/arch'];
 const isTextOnly = (path: string): boolean => path.startsWith('apps/Cards/release/')
+  || path === 'apps/Cards/README.md' || path === 'apps/Cards/AGENTS.md' || path === 'apps/Cards/CLAUDE.md'
   || (path.startsWith('apps/Cards/docs/') && !path.startsWith('apps/Cards/docs/card-rules/'));
 export const CARDS = 'apps/Cards';
 export const notesPath = (version: string): string => `${CARDS}/release/v${version}.txt`;

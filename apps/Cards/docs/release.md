@@ -24,7 +24,7 @@
 | 3 | 合併後，`main` 的 Check 綠燈時 GitHub 自動打附註 tag（`.github/workflows/release-tag.yml` → `tools/release-tag.ts`）。待測 commit 之後建置的輸入又改了（外掛的程式、設定，以及嵌進 `main.js` 的製卡規則 `docs/card-rules/`、`experiments/t4/arch/`）、版號不新或不一致時不打、那個 run 失敗：照訊息改，發新的發版 PR。已知限制：好幾個 main 的 Check 幾乎同時完成時，排隊中的 run 可能被取代，發版 commit 沒打到就手動 re-run 那個 run | GitHub |
 | 4 | `npm run release -- --check`：抓 tag、在 tag 的乾淨 worktree（主資料夾旁的 `Essence-release-v<版號>`）`npm ci`、對每個正式 vault 備份與發布前比較（三段檢查只跑一次） | 使用者的電腦（RC） |
 | 5 | 看輸出：「要先問使用者」是空的、每個差異都對得到更新說明，就直接下一步；否則把摘要給使用者看、問 | 雲端 |
-| 6 | `npm run release -- --install --open`：每個 vault 各自安裝（已經是這一版的跳過），裝好移除 worktree，在 Windows 用 Obsidian 打開每個 vault 讓電腦這一台換版。考前提醒在範圍內、使用者同意了才加 `--exam-ok`（套用到這次所有 vault，所以只在使用者同意的 vault 都列過提醒時加；其他 vault 分開裝） | 使用者的電腦（RC） |
+| 6 | `npm run release -- --install --open`：每個 vault 各自安裝（已經是這一版的跳過），裝好移除 worktree，在 Windows 用 Obsidian 打開每個 vault 讓電腦這一台換版。考前提醒在範圍內、使用者同意了才加 `--exam-ok`（套用到這次所有 vault，所以只在每個列過提醒的 vault 使用者都同意時加；只有部分同意時，同意的那個在 worktree 的 `apps/Cards` 裡單獨跑 `npm run update-vault -- <vault> --install --exam-ok`，其他的等考後） | 使用者的電腦（RC） |
 | 7 | 等手機同步、使用者重開後 `npm run release -- --status`：每個 vault 各裝置最後回報的版本，對照 tag；不再用的裝置不會回報，對照該版任務說明的裝置清單 | 使用者的電腦（RC） |
 | 8 | 收尾：該版任務說明的〈結果〉、roadmap、技術債表 | 雲端 |
 
@@ -33,3 +33,8 @@
 **發版說明檔**：第一行 `待測 commit: <sha>`，第二行空白，第三行起是 tag 的內容（更新說明，請每台裝置更新、完全關掉再打開 Obsidian）。tag 不能移：之後才發現問題就發下一個版號。
 
 **退回**：`npm run install-vault -- <正式 vault> --release <舊版號>`（照舊）。
+
+**已知限制**（L2 兩輪的 P3，先記著）：
+
+- 「要先問使用者」只印在 `--check` 的輸出，沒寫進紀錄，`--install` 不會擋；靠 Claude 照第 5 步看。
+- GitHub 推 tag 會不會被 tag 的規則擋、`--install` 之後在 Windows 移除 worktree 與 `--open`，雲端都驗不了：0.7.1 第一次用時確認，寫進該版的〈結果〉。tag 沒打出來時失敗是安全的（不打），在使用者電腦手動打的舊做法還能用。

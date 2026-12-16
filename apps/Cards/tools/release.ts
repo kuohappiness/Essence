@@ -176,7 +176,9 @@ async function install(root: string, vaults: string[], examOk: boolean, open: bo
   try {
     git(root, ['worktree', 'remove', at.worktree]);
     console.log(`移除了 ${at.worktree}`);
-  } catch (error) { console.log(`沒有移除 worktree：${(error as Error).message.split('\n')[0]}`); }
+  } catch (error) {
+    console.log(`沒有移除 worktree（${at.worktree}），安裝不受影響；看下面的原因，之後手動刪掉這個資料夾：\n${(error as Error).message.split('\n').slice(0, 4).join('\n')}`);
+  }
   console.log('iPhone 等 iCloud 同步完後，把 Obsidian 完全關掉再開，才會換成新版（電腦也一樣）。之後跑 --status 確認。');
 }
 
