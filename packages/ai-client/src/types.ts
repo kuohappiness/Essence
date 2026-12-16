@@ -284,4 +284,8 @@ export interface Estimate {
 export interface ModelInfo {
   id: string;
   label: string | null;
+  /** 服務寫的建立時間（毫秒）；沒寫就沒有這一欄。 */
+  created?: number;
+  /** 服務說這個模型能不能產生文字（Gemini 的 supportedGenerationMethods）；沒寫就沒有這一欄。 */
+  generates?: boolean;
 }

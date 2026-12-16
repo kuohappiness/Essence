@@ -4,7 +4,7 @@
 // 不用背景模式（2026-07 有過背景模式加檔案一直不結束的回報）；長時間的生成用串流撐。送 store: false。
 import type { ContentPart, StopReason } from '../types.ts';
 import { dataUrl } from '../body.ts';
-import { arr, badShape, code, emptyUsage, httpError, isObject, modelList, num, obj, parseJson, str, type Json } from './shared.ts';
+import { arr, badShape, code, createdAt, emptyUsage, httpError, isObject, modelList, num, obj, parseJson, str, type Json } from './shared.ts';
 import type { BuildContext, Dialect, HttpCall, Output, ParsedError, StreamParser } from './types.ts';
 
 function part(p: ContentPart, role: 'user' | 'assistant'): Json {
@@ -174,7 +174,7 @@ export const openaiResponses: Dialect = {
     return { url: `${baseUrl}/models` };
   },
 
-  parseModels: json => modelList(obj(json).data, m => ({ id: str(m.id) ?? '', label: null })),
+  parseModels: json => modelList(obj(json).data, m => ({ id: str(m.id) ?? '', label: null, ...createdAt(m.created) })),
 };
 
 const isNested = (data: Json): boolean => typeof data.error === 'object' && data.error !== null;

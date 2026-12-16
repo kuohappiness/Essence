@@ -2,12 +2,15 @@
 // 只存在這台電腦（saveLocalStorage，和 src/ui/prefs.ts 的裝置偏好同一個做法），不進 vault。金鑰的值存在 Obsidian 的 SecretStorage，
 // 這裡只記它在 SecretStorage 的名稱，要用時才拿值，用完不留。不碰 Obsidian：讀寫與拿金鑰由呼叫端交進來。
 import { createAiClient, describeAiError, isAiError } from './client.ts';
-import type { AiClient, AiErrorKind, FetchLike, ProviderSpec } from './client.ts';
+import type { AiClient, AiErrorKind, CatalogOverrides, FetchLike, ProviderSpec } from './client.ts';
 
-/** 推薦（docs/ai-models.md〈外掛的預設選單〉，D-072）：這幾家排在最上面、名稱後面加標籤，推薦的模型也放最上面。 */
-const RECOMMENDED: readonly { provider: string; tag: string; model: string }[] = [
-  { provider: 'openai', tag: '推薦', model: 'gpt-5.6-terra' },
-  { provider: 'google', tag: '免費', model: 'gemini-3.8-flash' },
+/**
+ * 推薦（docs/ai-models.md〈外掛的預設選單〉，D-072）：這幾家排在最上面，推薦的模型也放最上面、沒選過時用它。
+ * 名稱後面不加「推薦」「免費」（使用者 2026-12-16，ai-live-models.md〈使用者的決定〉）。
+ */
+const RECOMMENDED: readonly { provider: string; model: string }[] = [
+  { provider: 'openai', model: 'gpt-5.6-terra' },
+  { provider: 'google', model: 'gemini-3.8-flash' },
 ];
 
 /**
@@ -46,20 +49,27 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const strings = (value: unknown, keep: (text: string) => boolean): Record<string, string> =>
   isRecord(value) ? Object.fromEntries(Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === 'string' && keep(entry[1]))) : {};
 
-/** 服務的選單：推薦的照順序排最上面並加標籤，其他照目錄的順序。 */
+/** 服務的選單：推薦的照順序排最上面，其他照目錄的順序。 */
 export function providerChoices(providers: readonly ProviderSpec[]): { id: string; label: string }[] {
   const rank = (id: string): number => { const at = RECOMMENDED.findIndex(r => r.provider === id); return at < 0 ? RECOMMENDED.length : at; };
-  return [...providers].sort((a, b) => rank(a.id) - rank(b.id)).map(provider => {
-    const tag = RECOMMENDED.find(r => r.provider === provider.id)?.tag;
-    return { id: provider.id, label: tag ? `${providerName(provider)}（${tag}）` : providerName(provider) };
-  });
+  return [...providers].sort((a, b) => rank(a.id) - rank(b.id)).map(provider => ({ id: provider.id, label: providerName(provider) }));
 }
 
-/** 模型的選單：推薦的放最上面並標「推薦」。目錄沒有內建模型的服務（OpenRouter）回空陣列，畫面改成自己填。 */
-export function modelChoices(provider: ProviderSpec): { id: string; label: string }[] {
+/**
+ * 模型的選單：推薦的放最上面。listed 是從服務讀到、能製卡的模型（D-268，新的在前）：有就照它列，沒讀過（null）照目錄。
+ * 名稱照目錄（蓋過行情之後也有新模型的名稱），沒有名稱寫模型的代號。目錄沒有模型、也沒讀到清單的服務（OpenRouter）回空陣列，畫面改成自己填。
+ */
+export function modelChoices(provider: ProviderSpec, listed: readonly string[] | null = null): { id: string; label: string }[] {
   const recommended = RECOMMENDED.find(r => r.provider === provider.id)?.model;
-  const models = [...provider.models].sort((a, b) => Number(b.id === recommended) - Number(a.id === recommended));
-  return models.map(model => ({ id: model.id, label: (model.label ?? model.id) + (model.id === recommended ? '（推薦）' : '') }));
+  const ids = listed ?? provider.models.map(model => model.id);
+  const sorted = [...ids].sort((a, b) => Number(b === recommended) - Number(a === recommended));
+  return sorted.map(id => ({ id, label: provider.models.find(model => model.id === id)?.label ?? id }));
+}
+
+/** 這個模型能不能調推理等級：目錄（或行情）寫的等級一個都沒有時不能（D-268：行情說不收推理的寫成沒有等級）。 */
+export function reasoningAvailable(provider: ProviderSpec, model: string): boolean {
+  const spec = provider.models.find(each => each.id === model)?.reasoning ?? provider.defaults?.reasoning;
+  return spec !== undefined && Object.keys(spec.values).length > 0;
 }
 
 /** 讀這台電腦存的設定：讀不懂的欄位用預設（第一個服務、照服務的預設），不認得的服務也一樣。 */
@@ -119,12 +129,12 @@ export function keyOf(connection: Connection, getSecret: (id: string) => string 
 
 /**
  * Cards 用的連線（D-241）：用 fetch；Anthropic 一律加 anthropic-dangerous-direct-browser-access，否則 Obsidian 裡會被 CORS 擋（探針 P1）。
- * fetch 只給測試用，不給就是執行環境的 fetch。
+ * live 是從服務讀到的模型清單與行情合成的蓋目錄資料（D-268，live.ts 的 liveOverrides）。fetch 只給測試用，不給就是執行環境的 fetch。
  */
-export function cardsClient(fetch?: FetchLike): AiClient {
+export function cardsClient(fetch?: FetchLike, live?: CatalogOverrides): AiClient {
   return createAiClient({
     ...fetch ? { fetch } : {},
-    catalog: { providers: [{ id: 'anthropic', headers: { 'anthropic-dangerous-direct-browser-access': 'true' } }] },
+    catalog: { providers: [{ id: 'anthropic', headers: { 'anthropic-dangerous-direct-browser-access': 'true' } }, ...live?.providers ?? []] },
   });
 }
 

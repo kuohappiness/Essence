@@ -14,7 +14,7 @@ export interface CatalogProblem {
 }
 
 /** 網址只能是 https，或本機的 http（localhost、127.0.0.1、::1，給 Ollama 這類本機模型）。 */
-function isAllowedUrl(raw: string): boolean {
+export function isAllowedUrl(raw: string): boolean {
   let url: URL;
   try {
     url = new URL(raw);

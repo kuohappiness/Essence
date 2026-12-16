@@ -88,13 +88,13 @@
 
 ## 外掛的預設選單
 
-家長選一個、貼上金鑰；網址由外掛填好，也可以選「自訂」自己填（D-072）。模型的選單是這把金鑰在服務上讀得到的模型，價格與輸出上限每天從 OpenRouter 的公開模型列表讀，讀不到才用套件內建的目錄（[D-268](decisions.md#d-268-模型選單從服務即時讀價格與上限每天從-openrouter-的公開列表讀)，[任務說明](tasks/ai-live-models.md)）；下表的模型是推薦，排在選單最上面。服務的選單照這張表做；服務的名稱只有一套（ChatGPT、Claude、Gemini、OpenRouter），寫在共用套件的目錄 `packages/ai-client/catalog.json`，快照與錯誤紀錄也用同一套（[D-244](decisions.md#d-244-ai-服務的名稱只有一套)）：
+家長選一個、貼上金鑰；網址由外掛填好，也可以選「自訂」自己填（D-072）。模型的選單是這把金鑰在服務上讀得到的模型，價格與輸出上限每天從 OpenRouter 的公開模型列表讀，讀不到才用套件內建的目錄（[D-268](decisions.md#d-268-模型選單從服務即時讀價格與上限每天從-openrouter-的公開列表讀)，[任務說明](tasks/ai-live-models.md)）；下表的模型是推薦，排在選單最上面；選單只寫名稱，不加「推薦」「免費」（使用者 2026-12-16）。服務的選單照這張表做；服務的名稱只有一套（ChatGPT、Claude、Gemini、OpenRouter），寫在共用套件的目錄 `packages/ai-client/catalog.json`，快照與錯誤紀錄也用同一套（[D-244](decisions.md#d-244-ai-服務的名稱只有一套)）：
 
 | 選單上的名稱 | 網址 | 製卡的模型 |
 |---|---|---|
-| ChatGPT（推薦） | `https://api.openai.com/v1` | 製卡 `gpt-5.6-terra`；Capture 轉錄 `gpt-6-sol` |
-| Gemini（免費） | `https://generativelanguage.googleapis.com/v1beta/openai/` | `gemini-3.8-flash` |
-| Claude | `https://api.anthropic.com/v1` | 家長從選單選（目錄內建的 Claude 模型） |
+| ChatGPT（推薦，排最上面） | `https://api.openai.com/v1` | 製卡 `gpt-5.6-terra`；Capture 轉錄 `gpt-6-sol` |
+| Gemini（免費，排第二） | `https://generativelanguage.googleapis.com/v1beta/openai/` | `gemini-3.8-flash` |
+| Claude | `https://api.anthropic.com/v1` | 家長從選單選（這把金鑰讀得到的 Claude 模型） |
 | OpenRouter | `https://openrouter.ai/api/v1` | 家長自選 |
 | 自訂 | 家長自己填 | 家長自己填 |
 
@@ -121,6 +121,7 @@
 
 | 日期 | 變動 | 依據 |
 |---|---|---|
+| 2026-12-16 | 模型選單從服務讀、價格每天從 OpenRouter 讀；選單拿掉「推薦」「免費」字樣，推薦的照樣排最上面 | D-268、使用者 12-16 |
 | 2026-10-24 | 確認 GPT-6.1 Sol 在資料分享第一組（和 GPT-6 Sol 共用每天 25 萬 token），超過時整筆計價；推薦不變 | 第一輪實驗的用量對上使用者 10-21 的帳單 |
 | 2026-10-14 | 轉錄改用 GPT-6 Sol：Terra 截圖大多截錯（使用者發現，T4 第三輪確認） | T4 第三輪 |
 | 2026-10-14 | 首選改為 OpenAI GPT-5.6 Terra（資料分享額度），Gemini 3.8 Flash 改成完全免費的入門（[D-085](decisions.md#d-085-首選-openai-gpt-56-terra)） | T4 第二輪 |

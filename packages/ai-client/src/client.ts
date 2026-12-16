@@ -1,10 +1,11 @@
 // createAiClient：找端點 → 檢查輸入與大小 → 組請求 → 送出 → 串流與逾時 → 重試 → 結果（docs/tasks/ai-client.md〈5〉〈7〉）。
 import { encodeBody } from './body.ts';
-import { BUILTIN_CATALOG, endpointProblem, isLocalUrl, mergeCatalog, validateCatalog, type CatalogOverrides, type CatalogProblem } from './catalog.ts';
+import { BUILTIN_CATALOG, endpointProblem, isAllowedUrl, isLocalUrl, mergeCatalog, validateCatalog, type CatalogOverrides, type CatalogProblem } from './catalog.ts';
 import { DIALECTS } from './dialects/index.ts';
 import type { Dialect, NormalizedMessage, Output, ParsedError } from './dialects/types.ts';
 import { AiError, asError, describeThrown, withSecrets, type AiErrorKind } from './errors.ts';
 import { EstimateInputError, estimateCost } from './estimate.ts';
+import { MARKET_URL, parseMarket, type Market } from './market.ts';
 import { costOf } from './pricing.ts';
 import { MIN_SECRET_LENGTH, redactDeep, redactText, StreamRedactor } from './redact.ts';
 import { SseDecoder, type SseEvent } from './sse.ts';
@@ -26,6 +27,8 @@ const MAX_RETRY_AFTER_MS = 60_000;
 const ERROR_BODY_MAX_BYTES = 64 * 1024;
 /** 測試連線的成功本文（模型清單）最多讀這麼多；超過的不解析，算 server（L2 第三輪 R9 與 R12 交互）。 */
 const CHECK_BODY_MAX_BYTES = 4 * 1024 * 1024;
+/** 行情（OpenRouter 的公開模型列表）最多讀這麼多：2026-12-16 量到約 0.95 MB、473 個模型。 */
+const MARKET_BODY_MAX_BYTES = 8 * 1024 * 1024;
 /** 錯誤本文多久沒資料就不等了（呼叫端設了閒置逾時就用它）：照狀態碼分類，不等到整體逾時（L2 R9）。 */
 const ERROR_BODY_IDLE_MS = 30_000;
 /** 預設的回應標頭逾時：120 秒，加上每 100 KB 本文 1 秒的上傳時間。 */
@@ -61,13 +64,25 @@ export interface CheckRequest {
   timeoutMs?: number;
 }
 
-/** models：服務列得出來的模型；用 checkPath 測的服務是 null。 */
+/** models：服務列得出來的模型；用 checkPath 測的服務是 null（listModels 一定讀模型清單，不會是 null）。 */
 export type CheckResult = { ok: true; models: ModelInfo[] | null } | { ok: false; error: AiError };
+
+/** 讀行情：url 預設是 OpenRouter 的公開模型列表（只能是 https）；不帶金鑰，也不帶呼叫端的任何資料。 */
+export interface MarketRequest {
+  url?: string;
+  signal?: AbortSignal;
+  timeoutMs?: number;
+}
+export type MarketResult = { ok: true; market: Market } | { ok: false; error: AiError };
 
 export interface AiClient {
   generate(request: GenerateRequest): Promise<GenerateResult>;
   /** 測試連線：讀模型清單（或目錄的 checkPath）確認金鑰，不產生內容、不花錢。 */
   check(request: CheckRequest): Promise<CheckResult>;
+  /** 這把金鑰在服務上列得出的模型（D-268）：和 check 同一個請求，但不用目錄的 checkPath，一定讀模型清單。 */
+  listModels(request: CheckRequest): Promise<CheckResult>;
+  /** 讀公開的模型行情（價格、輸出上限、輸入種類），不用金鑰；和 marketOverrides 合起來蓋目錄（D-268）。 */
+  market(request?: MarketRequest): Promise<MarketResult>;
   /**
    * 送出前估費用：照目錄的牌價與每頁、每張的 token 範圍算最少與最多，不呼叫服務。目錄沒有這個模型的價格（含自訂服務）回 null。
    * 請求的欄位壞了、PDF 沒有頁數又沒給 pdfPages，丟 invalid_request。
@@ -469,7 +484,7 @@ export function createAiClient(options: AiClientOptions = {}): AiClient {
     }
   }
 
-  async function check(request: CheckRequest): Promise<CheckResult> {
+  async function readModels(request: CheckRequest, list: boolean): Promise<CheckResult> {
     const secrets = request.apiKey ? [request.apiKey] : [];
     const { timeoutMs } = request;
     let r: Resolved;
@@ -482,7 +497,7 @@ export function createAiClient(options: AiClientOptions = {}): AiClient {
       const error = isOwn(caught) ? caught : fail('unknown', describeThrown(caught), { secrets, cause: caught });
       return { ok: false, error: withSecrets(error, secrets) };
     }
-    const usePath = r.options.checkPath;
+    const usePath = list ? undefined : r.options.checkPath;
     const call = usePath ? { url: `${r.baseUrl}/${usePath.replace(/^\/+/, '')}`, headers: r.dialect.buildListModels(r.baseUrl).headers } : r.dialect.buildListModels(r.baseUrl);
     const controller = new AbortController();
     let reason: 'timeout' | 'cancelled' | null = null;
@@ -533,6 +548,46 @@ export function createAiClient(options: AiClientOptions = {}): AiClient {
     }
   }
 
+  /** 行情：只用 GET、不帶認證標頭；非 2xx、不是列表、太大都算 server。 */
+  async function market(request: MarketRequest = {}): Promise<MarketResult> {
+    const url = request.url ?? MARKET_URL;
+    const controller = new AbortController();
+    let reason: 'timeout' | 'cancelled' | null = null;
+    const onCancel = () => { reason = 'cancelled'; controller.abort(); };
+    request.signal?.addEventListener('abort', onCancel, { once: true });
+    const timer = later(() => { reason = 'timeout'; controller.abort(); }, request.timeoutMs ?? CHECK_TIMEOUT_MS);
+    try {
+      if (!url.startsWith('https://') || !isAllowedUrl(url)) throw fail('invalid_request', 'market url must be https');
+      if (request.signal?.aborted) throw fail('cancelled', 'cancelled before sending');
+      const response = await untilAbort(doFetch(url, { method: 'GET', headers: { accept: 'application/json' }, signal: controller.signal, redirect: 'error' }), controller.signal, cancelBody);
+      if (response.status < 200 || response.status >= 300) {
+        cancelBody(response);
+        throw fail(response.status === 429 ? 'rate_limit' : 'server', `market list returned ${String(response.status)}`, { status: response.status });
+      }
+      const raw = await untilAbort(readText(abortable(bodyChunks(response, controller.signal), controller.signal), MARKET_BODY_MAX_BYTES), controller.signal);
+      if (raw === null) throw fail('server', `market list is larger than ${String(MARKET_BODY_MAX_BYTES)} bytes`);
+      let json: unknown;
+      try {
+        json = JSON.parse(raw) as unknown;
+      } catch {
+        throw fail('server', 'market list is not JSON');
+      }
+      const parsed = parseMarket(json, dayOf(clock.now()));
+      if (!parsed) throw fail('server', 'unexpected market list shape');
+      return { ok: true, market: parsed };
+    } catch (caught) {
+      const error = reason === 'cancelled' ? fail('cancelled', 'cancelled')
+        : reason === 'timeout' ? fail('timeout', 'timed out')
+        : isOwn(caught) ? caught
+        : fail('network', describeThrown(caught), { cause: caught });
+      return { ok: false, error };
+    } finally {
+      clearTimeout(timer);
+      request.signal?.removeEventListener('abort', onCancel);
+      controller.abort();
+    }
+  }
+
   function estimate(request: GenerateRequest, estimateOptions: EstimateOptions): Estimate | null {
     const secrets = typeof request.apiKey === 'string' && request.apiKey ? [request.apiKey] : [];
     try {
@@ -545,7 +600,15 @@ export function createAiClient(options: AiClientOptions = {}): AiClient {
     }
   }
 
-  return { generate, check, estimate, providers: () => catalog.providers, catalogProblems: problems };
+  return {
+    generate,
+    check: request => readModels(request, false),
+    listModels: request => readModels(request, true),
+    market,
+    estimate,
+    providers: () => catalog.providers,
+    catalogProblems: problems,
+  };
 }
 
 /**

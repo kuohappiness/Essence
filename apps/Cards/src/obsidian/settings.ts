@@ -1,12 +1,13 @@
 import { Modal, Notice, Platform, PluginSettingTab, requireApiVersion, SecretComponent, Setting, setIcon } from 'obsidian';
 import type { App, ButtonComponent, Plugin } from 'obsidian';
 import type { BackupStatus, PluginBy } from '../core/backup/index.ts';
-import { cardsClient, keyOf, modelChoices, modelOf, providerChoices, providerName, readConnection, REASONING_CHOICES, sharedWith, testConnection, withSecret } from '../core/connect/index.ts';
-import type { Connection, KeyLookup } from '../core/connect/index.ts';
+import { cardsClient, keyOf, modelChoices, modelOf, providerChoices, providerName, readConnection, REASONING_CHOICES, reasoningAvailable, sharedWith, testConnection, withSecret } from '../core/connect/index.ts';
+import type { Connection, KeyLookup, ProviderSpec } from '../core/connect/index.ts';
 import { CAP_MINUTES, RETENTIONS, SEMESTERS } from '../core/settings/index.ts';
 import type { SaveResult, SettingsChange, SettingsKey, SettingsStore } from '../core/settings/index.ts';
 import { aiConnection, deepenRemindOff, phoneCards, previewButton, previewFeedback, previewReveal, quizMark } from '../ui/prefs.ts';
 import type { BackupWiring } from './backup.ts';
+import type { LiveModels } from './live-models.ts';
 
 // 外掛的設定分頁（D-104：用 Obsidian 內建的設定分頁）。依功能分區、不寫「給家長」這類角色（D-156：學生也可能自己用）。
 // 「複習」的上限、保持率、倒數與「學期」存在設定檔 `Essence Cards/設定.json`、跟著同步（tasks/settings-page.md、tasks/settings-vault-file.md）；預覽與小考的開關只存在這台裝置（D-161、D-163 第 6 點）；「備份」見 tasks/plugin-backup.md §1-5；AI 製卡之後的任務再加。
@@ -51,8 +52,16 @@ const AI = {
   keyNote: '金鑰只存在這台電腦，不會同步到手機；其他外掛也讀得到 Obsidian 存的金鑰。',
   model: '模型',
   modelFree: '照 OpenRouter 網站上的模型名稱填。',
+  /** 選項太多時（OpenRouter 約 470 個）改成可以打字找的欄位（ai-live-models.md §2 第 3 點）。 */
+  modelSearch: '打幾個字就會列出相符的模型，例如 gemini、claude。',
   modelExample: 'google/gemini-3.8-flash',
+  /** 存的模型不在讀到的清單上（下架或這把金鑰用不了）：照樣列出來，免得畫面和實際送出的不同。 */
+  notListed: (label: string) => `${label}（清單上沒有）`,
+  listing: '正在讀這個服務的模型清單與價格…',
+  listedOn: (day: string) => `模型清單 ${day} 更新。`,
+  listLater: '設好金鑰之後，會讀這個服務能用的模型。',
   reasoning: '推理等級',
+  reasoningNone: '這個模型不能調推理等級，照服務的預設。',
   test: '測試連線',
   testNote: '讀一次這個服務的模型清單，確認金鑰能用；不產生內容、不花錢。',
   testing: '測試中…',
@@ -72,6 +81,8 @@ const KEY_FROM: Partial<Record<string, { where: string; billed: boolean }>> = {
   anthropic: { where: 'Anthropic 的 API 網站', billed: true },
   google: { where: 'Google 的 AI Studio 網站', billed: false },
 };
+/** 模型超過這麼多個就不用下拉選單，改成打字找（OpenRouter 約 470 個）。 */
+const MENU_LIMIT = 80;
 /** 設定檔讀不到（tasks/settings-vault-file.md §3）：設定頁最上面一列。 */
 const MISSING = {
   note: '設定檔讀不到：先用這台上次確認的設定。',
@@ -154,6 +165,8 @@ export interface SettingsHost {
   saveFailed: (result: Exclude<SaveResult, 'saved'>) => void;
   /** 測試連線在拿金鑰、畫結果時丟出的錯（ai-direct.md §2，L2 第一輪 R6）：交給錯誤紀錄。 */
   aiFailed: (error: unknown) => void;
+  /** 模型清單與價格每天更新（D-268）：只在電腦。 */
+  live?: LiveModels;
 }
 
 /** ⓘ 點開或收起 details；重畫時由呼叫端保留開著沒。 */
@@ -215,16 +228,20 @@ class EssenceSettingTab extends PluginSettingTab {
   private aiClient: ReturnType<typeof cardsClient> | null = null;
   private aiTest: AbortController | null = null;
   private aiResult: { ok: boolean; text: string } | null = null;
+  /** 開著設定頁時訂閱模型清單讀完的通知（D-268），關掉就取消。 */
+  private unwatch: (() => void) | null = null;
   constructor(app: App, host: SettingsHost) {
     super(app, host.plugin);
     this.host = host;
-    host.plugin.register(() => { this.stopTest(); });
+    host.plugin.register(() => { this.stopTest(); this.unwatch?.(); });
   }
 
   /** 關掉設定頁：進行中的測試連線中止，結果不留。 */
   hide(): void {
     this.stopTest();
     this.aiResult = null;
+    this.unwatch?.();
+    this.unwatch = null;
     super.hide();
   }
 
@@ -236,7 +253,11 @@ class EssenceSettingTab extends PluginSettingTab {
   /** Obsidian 打開這個分頁時呼叫：先用手上的值畫，同時重讀，值不同才重畫（§5）。 */
   display(): void {
     void this.host.settings.reload();
+    const live = this.host.live;
+    if (live && !this.unwatch) this.unwatch = live.subscribe(() => { this.refresh(); });
     this.draw();
+    // 打開設定頁時看要不要重讀模型清單與價格（一天一次）；讀不到跳提示。
+    void live?.refresh({ notify: true });
   }
 
   private draw(): void {
@@ -356,7 +377,8 @@ class EssenceSettingTab extends PluginSettingTab {
       new Setting(containerEl).setDesc(AI.update);
       return;
     }
-    const client = this.aiClient ??= cardsClient();
+    const live = this.host.live;
+    const client = live?.client() ?? (this.aiClient ??= cardsClient());
     const providers = client.providers();
     const current = (): Connection => readConnection(aiConnection.get(this.app), providers);
     const update = (change: (connection: Connection) => Connection): void => { aiConnection.set(this.app, change(current())); };
@@ -370,6 +392,7 @@ class EssenceSettingTab extends PluginSettingTab {
         this.stopTest();
         this.aiResult = null;
         this.draw();
+        void live?.refresh({ notify: true });
       });
     });
     const keyRow = new Setting(containerEl).setName(AI.key).setDesc(AI.keyNote).addComponent(el => new SecretComponent(this.app, el)
@@ -379,33 +402,68 @@ class EssenceSettingTab extends PluginSettingTab {
         this.stopTest();
         this.aiResult = null;
         this.refresh();
+        // 換了金鑰：這把能用的模型可能不同，馬上重讀。
+        void live?.refresh({ force: true, notify: true });
       }));
     const from = KEY_FROM[provider.id];
     if (from) keyRow.descEl.createDiv({ text: AI.keyFrom(from.where, providerName(provider), from.billed) });
     const shared = sharedWith(connection).map(id => providers.find(item => item.id === id)).filter(item => item !== undefined).map(providerName);
     if (shared.length) keyRow.descEl.createDiv({ text: AI.shared(shared.join('、')), cls: 'essence-cards-backup-problem' });
-    const models = modelChoices(provider);
-    const model = new Setting(containerEl).setName(AI.model);
-    const saveModel = (id: string): void => { update(saved => ({ ...saved, models: { ...saved.models, [provider.id]: id.trim() } })); };
-    if (models.length) {
-      model.addDropdown(dropdown => {
-        for (const choice of models) dropdown.addOption(choice.id, choice.label);
-        dropdown.setValue(modelOf(connection, provider)).onChange(saveModel);
-      });
-    } else {
-      model.setDesc(AI.modelFree).addText(text => text.setPlaceholder(AI.modelExample).setValue(modelOf(connection, provider)).onChange(saveModel));
-    }
-    new Setting(containerEl).setName(AI.reasoning).addDropdown(dropdown => {
+    const chosen = modelOf(connection, provider);
+    this.modelRow(containerEl, provider, chosen, id => { update(saved => ({ ...saved, models: { ...saved.models, [provider.id]: id.trim() } })); });
+    const canReason = reasoningAvailable(provider, chosen);
+    const reasoningRow = new Setting(containerEl).setName(AI.reasoning).addDropdown(dropdown => {
       for (const choice of REASONING_CHOICES) dropdown.addOption(choice.value, choice.label);
-      dropdown.setValue(connection.reasoning).onChange(value => {
+      dropdown.setValue(canReason ? connection.reasoning : 'default').setDisabled(!canReason).onChange(value => {
         const reasoning = REASONING_CHOICES.find(choice => choice.value === value)?.value ?? 'default';
         update(saved => ({ ...saved, reasoning }));
       });
     });
+    if (!canReason) reasoningRow.setDesc(AI.reasoningNone);
     const test = new Setting(containerEl).setName(AI.test).setDesc(AI.testNote);
     if (this.aiTest) test.descEl.createDiv({ text: AI.testing });
     else if (this.aiResult) test.descEl.createDiv({ text: this.aiResult.ok ? AI.ok(this.aiResult.text) : this.aiResult.text, cls: this.aiResult.ok ? 'essence-cards-ai-ok' : 'essence-cards-backup-problem' });
     test.addButton(button => button.setButtonText(AI.test).setDisabled(this.aiTest !== null).onClick(() => { void this.runTest(client); }));
+  }
+
+  /**
+   * 模型那一列（D-268，ai-live-models.md §2 第 2、3 點）：有讀到這把金鑰能用的模型就照它列，沒讀過照外掛內建的；
+   * 選項太多（OpenRouter）或沒有選項時改成打字的欄位，附上讀到的模型讓家長找。下面寫清單哪一天更新、正在讀，或讀不到的原因。
+   * 選模型會改到推理等級能不能調，所以選了就重畫。
+   */
+  private modelRow(containerEl: HTMLElement, provider: ProviderSpec, chosen: string, save: (id: string) => void): void {
+    const live = this.host.live;
+    const listed = live?.listed(provider.id) ?? null;
+    const models = modelChoices(provider, listed);
+    const row = new Setting(containerEl).setName(AI.model);
+    if (models.length && models.length <= MENU_LIMIT) {
+      if (!models.some(choice => choice.id === chosen) && chosen) {
+        models.push({ id: chosen, label: AI.notListed(provider.models.find(model => model.id === chosen)?.label ?? chosen) });
+      }
+      row.addDropdown(dropdown => {
+        for (const choice of models) dropdown.addOption(choice.id, choice.label);
+        dropdown.setValue(chosen).onChange(id => { save(id); this.refresh(); });
+      });
+    } else {
+      row.setDesc(models.length ? AI.modelSearch : AI.modelFree);
+      const listId = `essence-cards-models-${provider.id}`;
+      row.addText(text => {
+        text.setPlaceholder(AI.modelExample).setValue(chosen).onChange(save);
+        if (models.length) text.inputEl.setAttribute('list', listId);
+      });
+      if (models.length) {
+        const options = row.controlEl.createEl('datalist', { attr: { id: listId } });
+        for (const choice of models) options.createEl('option', { attr: { value: choice.id }, text: choice.label === choice.id ? '' : choice.label });
+      }
+    }
+    if (!live) return;
+    const status = live.status(provider.id);
+    const secret = readConnection(aiConnection.get(this.app), [provider]).secrets[provider.id];
+    if (status.busy) row.descEl.createDiv({ text: AI.listing });
+    else if (status.listProblem) row.descEl.createDiv({ text: status.listProblem, cls: 'essence-cards-backup-problem' });
+    else if (status.listDay) row.descEl.createDiv({ text: AI.listedOn(status.listDay) });
+    else if (!secret) row.descEl.createDiv({ text: AI.listLater });
+    if (!status.busy && status.marketProblem) row.descEl.createDiv({ text: status.marketProblem, cls: 'essence-cards-backup-problem' });
   }
 
   /**
@@ -426,6 +484,8 @@ class EssenceSettingTab extends PluginSettingTab {
       this.aiResult = { ok: result.ok, text: result.text };
       new Notice(AI.notice(result.text));
       this.refresh();
+      // 連得上：順便重讀模型清單與價格（之前讀不到時，這就是再試一次的按鈕）。
+      if (result.ok) void this.host.live?.refresh({ force: true, notify: true });
     } catch (error) {
       // 先讓按鈕回來，再交給錯誤紀錄（D-155）：記錄本身出錯也不會停在「測試中…」（L2 第二輪 S1）。已經被換掉或中止的這一次不畫。
       const current = this.aiTest === controller;

@@ -19,6 +19,8 @@ import type { RestoreFlow } from './obsidian/restore.ts';
 import { loadDeviceCode } from './obsidian/device.ts';
 import { createAiCards, type AiCards } from './obsidian/ai-cards.ts';
 import { directHost, pdfPages } from './obsidian/ai-direct-host.ts';
+import { liveModels } from './obsidian/live-models.ts';
+import type { LiveModels } from './obsidian/live-models.ts';
 import { wireIntroButtons, type AddRequest } from './obsidian/intro-add.ts';
 import { createIntroRunner } from './obsidian/intro-run.ts';
 import { wireAiCards } from './obsidian/ai-cards-modal.ts';
@@ -151,6 +153,8 @@ export default class EssenceCardsPlugin extends Plugin {
   /** 正在還原：這段時間不開複習與入口（§5）。 */
   private restoring = false;
   private settingTab: { refresh: () => void } | null = null;
+  /** 模型清單與價格每天更新（D-268）：只在電腦，設定頁與直接製作共用。 */
+  private live: LiveModels | null = null;
   /** 設定檔 `Essence Cards/設定.json` 的讀寫（tasks/settings-vault-file.md §2）：onload 裡 files 建好之後才有；store 在 layout ready 之前不讀不寫。 */
   private settingsFile: SettingsFile | null = null;
   /** 設定（tasks/settings-page.md）：存在設定檔，data.json 只讀不寫（tasks/settings-vault-file.md）。 */
@@ -201,6 +205,7 @@ export default class EssenceCardsPlugin extends Plugin {
     // 補 ID 與鎖住 ID 只在電腦（D-134：iPhone 不寫卡組筆記，也不裝編輯器的鎖定）。
     if (Platform.isDesktopApp) this.ids = this.wireIds();
     // 設定分頁（D-104、D-156 依功能分區）：備份一區在 iPhone 上只寫「備份在電腦上做」。
+    this.live = Platform.isDesktopApp ? liveModels(this.app, error => { if (!this.unloaded) this.fail('ai', error); }) : null;
     this.settingTab = wireSettings({
       plugin: this, backup: () => this.backup, backupError: () => this.backupError, previewChanged: () => { this.deckActions?.refresh(); }, deepenChanged: () => { this.refreshDeepen(0); }, phoneCardsChanged: () => { this.aiWiring?.refresh(); },
       settings: this.store, today: todayText,
@@ -209,6 +214,7 @@ export default class EssenceCardsPlugin extends Plugin {
       openRestore: () => { void this.openRestore(); },
       saveFailed: result => { if (this.unloaded) return; new Notice(SETTINGS_NOTICE[result]); this.fail('ui', Error(SETTINGS_NOTICE[result])); },
       aiFailed: error => { if (!this.unloaded) this.fail('ai', error); },
+      ...this.live ? { live: this.live } : {},
     });
     // 這裡只訂閱；設定要到 layout ready 才讀（T12），第一次由 start() 開始。
     this.store.onChange(value => { this.state?.applySettings(value); this.settingTab?.refresh(); });
@@ -232,7 +238,7 @@ export default class EssenceCardsPlugin extends Plugin {
     // AI 製卡：電腦一直有，手機在設定頁打開才有（D-226 第 1 點）。待貼回的工作在建立 state 之前就讀好：state 第一次配號時，未完成工作的預留一定已經載入（§5〈ID 的預留〉）。
     const app = this.app;
     // 直接製作只在電腦（tasks/ai-direct.md §4：手機照舊複製提示）：製卡與加深共用同一份連線。送不成的記進錯誤紀錄（§8，多記服務、模型、狀態碼、請求編號、次數）；家長按取消的不記。
-    const direct = Platform.isDesktopApp ? directHost(app, ({ msg, ...ai }) => { console.error('Essence Cards', 'ai', msg); this.errors.record('ai', msg, { ai }); }) : null;
+    const direct = this.live ? directHost(app, ({ msg, ...ai }) => { console.error('Essence Cards', 'ai', msg); this.errors.record('ai', msg, { ai }); }, this.live) : null;
     this.ai = createAiCards({
       rules: JSON.parse(CARD_RULES) as EmbeddedRules,
       state: () => this.state,
@@ -376,6 +382,7 @@ export default class EssenceCardsPlugin extends Plugin {
     // 送出中的直接製作（製卡與加深）一起停掉（§6、§9、平台事實表的停用時中止）：服務那邊可能已經開始做，畫面已經關了，不再等它。
     this.ai?.cancel();
     this.deepen?.abort();
+    this.live?.stop();
     this.store.close();
     // 外掛停用時一起關掉複習畫面與入口（什麼都不寫，D-074）。
     this.review?.close();

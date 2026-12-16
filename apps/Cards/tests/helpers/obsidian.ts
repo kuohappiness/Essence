@@ -24,16 +24,19 @@ export class FakeEl {
   /** 設定分頁開著沒：預設沒開，測試要重畫時自己設。 */
   shown = false;
   hidden = false;
+  /** createEl 的 attr 與 setAttribute 設的屬性；cls 是 createEl 給的類別。 */
+  readonly attr: Record<string, string> = {};
+  cls = '';
   private readonly clicks: (() => void)[] = [];
-  constructor(tag = 'div', options?: { text?: string }) { this.tag = tag; this.text = options?.text ?? ''; }
+  constructor(tag = 'div', options?: { text?: string; attr?: Record<string, string>; cls?: string }) { this.tag = tag; this.text = options?.text ?? ''; Object.assign(this.attr, options?.attr); this.cls = options?.cls ?? ''; }
   empty() { this.children.length = 0; this.rows.length = 0; }
   setText(text: string) { this.text = text; }
-  createDiv(options?: { text?: string }) { return this.createEl('div', options); }
-  createSpan(options?: { text?: string }) { return this.createEl('span', options); }
-  createEl(tag: string, options?: { text?: string }) { const el = new FakeEl(tag, options); this.children.push(el); return el; }
+  createDiv(options?: { text?: string; cls?: string }) { return this.createEl('div', options); }
+  createSpan(options?: { text?: string; cls?: string }) { return this.createEl('span', options); }
+  createEl(tag: string, options?: { text?: string; attr?: Record<string, string>; cls?: string }) { const el = new FakeEl(tag, options); this.children.push(el); return el; }
   addClass() {}
   focus() {}
-  setAttribute() {}
+  setAttribute(name: string, value: string) { this.attr[name] = value; }
   toggle(show: boolean) { this.hidden = !show; }
   addEventListener(type: string, callback: () => void) { if (type === 'click') this.clicks.push(callback); }
   /** 照瀏覽器：停用的按鈕不送 click。 */
@@ -46,8 +49,10 @@ export class FakeEl {
 class FakeDropdown {
   readonly options: { value: string; label: string }[] = [];
   value = '';
+  disabled = false;
   private changed: (value: string) => unknown = () => {};
   addOption(value: string, label: string) { this.options.push({ value, label }); return this; }
+  setDisabled(disabled: boolean) { this.disabled = disabled; return this; }
   setValue(value: string) { this.value = value; return this; }
   onChange(callback: (value: string) => unknown) { this.changed = callback; return this; }
   choose(value: string) { this.value = value; this.changed(value); }
@@ -62,6 +67,7 @@ class FakeToggle {
 /** 文字欄位：type() 照使用者打字的樣子呼叫 onChange。 */
 class FakeText {
   value = ''; placeholder = '';
+  readonly inputEl = new FakeEl('input');
   private changed: (value: string) => unknown = () => {};
   setPlaceholder(placeholder: string) { this.placeholder = placeholder; return this; }
   setValue(value: string) { this.value = value; return this; }
@@ -90,7 +96,7 @@ class FakeButton {
 }
 export class FakeSetting {
   name = ''; desc = ''; heading = false;
-  settingEl = new FakeEl(); nameEl = new FakeEl(); descEl = new FakeEl();
+  settingEl = new FakeEl(); nameEl = new FakeEl(); descEl = new FakeEl(); controlEl = new FakeEl();
   dropdown: FakeDropdown | null = null;
   toggle: FakeToggle | null = null;
   text: FakeText | null = null;
