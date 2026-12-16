@@ -63,7 +63,7 @@ L2 找到、發生機率極低、這次不修的問題（[D-202](decisions.md#d-
 - 💡 **`node:https` 傳輸層**：給不開 CORS 的端點，要放 Cards 的 `src/desktop/`（D-148）。觸發點：第三步的 CORS 實測有一家不通，或要接本機網路上的模型。
 - 💡 **錄下真的回應當範例**（冒煙測試加 `--record`，欄位走白名單，只存自編的內容）：觸發點：冒煙測試發現範例和真的回應對不上。
 - 💡 **多輪與工具呼叫**：助理訊息帶各方言的不透明區塊（thinking、thought signature、reasoning item）、錯誤帶已知用量。觸發點：要做「請 AI 修正」的多輪或工具呼叫。
-- 💡 **目錄補 Gemini 4 與 Haiku 5.5 的快取價**：冒煙測試（2026-11-27）時使用者的 Google 金鑰列得出 `gemini-4-argon`、`gemini-4-hydrogen` 等 Gemini 4 模型，目錄沒有，費用算不出來（null）；`claude-haiku-5-5` 沒寫快取讀取價，照輸入價算、偏高。價格要照官方價目表補。觸發點：第四步用同一課比較模型，或 Cards 的預設模型改成其中一個。
+- 💡 **目錄補 Gemini 4 與 Haiku 5.5 的快取價**：冒煙測試（2026-11-27）時使用者的 Google 金鑰列得出 `gemini-4-argon`、`gemini-4-hydrogen` 等 Gemini 4 模型，目錄沒有，費用算不出來（null）；`claude-haiku-5-5` 沒寫快取讀取價，照輸入價算、偏高。價格要照官方價目表補。觸發點：第四步用同一課比較模型，或 Cards 的預設模型改成其中一個。[D-268](decisions.md#d-268-模型選單從服務即時讀價格與上限每天從-openrouter-的公開列表讀)（2026-12-16）照[任務說明](tasks/ai-live-models.md)施工完，模型與價格都從服務和 OpenRouter 讀，這一項就刪掉。
 - 💡 **發布到 npm**：另外編譯成 `.js`（Node 不在 `node_modules` 裡執行 `.ts`）。觸發點：別的 repo 要用、又不方便複製資料夾。
 
 ### Essence Capture 與 Essence Mindboard
