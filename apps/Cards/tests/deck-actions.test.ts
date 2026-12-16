@@ -200,3 +200,26 @@ void test('預覽的回饋（tasks/card-feedback.md §3-4、§4-2）：設定頁
     assert.equal(h.previews[0].feedback, undefined, why);
   }
 });
+
+void test('0.7.1 閱讀模式按「啟用」：確認的那一版讀磁碟，不拿不跟著重讀的隱藏編輯器（2026-12-16 重做社會卡，tasks/moved-records.md §6）', async t => {
+  const h = await setup(t, {}, { desktop: true });
+  const DRAFT = 'Essence Cards/草稿.md';
+  h.stub.texts.set(DRAFT, texts[DRAFT]);
+  const confirmed: string[] = [];
+  const { wireDeckActions } = h.stub.load<{ wireDeckActions: (host: unknown) => { refresh(): void } }>(code);
+  const plugin = { app: h.stub.app, addCommand() {}, registerEvent() {}, register() {} };
+  const actions = wireDeckActions({ plugin, state: () => h.state, start() {}, preview() {}, notify() {}, activate(_path: string, shown: string) { confirmed.push(shown); return Promise.resolve(null); } });
+  for (const mode of ['preview', 'source'] as const) {
+    const leaf = h.stub.leaf(DRAFT);
+    h.stub.leaves.splice(0, h.stub.leaves.length, leaf);
+    const view = leaf.view as FakeView & { mode: string };
+    view.mode = mode;
+    view.value = texts[DRAFT] + (mode === 'preview' ? '隱藏編輯器裡的舊字\n' : '編輯器的字\n');
+    actions.refresh();
+    view.actions.find(action => action.label === '啟用')?.click();
+    for (let i = 0; i < 5; i++) await new Promise(resolve => { setImmediate(resolve); });
+    h.stub.modals.at(-1)?.contentEl.querySelectorAll('button')[1].click();
+    for (let i = 0; i < 5; i++) await new Promise(resolve => { setImmediate(resolve); });
+  }
+  assert.deepEqual(confirmed, [texts[DRAFT], texts[DRAFT] + '編輯器的字\n']);
+});

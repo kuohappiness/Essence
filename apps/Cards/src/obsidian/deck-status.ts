@@ -1,5 +1,6 @@
 import { MarkdownView, type App, type WorkspaceLeaf } from 'obsidian';
 import type { ActivateResult, DeckStatusValue, EditorHandle, State, WriteBlock } from '../state/index.ts';
+import { followDisk } from './open-views.ts';
 import { editorOf } from './save.ts';
 
 // 目錄的暫停／恢復（D-183 第 6 點、tasks/quiz-practice.md §5）：只在電腦。開在編輯模式的筆記走編輯器（和存檔同一條），沒開著或只開在閱讀模式的走檔案（和離開筆記補 ID 同一條）。
@@ -59,9 +60,13 @@ export async function activateDeck(app: App, state: Pick<State, 'activateDraft'>
 async function change(app: App, path: string, onError: (error: unknown) => void, write: (editor: EditorHandle | null) => Promise<ActivateResult>): Promise<string | null> {
   try {
     const view = app.workspace.getLeavesOfType('markdown').map(leaf => viewOf(leaf, path)).find(each => each !== null && each.getMode() === 'source') ?? null;
-    if (view?.file && !sameText(view.editor.getValue(), await app.vault.read(view.file))) return STATUS_TIPS.unsaved;
+    const file = app.vault.getFileByPath(path);
+    const before = file ? await app.vault.read(file) : null;
+    if (view?.file && before !== null && !sameText(view.editor.getValue(), before)) return STATUS_TIPS.unsaved;
     const result = await write(view && editorOf(view, path));
     if (result.kind === 'failed') onError(result.error);
+    // 寫成了：開著的分頁跟上磁碟，免得它之後存檔把狀態蓋回去（tasks/moved-records.md §6）。
+    if (result.kind === 'done' || result.kind === 'saved') await followDisk(app, new Map([[path, before]]), onError);
     return tipOf(result);
   } catch (error) {
     onError(error);

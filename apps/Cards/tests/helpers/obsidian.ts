@@ -152,7 +152,12 @@ class FakeMarkdownView {
   /** 編輯器的文字（transaction 不改它）；save() 被呼叫的次數。 */
   value = '';
   saves = 0;
-  editor = { getValue: () => this.value, transaction() {}, offsetToPos: () => ({ line: 0, ch: 0 }) };
+  /** editor.transaction 收到的（不改 value）；setViewData 換上的字（改 value）。 */
+  transactions: unknown[] = [];
+  viewSets: string[] = [];
+  editor = { getValue: () => this.value, transaction: (spec: unknown) => { this.transactions.push(spec); }, offsetToPos: () => ({ line: 0, ch: 0 }) };
+  getViewData() { return this.value; }
+  setViewData(data: string) { this.viewSets.push(data); this.value = data; }
   containerEl = { querySelector: () => null };
   /** addAction 加上的按鈕：圖示、提示文字（aria-label 跟著更新）與按下去的動作。 */
   actions: { icon: string; label: string; click: () => void }[] = [];

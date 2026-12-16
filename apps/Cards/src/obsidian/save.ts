@@ -83,7 +83,7 @@ export interface SaveHost {
 }
 
 /** 只改有變的部分，經 Editor 的交易套用：游標、選取與 Undo 照常（W5 §8-2 第 4 點）。 */
-function applyText(editor: Editor, before: string, after: string): void {
+export function applyText(editor: Editor, before: string, after: string): void {
   const changes = textChanges(before, after);
   if (!changes.length) return;
   editor.transaction({ changes: changes.map(c => ({ from: editor.offsetToPos(c.from), to: editor.offsetToPos(c.to), text: c.insert })) });

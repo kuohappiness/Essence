@@ -146,13 +146,18 @@ export function wireDeckActions(host: DeckActionsHost): { refresh: () => void } 
     const entry = host.state()?.decks().find(each => each.path === path);
     return entry?.deck.props.status === 'draft' && !entry.deck.props.isTranscript;
   }
-  /** 先問，按「啟用」才改這一篇的狀態；提示照目錄的暫停／恢復。內容讀編輯器目前的文字。 */
-  function askActivate(view: MarkdownView, path: string): void {
+  /**
+   * 先問，按「啟用」才改這一篇的狀態；提示照目錄的暫停／恢復。內容讀編輯模式的編輯器目前的文字；閱讀模式讀磁碟：隱藏的編輯器不跟著
+   * Obsidian 以外的修改重讀，拿它當確認的那一版，寫入當下和磁碟比一定不同，會一直說「改過了」（2026-12-16 重做社會卡，tasks/moved-records.md §6）。
+   */
+  async function askActivate(view: MarkdownView, path: string): Promise<void> {
     const state = host.state();
     if (!alive || !state || !host.activate) return;
     const activate = host.activate;
+    const file = view.getMode() === 'source' ? null : app.vault.getFileByPath(path);
     // 確認視窗顯示的就是這一版：寫入當下不同就不寫（D-226 第 5 點）。
-    const shown = view.editor.getValue();
+    const shown = file ? await app.vault.read(file) : view.editor.getValue();
+    if (!alive) return;
     new ActivateModal(app, activationText(state, path, shown), modals, () => {
       if (!alive) return;
       void activate(path, shown).then(tip => { host.notify(tip ?? '已啟用，孩子之後就看得到這一篇'); });
@@ -206,7 +211,7 @@ export function wireDeckActions(host: DeckActionsHost): { refresh: () => void } 
       const click = (act: (path: string) => void) => (): void => { const now = view.file?.path; if (now) act(now); };
       sync(view, full, targetsOf(path).length > 0, 'play', FULL, 'essence-cards-full', click(startFull));
       sync(view, previews, canPreview(path), 'eye', PREVIEW, 'essence-cards-preview', click(each => { openPreview(view, each); }));
-      sync(view, activates, canActivate(path), 'toggle-right', ACTIVATE, 'essence-cards-activate', click(each => { askActivate(view, each); }));
+      sync(view, activates, canActivate(path), 'toggle-right', ACTIVATE, 'essence-cards-activate', click(each => { void askActivate(view, each).catch(() => { host.notify('讀不到這一篇，沒有打開啟用的確認視窗；請再按一次'); }); }));
     }
     // 換成別的筆記、或分頁關掉了：拿掉按鈕。
     for (const buttons of [full, previews, activates]) for (const [view, button] of buttons) if (!seen.has(view)) { button.remove(); buttons.delete(view); }
@@ -244,7 +249,7 @@ export function wireDeckActions(host: DeckActionsHost): { refresh: () => void } 
     checkCallback: checking => {
       const now = active();
       if (!now || !canActivate(now.path)) return false;
-      if (!checking) askActivate(now.view, now.path);
+      if (!checking) void askActivate(now.view, now.path).catch(() => { host.notify('讀不到這一篇，沒有打開啟用的確認視窗；請再按一次'); });
       return true;
     },
   });
