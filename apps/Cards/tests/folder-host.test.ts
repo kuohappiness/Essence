@@ -185,7 +185,7 @@ void test('wireFolderGuard：rename 事件帶來的資料夾本身直接交給�
 // 合併丟掉一樣的那一份（2026-12-17 Windows 實機：iCloud 資料夾沒有系統回收筒，trashFile 只跳通知、回 false，合併卻說成功）。
 void test('trashRecord：系統回收筒用 vault.trash（丟不進去它自己改放 .trash）；照設定用 trashFile；磁碟上還在就丟例外', async () => {
   const { trashRecord } = loadAll();
-  const fake = (option: unknown, remains: boolean) => {
+  const fake = (option: unknown, remains: boolean, used?: unknown) => {
     const calls: string[] = [];
     const app = {
       vault: {
@@ -193,7 +193,11 @@ void test('trashRecord：系統回收筒用 vault.trash（丟不進去它自己�
         trash: (file: { path: string }, system: boolean) => { calls.push(`vault.trash ${file.path} ${String(system)}`); return Promise.resolve(); },
         adapter: { exists: () => Promise.resolve(remains) },
       },
-      fileManager: { trashFile: (file: { path: string }) => { calls.push(`trashFile ${file.path}`); return Promise.resolve(false); } },
+      fileManager: {
+        trashFile: (file: { path: string }) => { calls.push(`trashFile ${file.path}`); return Promise.resolve(false); },
+        // Obsidian 實際用的刪除方式（Android 把 system 換成 local）；沒給時是沒有這個方法的版本。
+        ...used === undefined ? {} : { getTrashOption: () => used },
+      },
     };
     return { app, calls };
   };
@@ -207,6 +211,19 @@ void test('trashRecord：系統回收筒用 vault.trash（丟不進去它自己�
     const { app, calls } = fake(option, false);
     await trashRecord(app as never, file as never);
     assert.deepEqual(calls, [`trashFile ${file.path}`]);
+  }
+  // Android：設定是 system，Obsidian 實際用 .trash（L2 第四輪 P2），照 Obsidian 走 trashFile，不叫系統回收筒。
+  {
+    const { app, calls } = fake('system', false, 'local');
+    await trashRecord(app as never, file as never);
+    assert.deepEqual(calls, [`trashFile ${file.path}`]);
+  }
+  // 沒有 getConfig 的版本：當成系統回收筒（進垃圾桶，不是直接刪）。
+  {
+    const { app, calls } = fake('system', false);
+    Reflect.deleteProperty(app.vault, 'getConfig');
+    await trashRecord(app as never, file as never);
+    assert.deepEqual(calls, [`vault.trash ${file.path} true`]);
   }
   const { app } = fake('system', true);
   await assert.rejects(trashRecord(app as never, file as never), /丟不進垃圾桶/);

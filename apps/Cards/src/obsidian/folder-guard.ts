@@ -37,7 +37,7 @@ export interface GuardHost {
   moveFile(path: string, to: string): Promise<void>;
   /** 一個檔的內容；讀不到是 null（合併比對兩邊是不是一樣）。 */
   bytes(path: string): Promise<Uint8Array | null>;
-  /** 把檔丟進垃圾桶（fileManager.trashFile，照 Obsidian 的刪除設定；合併時兩邊內容一樣的那一份）。 */
+  /** 把檔丟進垃圾桶（folder-host.ts 的 trashRecord，照 Obsidian 的刪除設定；合併時兩邊內容一樣的那一份）。丟不掉就丟例外。 */
   trash(path: string): Promise<void>;
   notify(message: string): void;
   /** 交給錯誤紀錄（D-155）。 */

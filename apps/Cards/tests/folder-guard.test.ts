@@ -1429,6 +1429,7 @@ void test('0.7.1 合併時一樣的那一份丟不進垃圾桶：不算合併完
   assert.equal(f.failures.length, 1);
   assert.match(String(f.failures[0]), /丟不進垃圾桶/);
   assert.match(f.notices.at(-1) ?? '', /有 1 個檔沒能合併，還在「Essence Cards\/學業\/紀錄」裡/);
+  assert.deepEqual(f.removed, [], '別處的資料夾不清');
   assert.equal(guard.issues()[0]?.kind, 'both', '還是兩邊都有，可以再按一次');
 });
 

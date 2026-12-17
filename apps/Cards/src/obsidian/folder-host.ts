@@ -12,10 +12,20 @@ const SEEN_KEY = 'essence-cards-system-folders';
  * （Obsidian 1.15.1；2026-12-17 Windows 實機：vault 在 iCloud 資料夾裡，32 個檔都丟不掉，合併卻說成功）。
  * 最後看磁碟上還在就丟例外，由合併算成沒能合併、記錯誤。
  */
+/**
+ * Obsidian 實際用的刪除方式：fileManager.getTrashOption 會把系統回收筒用不了的平台（Android）換成 vault 的 .trash（L2 第四輪 P2）；
+ * 沒有這個方法的版本退回讀設定。兩個都不是公開的 API。
+ */
+function trashOption(app: App): unknown {
+  const manager = app.fileManager as App['fileManager'] & { getTrashOption?: () => unknown };
+  if (typeof manager.getTrashOption === 'function') return manager.getTrashOption();
+  return (app.vault as App['vault'] & { getConfig?: (key: string) => unknown }).getConfig?.('trashOption');
+}
+
 export async function trashRecord(app: App, file: TFile): Promise<void> {
   const { path } = file;
-  const vault = app.vault as App['vault'] & { getConfig?: (key: string) => unknown };
-  const option = vault.getConfig?.('trashOption');
+  const { vault } = app;
+  const option = trashOption(app);
   if (option === 'local' || option === 'none') await app.fileManager.trashFile(file);
   else await vault.trash(file, true);
   if (await vault.adapter.exists(path)) throw Error('丟不進垃圾桶：' + path);

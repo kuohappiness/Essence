@@ -24,7 +24,7 @@
 1. 只給 `紀錄/` 和它底下的、別處只有一個的「兩邊都有」。範圍檔、錯題本兩份都留會變成兩份範圍或兩個錯題，照舊請家長自己挑。
 2. 按「合併」：別處的每個檔，原位沒有的直接搬進來（連結跟著改）；同名、內容一樣的，把別處那份丟進系統的垃圾桶；同名、內容不同的，改成衝突副本的名字（`2026-12 Windows 2.jsonl`）搬進來，兩份都留。紀錄的行由讀取合併（同一筆只算一次，syntax §5），所以不丟行、也不改原位任何一個檔。全部搬完再刪別處空的資料夾（只刪空的）。
 3. 合併期間別處剩下的檔一律不當卡組。讀不到、搬不動的留在原處，通知「有 N 個檔沒能合併……可以再按一次」，錯誤記進錯誤紀錄。
-4. **丟不進系統回收筒**（2026-12-17 Windows 實機，測試 vault 在 iCloud Drive 裡）：同名不同的那份照樣改成「 2」搬進來，但一樣的 32 個都還在別處，Obsidian 跳「無法將 2 個項目移至系統垃圾桶」，外掛卻通知合併成功、也沒記錯誤。原因：`fileManager.trashFile` 在刪除方式是系統回收筒、又丟不進去時只跳通知、回傳 `false`，不丟例外（Obsidian 1.15.1）。**修**：設定是系統回收筒（預設）時改用 `vault.trash(file, true)`，丟不進去它自己改放 vault 的 `.trash`、不跳通知；設定是 vault 的 `.trash` 或直接刪除時照舊用 `trashFile`；最後看磁碟上還在就算沒能合併、記錯誤（`src/obsidian/folder-host.ts` 的 `trashRecord`；測試在 `tests/folder-host.test.ts`、`tests/folder-guard.test.ts` 的「丟不進垃圾桶」）。
+4. **丟不進系統回收筒**（2026-12-17 Windows 實機，測試 vault 在 iCloud Drive 裡）：同名不同的那份照樣改成「 2」搬進來，但一樣的 32 個都還在別處，Obsidian 跳「無法將 2 個項目移至系統垃圾桶」，外掛卻通知合併成功、也沒記錯誤。原因：`fileManager.trashFile` 在刪除方式是系統回收筒、又丟不進去時只跳通知、回傳 `false`，不丟例外（Obsidian 1.15.1）。**修**：設定是系統回收筒（預設）時改用 `vault.trash(file, true)`，丟不進去它自己改放 vault 的 `.trash`、不跳通知；設定是 vault 的 `.trash` 或直接刪除時照舊用 `trashFile`；最後看磁碟上還在就算沒能合併、記錯誤（`src/obsidian/folder-host.ts` 的 `trashRecord`；測試在 `tests/folder-host.test.ts`、`tests/folder-guard.test.ts` 的「丟不進垃圾桶」）。L2（Fable 5.2 high）沒有 P1；P2：Android 的系統回收筒 Obsidian 自己不用，所以刪除方式照 Obsidian 實際用的（`fileManager.getTrashOption`，Android 換成 `.trash`）判斷，已修；P3 的註解與測試也補了。丟不進系統回收筒會改放 `.trash` 是讀 1.15.1 的程式得到的，Windows 再按一次時順便確認一樣的那份進了 `.trash`。
 
 ## 4. 提醒的文字與版面
 
