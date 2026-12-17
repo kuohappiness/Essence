@@ -60,6 +60,8 @@ const AI = {
   listing: '正在讀這個服務的模型清單與價格…',
   listedOn: (day: string) => `模型清單 ${day} 更新。`,
   listLater: '設好金鑰之後，會讀這個服務能用的模型。',
+  /** 選了金鑰但它是空的或樣子不對：不讀清單，說為什麼（實機發現：原本什麼都不寫）。 */
+  listBadKey: '這把金鑰是空的或樣子不對，讀不到模型清單；請在上面重新貼上，或選另一把。',
   reasoning: '推理等級',
   reasoningNone: '這個模型不能調推理等級，照服務的預設。',
   test: '測試連線',
@@ -465,7 +467,18 @@ class EssenceSettingTab extends PluginSettingTab {
     else if (status.listProblem) row.descEl.createDiv({ text: status.listProblem, cls: 'essence-cards-backup-problem' });
     else if (status.listDay) row.descEl.createDiv({ text: AI.listedOn(status.listDay) });
     else if (!secret) row.descEl.createDiv({ text: AI.listLater });
+    else if (!this.keyUsable()) row.descEl.createDiv({ text: AI.listBadKey, cls: 'essence-cards-backup-problem' });
     if (!status.busy && status.marketProblem) row.descEl.createDiv({ text: status.marketProblem, cls: 'essence-cards-backup-problem' });
+  }
+
+  /** 現在選的金鑰能不能拿來讀清單；拿金鑰丟錯當成能用（不在這裡多寫一句，測試連線會說）。 */
+  private keyUsable(): boolean {
+    try {
+      if (!requireApiVersion('1.11.4')) return true;
+      return keyOf(readConnection(aiConnection.get(this.app), this.host.live?.client().providers() ?? []), id => this.app.secretStorage.getSecret(id)).ok;
+    } catch {
+      return true;
+    }
   }
 
   /**

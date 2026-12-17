@@ -63,7 +63,11 @@ export function modelChoices(provider: ProviderSpec, listed: readonly string[] |
   const recommended = RECOMMENDED.find(r => r.provider === provider.id)?.model;
   const ids = listed ?? provider.models.map(model => model.id);
   const sorted = [...ids].sort((a, b) => Number(b === recommended) - Number(a === recommended));
-  return sorted.map(id => ({ id, label: provider.models.find(model => model.id === id)?.label ?? id }));
+  const named = sorted.map(id => ({ id, label: provider.models.find(model => model.id === id)?.label ?? id }));
+  // 同名的（帶日期的快照和本體、同一個模型的兩個版本）後面加代號，選單上才分得出來（實機發現）。
+  const count = new Map<string, number>();
+  for (const choice of named) count.set(choice.label, (count.get(choice.label) ?? 0) + 1);
+  return named.map(choice => (count.get(choice.label) ?? 0) > 1 && choice.label !== choice.id ? { id: choice.id, label: `${choice.label}（${choice.id}）` } : choice);
 }
 
 /** 這個模型能不能調推理等級：目錄（或行情）寫的等級一個都沒有時不能（D-268：行情說不收推理的寫成沒有等級）。 */

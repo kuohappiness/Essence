@@ -660,3 +660,17 @@ void test('AI 連線（D-268）：正在讀清單時換了服務，讀完再讀�
   await settle();
   assert.ok(h.row(MODEL).dropdown?.options.some(option => option.value === 'gemini-4-argon'), JSON.stringify(h.row(MODEL).dropdown?.options));
 });
+
+void test('AI 連線（D-268 實機）：選了金鑰但它是空的或樣子不對，不讀清單，模型那一列用紅字說為什麼', async t => {
+  const asked: string[] = [];
+  const fetch = (url: string) => { asked.push(url); return Promise.resolve(json(MARKET)); };
+  const h = await open(t, { desktop: true, secrets: { cleared: '', 'pasted-wrong': 'sk-…2222' }, fetch,
+    localStorage: { [AI_PREFS]: { provider: 'openai', secrets: { openai: 'cleared' } } } });
+  await settle();
+  assert.deepEqual(asked, []);
+  assert.deepEqual(problems(h.row(MODEL).descEl), ['這把金鑰是空的或樣子不對，讀不到模型清單；請在上面重新貼上，或選另一把。']);
+  h.row(KEY).secret?.choose('pasted-wrong');
+  await settle();
+  assert.deepEqual(asked, []);
+  assert.equal(problems(h.row(MODEL).descEl).length, 1);
+});

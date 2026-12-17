@@ -30,6 +30,10 @@ void test('從服務讀到的清單（D-268）：推薦的排最上面，其餘�
   assert.deepEqual(modelChoices(provider('openai'), listed).map(choice => choice.id), ['gpt-5.6-terra', 'gpt-6.2-sol', 'gpt-6-luna']);
   assert.deepEqual(modelChoices(provider('openai'), listed).map(choice => choice.label), ['GPT-5.6 Terra', 'gpt-6.2-sol', 'gpt-6-luna']);
   assert.deepEqual(modelChoices(provider('openai'), []), []);
+  // 同名的（帶日期的快照和本體）後面加代號，選單上分得出來（實機發現）。
+  const twins = cardsClient(undefined, { providers: [{ id: 'openai', models: [{ id: 'gpt-4.1', label: 'GPT-4.1' }, { id: 'gpt-4.1-2025-04-14', label: 'GPT-4.1' }] }] }).providers().find(p => p.id === 'openai');
+  assert.ok(twins);
+  assert.deepEqual(modelChoices(twins, ['gpt-4.1', 'gpt-4.1-2025-04-14', 'gpt-6.2-sol']).map(choice => choice.label), ['GPT-4.1（gpt-4.1）', 'GPT-4.1（gpt-4.1-2025-04-14）', 'gpt-6.2-sol']);
   assert.equal(reasoningAvailable(provider('openai'), 'gpt-5.6-terra'), true);
   // 目錄沒有的模型照服務的預設；行情說不收推理的（values 空的）不能調。
   assert.equal(reasoningAvailable(provider('openai'), 'gpt-6.2-sol'), true);
