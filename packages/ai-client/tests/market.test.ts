@@ -116,6 +116,11 @@ void test('蓋目錄：目錄有的只換價格與上限，新的照行情加進
   assert.equal(live.estimate({ ...request, model: 'my-fine-tune' }, { expectedOutputTokens: { low: 1, high: 1 } }), null);
 });
 
+void test('能製卡的模型：醫療專用、Gemma、Genie、代理不列，行情說是文字的也一樣（使用者 2026-12-17）', () => {
+  const listed = ['gpt-6.1-terra-healthcare', 'gemma-4-31b-it', 'genie-4', 'antigravity-agent-preview', 'gemini-3.8-flash'].map(id => ({ id, label: null }));
+  assert.deepEqual(chatModels('google', listed, market()).map(each => each.id), ['gemini-3.8-flash']);
+});
+
 void test('蓋目錄：OpenRouter 的模型不寫輸出上限，和讀行情之前一樣照轉去的那一家（L2 第一輪 6-4）', () => {
   const client = createAiClient();
   const overrides = marketOverrides(client.providers(), { openrouter: [{ id: 'openai/gpt-6.1-terra', label: null }] }, market());

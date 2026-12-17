@@ -129,6 +129,9 @@ export function findMarketModel(market: Market | null, providerId: string, model
 /** 行情對不上時，照名稱濾掉不能製卡的（語音、畫圖、向量、審核、即時這類）。 */
 const NOT_CHAT = /embed|tts|whisper|transcri|audio|realtime|dall-e|image|moderation|search|babbage|davinci|sora|computer-use|veo|imagen|lyria|aqa|banana|robotics|-live/i;
 
+/** 不管行情怎麼寫都不列的：醫療專用、開源小模型、互動世界、代理（使用者 2026-12-17，實機看到選單後決定）。 */
+const NOT_FOR_CARDS = /healthcare|gemma|genie|agent/i;
+
 /**
  * 能製卡的模型，新的在前：服務說不能生成的（Gemini 的 supportedGenerationMethods）濾掉；對得到行情的看它只輸出文字；
  * 對不到的照名稱濾。時間照服務寫的，沒寫照行情的，都沒有排最後（照名稱）。
@@ -136,7 +139,7 @@ const NOT_CHAT = /embed|tts|whisper|transcri|audio|realtime|dall-e|image|moderat
 export function chatModels(providerId: string, listed: readonly ModelInfo[], market: Market | null): ModelInfo[] {
   const kept: { model: ModelInfo; created: number }[] = [];
   for (const model of listed) {
-    if (model.generates === false) continue;
+    if (model.generates === false || NOT_FOR_CARDS.test(model.id)) continue;
     const match = findMarketModel(market, providerId, model.id);
     if (match ? !match.text : NOT_CHAT.test(model.id)) continue;
     kept.push({ model, created: model.created ?? match?.created ?? 0 });
