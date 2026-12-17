@@ -1,6 +1,6 @@
 # 修：搬走的 `紀錄/` 被當成卡組讀、啟用被蓋回草稿（0.7.1）
 
-狀態：待審｜下一步：第三批（合併時一樣的那一份丟不進系統回收筒，§3 第 4 點）PR 合併後，Windows 再按一次「合併」；iPhone 實機併進 0.7.1 上線前清單（§7）｜等誰：使用者
+狀態：待審｜下一步：PR #241（合併丟不進系統回收筒、要按好幾次，§3 第 4、5 點）Windows 實機已通過，等使用者同意合併；iPhone 實機併進 0.7.1 上線前清單（§7）｜等誰：使用者
 
 遵守 repo 根目錄的 `AGENTS.md`。動到[系統資料夾的防呆](system-folder-guard.md)、state 的觀察與寫入、替家長搬檔，屬於高風險範圍，合併前做 L2（[quality.md](../../../../docs/agents/quality.md#高風險範圍要做-l2)）。不新增、不改任何寫進檔案的格式：合併用的衝突副本名字（「 2」）本來就是 iCloud 會產生、各版本都讀得到的寫法（[syntax.md](../syntax.md) §5「衝突副本算別台裝置的」），所以不用開工前的格式查核。
 
@@ -95,7 +95,7 @@
 - [ ] 全套測試、typecheck、lint、knip。
 - [x] L2 第一輪（Fable 5.2 high），問題照 §5 修好。
 - [x] L2 第二輪，問題照 §5 修好。
-- [ ] Windows 實機（合併用到的 `renameFile`、`createFolder`、`trashFile`、`readBinary` 只有替身測過）：測試 vault 做一次「兩邊都有 → 合併」。2026-12-17 第一次：提醒與按鈕正確、同名不同的改成「 2」搬進來，但一樣的丟不進回收筒（§3 第 4 點）；第二次（67251935）進了 `.trash` 但要按好幾次（§3 第 5 點），修好後再測一次。
+- [x] Windows 實機（合併用到的 `renameFile`、`createFolder`、`trashFile`、`readBinary` 只有替身測過）：測試 vault（在 iCloud Drive 裡）做「兩邊都有 → 合併」。2026-12-17 第一次：同名不同的改成「 2」搬進來，但一樣的丟不進回收筒（§3 第 4 點）；第二次（67251935）進了 `.trash` 但要按好幾次（§3 第 5 點）；第三次（4f3bc395，32 個一樣的檔）按一次就做完：一樣的都進 `.trash`、別處的資料夾刪掉、原位不變、沒有錯誤紀錄，約 14 秒內。
 - [x] 啟用：閱讀模式的確認讀磁碟，測試先失敗後通過（`tests/deck-actions.test.ts`、`tests/deck-status-wiring.test.ts` 的「0.7.1」）。
 - [x] Obsidian 漏掉外部修改通知（§6 第 3 點）：雲端真的 Obsidian 1.15.1 重現與驗過；停在舊字的分頁重讀，測試在 `tests/deck-status-wiring.test.ts`、`tests/deck-actions.test.ts`、`tests/intro-run-wiring.test.ts` 的「0.7.1」。
 - [x] 只寫 `[AI 補充]` 的出處（§6 第 4 點）：`tests/sources.test.ts`、`tests/field-fix.test.ts`。
