@@ -43,6 +43,14 @@ result.text; result.stopReason; result.usage; result.cost; result.trace;
 
 const check = await ai.check({ endpoint: { provider: 'openai' }, apiKey });   // 測試連線，不花錢
 
+// 這把金鑰能用的模型（id、名稱、建立時間；Gemini 另有能不能生成）；不花錢
+const listed = await ai.listModels({ endpoint: { provider: 'openai' }, apiKey });
+// OpenRouter 的公開模型列表（價格、輸出上限、輸入種類、收不收推理）；不帶金鑰、不送任何資料
+const market = await ai.market();
+// 濾掉不是文字的、新的在前；再合成蓋目錄的資料，交給新的 client
+const chat = chatModels('openai', listed.ok ? listed.models ?? [] : [], market.ok ? market.market : null);
+const live = createAiClient({ catalog: marketOverrides(ai.providers(), { openai: chat }, market.ok ? market.market : null) });
+
 // 送出前估費用：同一份請求（PDF 的 part 寫 pages，或在這裡給 pdfPages），加上預期的輸出；不呼叫服務
 const estimate = ai.estimate(request, { expectedOutputTokens: { low: 3000, high: 10_000 } });
 estimate?.low; estimate?.high; estimate?.assumptions;   // 目錄沒有這個模型的價格時是 null
@@ -53,6 +61,7 @@ estimate?.low; estimate?.high; estimate?.assumptions;   // 目錄沒有這個模
 - 金鑰不進結果、錯誤與訊息；只送到那一家的網址；網址只准 `https` 或本機的 `http`（`localhost`、`127.0.0.1`、`::1`）；不跟轉址。
 - 費用照目錄的牌價估計（不含免費額度），標 `estimated` 與查價日期；服務自己回報金額的（OpenRouter）用回報的。
 - 送出前的估計（`estimate`）只算牌價、不含免費額度與快取折扣：文字照字數估（中日韓的字每字 0.6～1.5 token、其他字元每字 0.2～0.35 token），附件照目錄的 `mediaTokens`（每頁 PDF、每張圖的範圍，附官方網址與查的日期，官方沒寫數字的標 `guessed`）；目錄沒寫的用寬範圍（PDF 每頁 258～4,600、每張圖 258～4,800），`assumptions.media` 是 `fallback`。OpenRouter 照轉給哪個模型而不同，目錄不寫。
+- 模型清單與價格（D-268）：`listModels` 讀服務上這把金鑰能用的模型；`market` 讀 OpenRouter 的公開列表（只帶 `accept` 標頭，回應上限 8 MB）；`findMarketModel` 把服務的名稱對到 OpenRouter 的（Claude 的 `-` 換 `.`、Gemini 拿掉 `models/`、跳過 `:` 的變體、帶日期的快照名再比拿掉日期的），對不上就是沒有價格。`marketOverrides` 只換目錄已有模型的價格、牌價日期與輸出上限，目錄沒有的模型加名稱、輸入種類與上下文，行情說不收推理的寫成沒有等級。
 - 要用某家還沒包進來的參數：`extraBody`（深層合併進請求本文）、`extraHeaders`。
 
 ## 換傳輸層

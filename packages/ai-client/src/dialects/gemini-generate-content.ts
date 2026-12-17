@@ -170,5 +170,8 @@ export const geminiGenerateContent: Dialect = {
     return { url: `${baseUrl}/models?pageSize=1000` };
   },
 
-  parseModels: json => modelList(obj(json).models, m => ({ id: (str(m.name) ?? '').replace(/^models\//, ''), label: str(m.displayName) })),
+  parseModels: json => modelList(obj(json).models, m => ({
+    id: (str(m.name) ?? '').replace(/^models\//, ''), label: str(m.displayName),
+    ...Array.isArray(m.supportedGenerationMethods) ? { generates: m.supportedGenerationMethods.includes('generateContent') } : {},
+  })),
 };

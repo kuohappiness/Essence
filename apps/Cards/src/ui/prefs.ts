@@ -36,6 +36,13 @@ export const aiConnection = {
   set: (app: App, value: object): void => { app.saveLocalStorage(AI_CONNECTION, value); },
 };
 
+/** 從服務讀到的模型清單與 OpenRouter 的行情（D-268，ai-live-models.md §2）：原樣讀出來，由 core/connect 的 readLive 判斷讀不讀得懂。 */
+const AI_MODELS = 'essence-cards-ai-models';
+export const aiModels = {
+  get: (app: App): unknown => app.loadLocalStorage(AI_MODELS),
+  set: (app: App, value: object): void => { app.saveLocalStorage(AI_MODELS, value); },
+};
+
 const TERMS = 'essence-cards-catalog-terms';
 /** 學期收合：只記使用者動過的；沒有記的照預設（最新的學期展開）。 */
 export type TermOpen = Record<string, boolean>;

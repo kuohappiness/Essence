@@ -4,7 +4,7 @@
 // （maxTokensField、streamUsage、systemRole，見 types.ts 的 ProviderOptions）。
 import type { ContentPart, StopReason } from '../types.ts';
 import { dataUrl } from '../body.ts';
-import { arr, badShape, code, emptyUsage, httpError, isObject, modelList, num, obj, parseJson, str, type Json } from './shared.ts';
+import { arr, badShape, code, createdAt, emptyUsage, httpError, isObject, modelList, num, obj, parseJson, str, type Json } from './shared.ts';
 import type { BuildContext, Dialect, HttpCall, Output, ParsedError, StreamParser } from './types.ts';
 
 function part(p: ContentPart): Json {
@@ -164,5 +164,5 @@ export const openaiChat: Dialect = {
     return { url: `${baseUrl}/models` };
   },
 
-  parseModels: json => modelList(obj(json).data, m => ({ id: str(m.id) ?? '', label: str(m.name) })),
+  parseModels: json => modelList(obj(json).data, m => ({ id: str(m.id) ?? '', label: str(m.name), ...createdAt(m.created) })),
 };

@@ -65,3 +65,13 @@ function refineByMessage(kind: AiErrorKind, message: string): AiErrorKind {
 export function httpError(status: number, message: string, providerCode: string | null): ParsedError {
   return { kind: refineByMessage(kindFromStatus(status), message), message, providerCode };
 }
+
+/** 模型清單的建立時間：秒數（OpenAI 系列）或 ISO 時間字串（Anthropic）換成毫秒；讀不懂的不寫。 */
+export function createdAt(value: unknown): { created?: number } {
+  if (typeof value === 'number' && Number.isFinite(value) && value > 0) return { created: value * 1000 };
+  if (typeof value === 'string') {
+    const ms = Date.parse(value);
+    if (Number.isFinite(ms)) return { created: ms };
+  }
+  return {};
+}

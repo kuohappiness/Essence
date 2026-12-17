@@ -1,27 +1,58 @@
-// 設定頁「AI 連線」的資料與測試連線（apps/Cards/docs/tasks/ai-direct.md §2）：選單的順序與標籤照 docs/ai-models.md、
+// 設定頁「AI 連線」的資料與測試連線（apps/Cards/docs/tasks/ai-direct.md §2、D-268）：選單的順序照 docs/ai-models.md、
 // 這台電腦存的設定讀不懂時用預設、金鑰只記名稱、空字串當成沒有金鑰、測試連線的每一種結果是一句話而且沒有金鑰。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { mockFetch } from '../../../packages/ai-client/src/testing.ts';
 import { SERVICES } from '../src/obsidian/ai-cards.ts';
-import { cardsClient, keyOf, modelChoices, modelOf, providerChoices, providerName, readConnection, REASONING_CHOICES, sharedWith, testConnection, withSecret } from '../src/core/connect/index.ts';
+import { cardsClient, directRequest, keyOf, modelChoices, modelOf, providerChoices, providerName, readConnection, reasoningAvailable, reasoningOf, REASONING_CHOICES, sharedWith, testConnection, withSecret } from '../src/core/connect/index.ts';
 
 const FAKE_KEY = 'sk-cards-settings-test-1111';
 const client = cardsClient();
 const providers = client.providers();
 const provider = (id: string) => { const found = providers.find(p => p.id === id); assert.ok(found, id); return found; };
 
-void test('服務的選單：ChatGPT（推薦）、Gemini（免費）排最上面，其他照目錄；模型的推薦放最上面，OpenRouter 沒有選單', () => {
-  assert.deepEqual(providerChoices(providers).map(choice => choice.label), ['ChatGPT（推薦）', 'Gemini（免費）', 'Claude', 'OpenRouter']);
-  assert.deepEqual(modelChoices(provider('openai')).map(choice => choice.label), ['GPT-5.6 Terra（推薦）']);
+void test('服務的選單：ChatGPT、Gemini 排最上面，其他照目錄；模型的推薦放最上面，OpenRouter 沒有選單；不加「推薦」「免費」', () => {
+  // 使用者 2026-12-16：拿掉「推薦」「免費」（docs/tasks/ai-live-models.md〈使用者的決定〉），推薦的照樣排最上面。
+  assert.deepEqual(providerChoices(providers).map(choice => choice.label), ['ChatGPT', 'Gemini', 'Claude', 'OpenRouter']);
+  assert.deepEqual(modelChoices(provider('openai')).map(choice => choice.label), ['GPT-5.6 Terra']);
   assert.deepEqual(modelChoices(provider('google')).map(choice => choice.id), ['gemini-3.8-flash', 'gemini-3.5-flash-lite']);
-  assert.equal(modelChoices(provider('google'))[0].label, 'Gemini 3.8 Flash（推薦）');
+  assert.equal(modelChoices(provider('google'))[0].label, 'Gemini 3.8 Flash');
   assert.deepEqual(modelChoices(provider('anthropic')).map(choice => choice.label), ['Claude Opus 5.5', 'Claude Sonnet 5.5', 'Claude Haiku 5.5', 'Claude Fable 5.2']);
   assert.deepEqual(modelChoices(provider('openrouter')), []);
   assert.deepEqual(REASONING_CHOICES.map(choice => choice.label), ['照服務的預設', '低', '中', '高']);
   // 服務的名稱只有一套（D-244）：選單、畫面、快照與錯誤紀錄都是這幾個，和複製貼上選的服務同一套。
   assert.deepEqual(providers.map(providerName), ['ChatGPT', 'Claude', 'Gemini', 'OpenRouter']);
   for (const id of ['openai', 'anthropic', 'google']) assert.ok((SERVICES as readonly string[]).includes(providerName(provider(id))), id);
+});
+
+void test('從服務讀到的清單（D-268）：推薦的排最上面，其餘照清單的順序；沒名字的用 id；推理等級照目錄', () => {
+  const listed = ['gpt-6.2-sol', 'gpt-5.6-terra', 'gpt-6-luna'];
+  assert.deepEqual(modelChoices(provider('openai'), listed).map(choice => choice.id), ['gpt-5.6-terra', 'gpt-6.2-sol', 'gpt-6-luna']);
+  assert.deepEqual(modelChoices(provider('openai'), listed).map(choice => choice.label), ['GPT-5.6 Terra', 'gpt-6.2-sol', 'gpt-6-luna']);
+  assert.deepEqual(modelChoices(provider('openai'), []), []);
+  // 同名的（帶日期的快照和本體）後面加代號，選單上分得出來（實機發現）。
+  const twins = cardsClient(undefined, { providers: [{ id: 'openai', models: [{ id: 'gpt-4.1', label: 'GPT-4.1' }, { id: 'gpt-4.1-2025-04-14', label: 'GPT-4.1' }] }] }).providers().find(p => p.id === 'openai');
+  assert.ok(twins);
+  assert.deepEqual(modelChoices(twins, ['gpt-4.1', 'gpt-4.1-2025-04-14', 'gpt-6.2-sol']).map(choice => choice.label), ['GPT-4.1（gpt-4.1）', 'GPT-4.1（gpt-4.1-2025-04-14）', 'gpt-6.2-sol']);
+  assert.equal(reasoningAvailable(provider('openai'), 'gpt-5.6-terra'), true);
+  // 目錄沒有的模型照服務的預設；行情說不收推理的（values 空的）不能調。
+  assert.equal(reasoningAvailable(provider('openai'), 'gpt-6.2-sol'), true);
+  const live = cardsClient(undefined, { providers: [{ id: 'openai', models: [{ id: 'gpt-6-chat', reasoning: { path: 'reasoning.effort', values: {} } }] }] });
+  const openai = live.providers().find(p => p.id === 'openai');
+  assert.ok(openai);
+  assert.equal(reasoningAvailable(openai, 'gpt-6-chat'), false);
+  assert.equal(reasoningAvailable(openai, 'gpt-5.6-terra'), true);
+  // 不能調推理的模型：存的等級不送、快照也寫照服務的預設（L2 第一輪 5）。
+  const chat = { ...readConnection({ provider: 'openai', reasoning: 'high', models: { openai: 'gpt-6-chat' } }, live.providers()) };
+  assert.equal(reasoningOf(chat, openai), 'default');
+  assert.equal(directRequest({ connection: chat, provider: openai, apiKey: FAKE_KEY, prompt: 'p', materials: [] }).reasoning, undefined);
+  assert.equal(reasoningOf({ ...chat, models: {} }, openai), 'high');
+  // 讀到清單之後，沒選過的服務照推薦的或內建的第一個；OpenRouter 沒填就是空的，不拿清單的第一個替家長選（L2 第一輪 1）。
+  const router = cardsClient(undefined, { providers: [{ id: 'openrouter', models: [{ id: 'openai/gpt-6.3-astra' }] }, { id: 'anthropic', models: [{ id: 'claude-new-6' }] }] }).providers();
+  const empty = readConnection(undefined, router);
+  assert.equal(modelOf(empty, router.find(p => p.id === 'openrouter') ?? provider('openrouter')), '');
+  assert.equal(modelOf(empty, router.find(p => p.id === 'anthropic') ?? provider('anthropic')), 'claude-opus-5-5');
+  assert.equal(modelOf({ ...empty, models: { openrouter: 'anthropic/claude-sonn' } }, router.find(p => p.id === 'openrouter') ?? provider('openrouter')), 'anthropic/claude-sonn');
 });
 
 void test('這台電腦存的設定：讀不懂的欄位用預設，金鑰的名稱只收 SecretStorage 的格式，換服務再換回來模型還在', () => {
@@ -37,8 +68,8 @@ void test('這台電腦存的設定：讀不懂的欄位用預設，金鑰的名
   assert.equal(modelOf(saved, provider('openai')), 'gpt-5.6-terra');
   assert.equal(modelOf(saved, provider('openrouter')), 'google/gemini-3.8-flash');
   assert.equal(modelOf(empty, provider('openrouter')), '');
-  // 選單上已經沒有的模型（下架）：改回推薦的。
-  assert.equal(modelOf({ ...saved, models: { google: 'gemini-1-gone' } }, provider('google')), 'gemini-3.8-flash');
+  // 選單上已經沒有的模型（下架）：照選的送，失敗照 model_not_found 寫，不默默換成別的（D-268 任務說明 §2 第 3 點，L2 第一輪 1）。
+  assert.equal(modelOf({ ...saved, models: { google: 'gemini-1-gone' } }, provider('google')), 'gemini-1-gone');
 });
 
 void test('金鑰：只記名稱，值向 SecretStorage 拿；沒選、找不到或是空的、樣子不像金鑰，各自分開，都不交出值', () => {

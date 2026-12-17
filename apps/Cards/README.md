@@ -28,6 +28,17 @@ Essence Cards 是一個 Obsidian 外掛：把筆記變成閃卡，讓學生用�
 
 程式放在這個資料夾的 `src/`、`tests/`、`tools/`（[D-110](../../docs/decisions.md#d-110-v1-外掛的程式結構)）；三個外掛在同一個 repo 開發，每個外掛有自己的資料夾（[D-208](../../docs/decisions.md#d-208-三個外掛在同一個-repo-開發每個外掛有自己的資料夾)）。
 
+## 對外連線
+
+只有電腦版、而且家長在設定頁「AI 連線」設好金鑰之後才會連網（沒設就完全不連）：
+
+| 連到哪裡 | 什麼時候 | 送什麼 |
+|---|---|---|
+| 選的那一家 AI 服務（`api.openai.com`、`api.anthropic.com`、`generativelanguage.googleapis.com`、`openrouter.ai`） | 按「測試連線」、按「直接製作」；設好或換了金鑰、之後每天第一次打開設定頁或製卡畫面時讀一次模型清單 | 金鑰；製作時另送製卡規則與家長選的教材。讀模型清單只送金鑰 |
+| OpenRouter 的公開模型列表（`https://openrouter.ai/api/v1/models`） | 和讀模型清單同時，每天最多一次 | 什麼都不送（沒有金鑰、沒有教材、沒有帳號資料），只拿回各模型的價格與輸出上限 |
+
+金鑰存在 Obsidian 的 SecretStorage，外掛只記它的名稱；模型清單與價格存在這台裝置，不寫進 vault（[D-231](../../docs/decisions.md#d-231-外掛直接呼叫-ai-只走-api-金鑰取消訂閱接法)、[D-268](../../docs/decisions.md#d-268-模型選單從服務即時讀價格與上限每天從-openrouter-的公開列表讀)）。
+
 ## 授權
 
 程式碼與文件的授權條款尚未選定。
