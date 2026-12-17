@@ -1417,6 +1417,22 @@ void test('0.7.1 合併到一半有檔讀不到：留在原處、通知可以再
   assert.deepEqual(guard.issues(), []);
 });
 
+void test('0.7.1 合併時一樣的那一份丟不進垃圾桶：不算合併完、記錯誤、通知照實說，資料夾不清（2026-12-17 Windows 實機）', async (t: TestContext) => {
+  const same = `${R}/紀錄/AI 輸出/2026-10-01 L1.md`;
+  const away = same.replace(`${R}/紀錄/`, `${R}/學業/紀錄/`);
+  const f = twoRecords({ [same]: '快照\n', [away]: '快照\n' });
+  const guard = started(f);
+  t.after(() => { guard.close(); });
+  f.host.trash = path => Promise.reject(Error('丟不進垃圾桶：' + path));
+  assert.equal(await guard.merge(guard.issues()[0]), false);
+  assert.equal(f.memory.texts.get(away), '快照\n', '丟不掉的留在原處');
+  assert.equal(f.failures.length, 1);
+  assert.match(String(f.failures[0]), /丟不進垃圾桶/);
+  assert.match(f.notices.at(-1) ?? '', /有 1 個檔沒能合併，還在「Essence Cards\/學業\/紀錄」裡/);
+  assert.deepEqual(f.removed, [], '別處的資料夾不清');
+  assert.equal(guard.issues()[0]?.kind, 'both', '還是兩邊都有，可以再按一次');
+});
+
 void test('0.7.1 合併只給紀錄：兩個考試範圍不合併', async () => {
   const f = fake({ ...VAULT, [`${R}/英文/考試範圍/段考.md`]: '---\n考試日期: 2026-11-21\n---\n' });
   const guard = started(f);
@@ -1457,6 +1473,28 @@ void test('0.7.1 L2 R1-4 合併期間原位與別處的讀寫先等，合併完�
   open();
   assert.equal(await merging, true);
   assert.equal(guard.pause(OWN_HOME), null);
+});
+
+void test('0.7.1 合併到時限還沒做完：剩下的不算失敗、不記錯誤，通知「沒合併完，再按一次會接著做」（2026-12-17 Windows 實機）', async () => {
+  const f = twoRecords();
+  const guard = started(f);
+  const issue = guard.issues()[0];
+  let open: () => void = () => {};
+  const gate = new Promise<void>(resolve => { open = resolve; });
+  const bytes = f.host.bytes.bind(f.host);
+  f.host.bytes = async path => { await gate; return bytes(path); };
+  const before = f.timers.length;
+  const merging = guard.merge(issue);
+  await tick();
+  // 合併的時限到了（MERGE_LIMIT）：第一個檔還在做，其他的還沒輪到。
+  for (const run of f.timers.slice(before)) run();
+  open();
+  assert.equal(await merging, false);
+  assert.deepEqual(f.failures, []);
+  assert.match(f.notices.at(-1) ?? '', /還有 \d+ 個檔沒合併完，還在「Essence Cards\/學業\/紀錄」裡，再按一次「合併」會接著做/);
+  assert.doesNotMatch(f.notices.at(-1) ?? '', /沒能合併/);
+  f.host.bytes = bytes;
+  assert.equal(await guard.merge(guard.issues()[0]), true, '再按一次做完');
 });
 
 void test('0.7.1 L2 R1-8 畫面上的舊提醒按「合併」：現在的判斷對不上就不做', async () => {

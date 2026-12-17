@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { removeEmptyFolder } from '../src/desktop/index.ts';
-import type { wireFolderGuard as Wire } from '../src/obsidian/folder-host.ts';
+import type { trashRecord as Trash, wireFolderGuard as Wire } from '../src/obsidian/folder-host.ts';
 import { tempFolder } from './helpers/vault.ts';
 
 // 系統資料夾的防呆刪空資料夾（tasks/system-folder-guard.md §1-5、Codex L2 F2）：只用非遞迴的刪除，有東西就失敗。
@@ -72,8 +72,8 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const code = (await build({ absWorkingDir: root, entryPoints: ['src/obsidian/folder-host.ts'], bundle: true, format: 'cjs', platform: 'browser', target: 'es2022', external: ['obsidian'], write: false })).outputFiles[0].text;
 class TFolder { path: string; children: { name: string }[] = []; constructor(path: string) { this.path = path; } }
 class TFile {}
-const load = (): typeof Wire => {
-  const mod = { exports: {} as { wireFolderGuard: typeof Wire } };
+const loadAll = (): { wireFolderGuard: typeof Wire; trashRecord: typeof Trash } => {
+  const mod = { exports: {} as { wireFolderGuard: typeof Wire; trashRecord: typeof Trash } };
   // 和 tests/helpers/obsidian.ts 的 load 一樣執行建置好的程式碼。
   // eslint-disable-next-line @typescript-eslint/no-implied-eval
   const run = new Function('require', 'module', 'exports', 'window', code) as (require: (name: string) => unknown, module: unknown, exports: unknown, window: unknown) => void;
@@ -81,8 +81,9 @@ const load = (): typeof Wire => {
     if (name !== 'obsidian') throw Error('folder-host 只該 require obsidian：' + name);
     return { TFolder, TFile };
   }, mod, mod.exports, { setTimeout, clearTimeout });
-  return mod.exports.wireFolderGuard;
+  return mod.exports;
 };
+const load = (): typeof Wire => loadAll().wireFolderGuard;
 
 const R = 'Essence Cards';
 const FROM = `${R}/英文/考試範圍`;
@@ -179,4 +180,74 @@ void test('wireFolderGuard：rename 事件帶來的資料夾本身直接交給�
   for (let i = 0; i < 20 && !host.renamed.length; i++) await new Promise(resolve => { setTimeout(resolve, 5); });
   assert.deepEqual(host.renamed, [`${R}/考試範圍`]);
   guard.close();
+});
+
+// 合併丟掉一樣的那一份（2026-12-17 Windows 實機：iCloud 資料夾沒有系統回收筒，trashFile 只跳通知、回 false，合併卻說成功）。
+void test('trashRecord：系統回收筒丟不進去就改放 .trash，之後這次都直接放 .trash；照設定用 trashFile；磁碟上還在就丟例外', async () => {
+  const { trashRecord } = loadAll();
+  const fake = (option: unknown, remains: boolean, used?: unknown, system = true) => {
+    const calls: string[] = [];
+    const app = {
+      vault: {
+        getConfig: (key: string) => key === 'trashOption' ? option : undefined,
+        adapter: {
+          exists: () => Promise.resolve(remains),
+          trashSystem: (path: string) => { calls.push('trashSystem ' + path); return Promise.resolve(system); },
+          trashLocal: (path: string) => { calls.push('trashLocal ' + path); return Promise.resolve(); },
+        },
+      },
+      fileManager: {
+        trashFile: (file: { path: string }) => { calls.push(`trashFile ${file.path}`); return Promise.resolve(false); },
+        // Obsidian 實際用的刪除方式（Android 把 system 換成 local）；沒給時是沒有這個方法的版本。
+        ...used === undefined ? {} : { getTrashOption: () => used },
+      },
+    };
+    return { app, calls };
+  };
+  const file = { path: `${R}/英文/紀錄/2026-12 Windows-c50c.jsonl` };
+  const other = { path: `${R}/英文/紀錄/2026-11 Windows-c50c.jsonl` };
+  for (const option of ['system', undefined]) {
+    const { app, calls } = fake(option, false);
+    const memo = { system: true };
+    await trashRecord(app as never, file as never, memo);
+    await trashRecord(app as never, other as never, memo);
+    assert.deepEqual(calls, ['trashSystem ' + file.path, 'trashSystem ' + other.path]);
+  }
+  // 系統回收筒丟不進去（Windows 的 iCloud 資料夾）：這個檔放 .trash，同一個 memo 的下一個檔不再試系統回收筒。
+  {
+    const { app, calls } = fake('system', false, undefined, false);
+    const memo = { system: true };
+    await trashRecord(app as never, file as never, memo);
+    await trashRecord(app as never, other as never, memo);
+    assert.deepEqual(calls, ['trashSystem ' + file.path, 'trashLocal ' + file.path, 'trashLocal ' + other.path]);
+    assert.equal(memo.system, false);
+  }
+  // 系統回收筒回 false、.trash 也放不進去（檔被鎖住）：丟例外，系統回收筒不關掉。
+  {
+    const { app } = fake('system', false, undefined, false);
+    app.vault.adapter.trashLocal = () => Promise.reject(Error('EBUSY'));
+    const memo = { system: true };
+    await assert.rejects(trashRecord(app as never, file as never, memo), /EBUSY/);
+    assert.equal(memo.system, true);
+  }
+  for (const option of ['local', 'none']) {
+    const { app, calls } = fake(option, false);
+    await trashRecord(app as never, file as never);
+    assert.deepEqual(calls, [`trashFile ${file.path}`]);
+  }
+  // Android：設定是 system，Obsidian 實際用 .trash（L2 第四輪 P2），照 Obsidian 走 trashFile，不叫系統回收筒。
+  {
+    const { app, calls } = fake('system', false, 'local');
+    await trashRecord(app as never, file as never);
+    assert.deepEqual(calls, [`trashFile ${file.path}`]);
+  }
+  // 沒有 getConfig 的版本：當成系統回收筒（進垃圾桶，不是直接刪）。
+  {
+    const { app, calls } = fake('system', false);
+    Reflect.deleteProperty(app.vault, 'getConfig');
+    await trashRecord(app as never, file as never);
+    assert.deepEqual(calls, ['trashSystem ' + file.path]);
+  }
+  const { app } = fake('system', true);
+  await assert.rejects(trashRecord(app as never, file as never), /丟不進垃圾桶/);
 });

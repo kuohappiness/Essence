@@ -1,6 +1,6 @@
 # 修：搬走的 `紀錄/` 被當成卡組讀、啟用被蓋回草稿（0.7.1）
 
-狀態：待實機｜下一步：程式已合併（第一批 PR #229、第二批 PR #236，main fac2b655，2026-12-17）；Windows 與 iPhone 實機併進 0.7.1 上線前清單（§7）｜等誰：使用者
+狀態：待審｜下一步：PR #241（合併丟不進系統回收筒、要按好幾次，§3 第 4、5 點）Windows 實機已通過，等使用者同意合併；iPhone 實機併進 0.7.1 上線前清單（§7）｜等誰：使用者
 
 遵守 repo 根目錄的 `AGENTS.md`。動到[系統資料夾的防呆](system-folder-guard.md)、state 的觀察與寫入、替家長搬檔，屬於高風險範圍，合併前做 L2（[quality.md](../../../../docs/agents/quality.md#高風險範圍要做-l2)）。不新增、不改任何寫進檔案的格式：合併用的衝突副本名字（「 2」）本來就是 iCloud 會產生、各版本都讀得到的寫法（[syntax.md](../syntax.md) §5「衝突副本算別台裝置的」），所以不用開工前的格式查核。
 
@@ -24,6 +24,8 @@
 1. 只給 `紀錄/` 和它底下的、別處只有一個的「兩邊都有」。範圍檔、錯題本兩份都留會變成兩份範圍或兩個錯題，照舊請家長自己挑。
 2. 按「合併」：別處的每個檔，原位沒有的直接搬進來（連結跟著改）；同名、內容一樣的，把別處那份丟進系統的垃圾桶；同名、內容不同的，改成衝突副本的名字（`2026-12 Windows 2.jsonl`）搬進來，兩份都留。紀錄的行由讀取合併（同一筆只算一次，syntax §5），所以不丟行、也不改原位任何一個檔。全部搬完再刪別處空的資料夾（只刪空的）。
 3. 合併期間別處剩下的檔一律不當卡組。讀不到、搬不動的留在原處，通知「有 N 個檔沒能合併……可以再按一次」，錯誤記進錯誤紀錄。
+4. **丟不進系統回收筒**（2026-12-17 Windows 實機，測試 vault 在 iCloud Drive 裡）：同名不同的那份照樣改成「 2」搬進來，但一樣的 32 個都還在別處，Obsidian 跳「無法將 2 個項目移至系統垃圾桶」，外掛卻通知合併成功、也沒記錯誤。原因：`fileManager.trashFile` 在刪除方式是系統回收筒、又丟不進去時只跳通知、回傳 `false`，不丟例外（Obsidian 1.15.1）。**修**：設定是系統回收筒（預設）時改用 `vault.trash(file, true)`，丟不進去它自己改放 vault 的 `.trash`、不跳通知；設定是 vault 的 `.trash` 或直接刪除時照舊用 `trashFile`；最後看磁碟上還在就算沒能合併、記錯誤（`src/obsidian/folder-host.ts` 的 `trashRecord`；測試在 `tests/folder-host.test.ts`、`tests/folder-guard.test.ts` 的「丟不進垃圾桶」）。L2（Fable 5.2 high）沒有 P1；P2：Android 的系統回收筒 Obsidian 自己不用，所以刪除方式照 Obsidian 實際用的（`fileManager.getTrashOption`，Android 換成 `.trash`）判斷，已修；P3 的註解與測試也補了。丟不進系統回收筒會改放 `.trash` 是讀 1.15.1 的程式得到的，Windows 再按一次時順便確認一樣的那份進了 `.trash`。
+5. **要按好幾次才合併完**（2026-12-17 Windows 實機，0.7.0+67251935）：一樣的那份確實進了 vault 的 `.trash`，原位沒變、沒有錯誤；但 iCloud 資料夾裡每個檔要等系統回收筒 1～3 秒才失敗，32 個檔超過合併的 20 秒時限，按了三次（32 → 25 → 9），而且時限到的那句寫「沒能合併」，像出錯。**修**：系統回收筒丟不進去一次，這次開著 Obsidian 的期間其餘直接用 `adapter.trashLocal`；時限到、還沒輪到的檔另外算，通知改成「還有 N 個檔沒合併完……再按一次『合併』會接著做」，不算失敗（測試在 `tests/folder-host.test.ts` 的 `trashRecord`、`tests/folder-guard.test.ts` 的「到時限還沒做完」）。L2 第五輪（Fable 5.2 high）沒有 P1、P2；P3-1（檔被鎖住不關掉系統回收筒）與過時註解已修；沒修的：沒有經過 `wireFolderGuard` 釘住整個外掛共用一份記憶的測試（實機再測會看出來）、時限通知的數字可能含不搬的檔（再按一次會照實說）。
 
 ## 4. 提醒的文字與版面
 
@@ -93,11 +95,11 @@
 - [ ] 全套測試、typecheck、lint、knip。
 - [x] L2 第一輪（Fable 5.2 high），問題照 §5 修好。
 - [x] L2 第二輪，問題照 §5 修好。
-- [ ] Windows 實機（合併用到的 `renameFile`、`createFolder`、`trashFile`、`readBinary` 只有替身測過）：測試 vault 做一次「兩邊都有 → 合併」，和下面的 iPhone 一起做。
+- [x] Windows 實機（合併用到的 `renameFile`、`createFolder`、`trashFile`、`readBinary` 只有替身測過）：測試 vault（在 iCloud Drive 裡）做「兩邊都有 → 合併」。2026-12-17 第一次：同名不同的改成「 2」搬進來，但一樣的丟不進回收筒（§3 第 4 點）；第二次（67251935）進了 `.trash` 但要按好幾次（§3 第 5 點）；第三次（4f3bc395，32 個一樣的檔）按一次就做完：一樣的都進 `.trash`、別處的資料夾刪掉、原位不變、沒有錯誤紀錄，約 14 秒內。
 - [x] 啟用：閱讀模式的確認讀磁碟，測試先失敗後通過（`tests/deck-actions.test.ts`、`tests/deck-status-wiring.test.ts` 的「0.7.1」）。
 - [x] Obsidian 漏掉外部修改通知（§6 第 3 點）：雲端真的 Obsidian 1.15.1 重現與驗過；停在舊字的分頁重讀，測試在 `tests/deck-status-wiring.test.ts`、`tests/deck-actions.test.ts`、`tests/intro-run-wiring.test.ts` 的「0.7.1」。
 - [x] 只寫 `[AI 補充]` 的出處（§6 第 4 點）：`tests/sources.test.ts`、`tests/field-fix.test.ts`。
 - [x] 貼上檢查提示出處讀法的問題（§6 第 6 點）：`tests/ai-cards.test.ts`。
-- [ ] Windows 實機重現啟用被蓋回：Obsidian 外改一篇開著的草稿（閱讀、編輯模式各一次）→ 按「加入」→ 按「啟用」→ 等 10 秒看屬性與月檔；修好的版本兩種模式都要留在「啟用」。
+- [x] Windows 實機啟用（2026-12-17，測試 vault 在 iCloud Drive 裡，開發版 main fac2b655）：Obsidian 外改一篇開著的草稿後，編輯模式按「啟用」成功、打字後仍是啟用；閱讀模式按「啟用」再切編輯模式打字，仍是啟用、外部加的目標還在；月檔沒有改回草稿的行。
 - [ ] iPhone 再測一次：「檔案」App 搬走 `紀錄/` → 電腦提醒「被移到……」、沒有卡組多出來、原位沒有新紀錄 → 按「搬回原位」；再做一次讓它變成兩邊都有（搬走期間在電腦作答一題）→ 按「合併」→ 只剩一個 `紀錄/`、行數沒少。併進 0.7.1 的上線前清單。
 
