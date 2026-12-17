@@ -148,7 +148,7 @@ function Reminders({ state, folders, deepen }: { state: State | null; folders: F
       }}>搬回原位</button>}
       {item.action === 'merge' && <button type="button" className="ec-rem-act" disabled={moving === item.folder} onClick={() => {
         setMoving(item.folder);
-        // merge 不會拒絕：沒合併完的防呆自己通知、記進錯誤紀錄；這裡只把按鈕恢復。
+        // merge 不會拒絕：防呆自己通知（沒能合併的記進錯誤紀錄，時限到還沒輪到的請家長再按）；這裡只把按鈕恢復。
         void folders.merge(item.issue).finally(() => { setMoving(null); });
       }}>合併</button>}
       {item.action === 'dismiss' && <button type="button" className="ec-rem-act" onClick={() => { folders.dismiss(item.folder); }}>不用了</button>}

@@ -30,8 +30,9 @@ export async function trashRecord(app: App, file: TFile, memo: { system: boolean
   // 系統回收筒丟不進去一次，這次開著 Obsidian 的期間就直接放 .trash：iCloud 資料夾每個檔要等 1～3 秒才失敗，
   // 32 個檔超過合併的時限（2026-12-17 Windows 實機）。
   else if (!(memo.system && await adapter.trashSystem(path))) {
-    memo.system = false;
     await adapter.trashLocal(path);
+    // 放得進 .trash 才算是系統回收筒的問題：檔被鎖住、不見了不關掉系統回收筒（L2 第五輪 P3-1）。
+    memo.system = false;
   }
   if (await adapter.exists(path)) throw Error('丟不進垃圾桶：' + path);
 }

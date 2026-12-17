@@ -222,6 +222,14 @@ void test('trashRecord：系統回收筒丟不進去就改放 .trash，之後這
     assert.deepEqual(calls, ['trashSystem ' + file.path, 'trashLocal ' + file.path, 'trashLocal ' + other.path]);
     assert.equal(memo.system, false);
   }
+  // 系統回收筒回 false、.trash 也放不進去（檔被鎖住）：丟例外，系統回收筒不關掉。
+  {
+    const { app } = fake('system', false, undefined, false);
+    app.vault.adapter.trashLocal = () => Promise.reject(Error('EBUSY'));
+    const memo = { system: true };
+    await assert.rejects(trashRecord(app as never, file as never, memo), /EBUSY/);
+    assert.equal(memo.system, true);
+  }
   for (const option of ['local', 'none']) {
     const { app, calls } = fake(option, false);
     await trashRecord(app as never, file as never);
