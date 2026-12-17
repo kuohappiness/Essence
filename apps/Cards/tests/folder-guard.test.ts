@@ -1417,6 +1417,21 @@ void test('0.7.1 合併到一半有檔讀不到：留在原處、通知可以再
   assert.deepEqual(guard.issues(), []);
 });
 
+void test('0.7.1 合併時一樣的那一份丟不進垃圾桶：不算合併完、記錯誤、通知照實說，資料夾不清（2026-12-17 Windows 實機）', async (t: TestContext) => {
+  const same = `${R}/紀錄/AI 輸出/2026-10-01 L1.md`;
+  const away = same.replace(`${R}/紀錄/`, `${R}/學業/紀錄/`);
+  const f = twoRecords({ [same]: '快照\n', [away]: '快照\n' });
+  const guard = started(f);
+  t.after(() => { guard.close(); });
+  f.host.trash = path => Promise.reject(Error('丟不進垃圾桶：' + path));
+  assert.equal(await guard.merge(guard.issues()[0]), false);
+  assert.equal(f.memory.texts.get(away), '快照\n', '丟不掉的留在原處');
+  assert.equal(f.failures.length, 1);
+  assert.match(String(f.failures[0]), /丟不進垃圾桶/);
+  assert.match(f.notices.at(-1) ?? '', /有 1 個檔沒能合併，還在「Essence Cards\/學業\/紀錄」裡/);
+  assert.equal(guard.issues()[0]?.kind, 'both', '還是兩邊都有，可以再按一次');
+});
+
 void test('0.7.1 合併只給紀錄：兩個考試範圍不合併', async () => {
   const f = fake({ ...VAULT, [`${R}/英文/考試範圍/段考.md`]: '---\n考試日期: 2026-11-21\n---\n' });
   const guard = started(f);

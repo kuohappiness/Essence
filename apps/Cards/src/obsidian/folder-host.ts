@@ -1,10 +1,25 @@
-import { TFile, TFolder, type Plugin } from 'obsidian';
+import { TFile, TFolder, type App, type Plugin } from 'obsidian';
 import { createFolderGuard, type FolderGuard } from './folder-guard.ts';
 
 // 把系統資料夾的防呆（folder-guard.ts）接上 Obsidian（tasks/system-folder-guard.md §1、§2）。
 
 /** 這台看過原位有檔的系統資料夾（§2-1）：saveLocalStorage，不隨 vault 同步。 */
 const SEEN_KEY = 'essence-cards-system-folders';
+
+/**
+ * 合併時丟掉兩邊一樣的那一份，照使用者在 Obsidian 設定的刪除方式（L2 R1-9）。設定是系統回收筒（預設）時用 vault.trash：
+ * 丟不進系統回收筒就自己改放 vault 的 .trash，不跳通知；fileManager.trashFile 這時只跳通知、回 false，不丟例外
+ * （Obsidian 1.15.1；2026-12-17 Windows 實機：vault 在 iCloud 資料夾裡，32 個檔都丟不掉，合併卻說成功）。
+ * 最後看磁碟上還在就丟例外，由合併算成沒能合併、記錯誤。
+ */
+export async function trashRecord(app: App, file: TFile): Promise<void> {
+  const { path } = file;
+  const vault = app.vault as App['vault'] & { getConfig?: (key: string) => unknown };
+  const option = vault.getConfig?.('trashOption');
+  if (option === 'local' || option === 'none') await app.fileManager.trashFile(file);
+  else await vault.trash(file, true);
+  if (await vault.adapter.exists(path)) throw Error('丟不進垃圾桶：' + path);
+}
 
 /**
  * 在 onload 裡呼叫：rename 的監聽要比 state 的監看先註冊，同一批的通知才擋得住（§1-8）。layout ready 之後再呼叫 check()：
@@ -75,8 +90,7 @@ export function wireFolderGuard(plugin: Plugin, options: {
     async trash(path) {
       const file = vault.getAbstractFileByPath(path);
       if (!(file instanceof TFile)) throw Error('不是檔案：' + path);
-      // 照使用者在 Obsidian 設定的刪除方式（L2 R1-9）。
-      await app.fileManager.trashFile(file);
+      await trashRecord(app, file);
     },
     notify: options.notify,
     fail: options.fail,
