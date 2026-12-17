@@ -3,12 +3,18 @@ import type { App, Editor, Plugin, WorkspaceLeaf } from 'obsidian';
 import { isDeckPath, parseDeck } from '../core/deck/index.ts';
 import type { DuplicateTarget, EditorHandle, IdIssue, IdIssueKind, Malformed, State, WriteBlock, WriteResult } from '../state/index.ts';
 import { unreadableSources, type UnreadableSource } from '../ui/sources.ts';
+import { reloadWithin } from './stale-views.ts';
 import { textChanges } from './diff.ts';
+
+/** 存檔前重讀停在舊字的分頁最多等多久。 */
+const RELOAD_LIMIT = 3000;
 
 // 存檔按鈕、待處理問題的小視窗與離開筆記時的備援（W5 §8-6、D-134），只在電腦接上。
 // 家長不必知道 ID 存在：文字只說「加入複習」「進度連結」。
 
 export const TIPS = {
+  /** 存檔前讀磁碟太久（雲端檔還在下載）：照舊存可能把外面改的內容蓋掉，先不存（L2 T2）。 */
+  slowRead: '讀不到磁碟上這篇筆記的最新內容，這次沒有存；請等一下再按一次存檔',
   // 不說「都已加入複習」：還沒到期、別篇需要新版、草稿、暫停的目標也不出題，按鈕不能承諾（技術債 D1）。
   done: '筆記已自動儲存；沒有發現需要處理的地方',
   missing: (n: number) => `筆記已自動儲存；有 ${n} 個學習目標尚未加入複習`,
@@ -308,10 +314,16 @@ export function wireSave(host: SaveHost): Saver {
     if (!state || !path || !isDeckPath(path)) return Promise.resolve();
     const running = saving.get(path);
     if (running) return running;
-    const text = view.editor.getValue();
-    const job = state.save(editorOf(view, path)).then(result => {
+    // 停在舊字的分頁先照磁碟重讀（stale-views.ts，L2 R5）：不然把舊字加上 ID 存回去，外面改的內容不見。有還沒存完的字照舊存。
+    const job = reloadWithin(app, path, RELOAD_LIMIT, host.onError).then(async read => {
+      if (!read) return null;
+      const text = view.editor.getValue();
+      return { text, result: await state.save(editorOf(view, path)) };
+    }).then(done => {
       // 卸載之後才回來：不提示、不加回按鈕、不開小視窗（技術債 W2）。
       if (!alive) return;
+      if (!done) { host.notify(TIPS.slowRead); return; }
+      const { text, result } = done;
       const status = state.deckStatus(path);
       const tip = result.kind === 'unchanged' && status.mark === 'refused' ? TIPS.markRefused : saveTip(result, text, status.malformed, hintsOf(state, path));
       if (tip) host.notify(tip);

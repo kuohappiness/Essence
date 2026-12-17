@@ -143,6 +143,8 @@ void test('W2 卸載之後才回來：存檔的結果不提示、不加回按鈕
   stub.leaves.push(leaf);
   saver.refresh();
   const saving = saver.save(leaf.view);
+  // 存檔前先重讀停在舊字的分頁（stale-views.ts）：多等一拍 state.save 才被呼叫。
+  for (let i = 0; i < 5; i++) await flush();
   unload();
   finish();
   ready();
@@ -344,6 +346,7 @@ void test('S27 存檔的 EditorHandle：換篇後 text() 是 null、內容不同
   view.value = '- 能說明 C\n';
   const first = saver.save(view), second = saver.save(view);
   assert.equal(first, second, '同一篇還沒結束時回傳同一個 Promise');
+  for (let i = 0; i < 5; i++) await flush();
   assert.equal(handles.length, 1);
   const [handle] = handles;
   assert.equal(handle.path, DECK);
@@ -359,6 +362,7 @@ void test('S27 存檔的 EditorHandle：換篇後 text() 是 null、內容不同
   await first;
   view.file = { path: DECK };
   void saver.save(view);
+  for (let i = 0; i < 5; i++) await flush();
   assert.equal(handles.length, 2, '上一份結束之後再按，排新的一份');
 });
 
@@ -941,4 +945,67 @@ void test('§3 只缺標記：按鈕是要存的樣子；加不上：按鈕與�
   await flush();
   assert.equal(notified.length, 3);
   assert.match(notified[2], /屬性區加不上版本標記/);
+});
+
+void test('0.7.1 L2 R5 存檔按鈕：分頁停在外部修改之前（Obsidian 沒收到通知）先照磁碟重讀，交給 state 的是磁碟上的新字', async () => {
+  const stub = createObsidianStub();
+  const { plugin } = pluginOf(stub);
+  const { wireSave } = stub.load<{ wireSave: (host: unknown) => { save(view: unknown): Promise<void> } }>(code);
+  const texts: (string | null)[] = [];
+  const state = {
+    decks: () => [], deckStatus: () => ({ missing: 0, issues: [], malformed: [] }), onChange: () => () => {}, ...loadedState,
+    save: (editor: { text(): string | null }) => { texts.push(editor.text()); return Promise.resolve({ kind: 'unchanged' }); },
+  };
+  const saver = wireSave({ plugin, state: () => state, notify() {}, onError(error: unknown) { throw error; } });
+  stub.texts.set(DECK, '- 能說明 C\n- 外面加的 D\n');
+  const leaf = stub.leaf(DECK);
+  stub.leaves.push(leaf);
+  const view = leaf.view as { value: string; loaded: string | null; reloads: number };
+  view.value = '- 能說明 C\n';
+  view.loaded = '- 能說明 C\n';
+  await saver.save(view);
+  assert.equal(view.reloads, 1);
+  assert.deepEqual(texts, ['- 能說明 C\n- 外面加的 D\n']);
+});
+
+void test('0.7.1 L2 S5 存檔前讀不到磁碟：不重讀，照編輯器的字存，錯誤交給錯誤紀錄', async () => {
+  const stub = createObsidianStub({ failRead: () => true });
+  const { plugin } = pluginOf(stub);
+  const { wireSave } = stub.load<{ wireSave: (host: unknown) => { save(view: unknown): Promise<void> } }>(code);
+  const texts: (string | null)[] = [], errors: unknown[] = [];
+  const state = {
+    decks: () => [], deckStatus: () => ({ missing: 0, issues: [], malformed: [] }), onChange: () => () => {}, ...loadedState,
+    save: (editor: { text(): string | null }) => { texts.push(editor.text()); return Promise.resolve({ kind: 'unchanged' }); },
+  };
+  const saver = wireSave({ plugin, state: () => state, notify() {}, onError(error: unknown) { errors.push(error); } });
+  stub.texts.set(DECK, '- 能說明 C\n');
+  const leaf = stub.leaf(DECK);
+  stub.leaves.push(leaf);
+  (leaf.view as { value: string }).value = '- 能說明 C\n';
+  await saver.save(leaf.view);
+  assert.deepEqual(texts, ['- 能說明 C\n']);
+  assert.equal(errors.length, 1);
+});
+
+void test('0.7.1 L2 T2 存檔前讀磁碟超過 3 秒（雲端檔還在下載）：這次不存、說請再按一次，不拿可能停在舊字的編輯器蓋掉外面改的內容', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const stub = createObsidianStub();
+  const { plugin } = pluginOf(stub);
+  const { wireSave } = stub.load<{ wireSave: (host: unknown) => { save(view: unknown): Promise<void> } }>(code);
+  const saved: unknown[] = [], notified: string[] = [];
+  const state = {
+    decks: () => [], deckStatus: () => ({ missing: 0, issues: [], malformed: [] }), onChange: () => () => {}, ...loadedState,
+    save: (editor: unknown) => { saved.push(editor); return Promise.resolve({ kind: 'unchanged' }); },
+  };
+  const saver = wireSave({ plugin, state: () => state, notify(message: string) { notified.push(message); }, onError() {} });
+  stub.texts.set(DECK, '- 能說明 C\n');
+  Object.assign(stub.app.vault as object, { read: () => new Promise(() => {}) });
+  const leaf = stub.leaf(DECK);
+  stub.leaves.push(leaf);
+  const job = saver.save(leaf.view);
+  await flush();
+  t.mock.timers.tick(3000);
+  await job;
+  assert.deepEqual(saved, []);
+  assert.deepEqual(notified, ['讀不到磁碟上這篇筆記的最新內容，這次沒有存；請等一下再按一次存檔']);
 });

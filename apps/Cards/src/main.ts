@@ -17,6 +17,7 @@ import { countFiles } from './dev/wrap-files.ts';
 import { BACKUP_NOTICE, wireBackup, type BackupWiring } from './obsidian/backup.ts';
 import type { RestoreFlow } from './obsidian/restore.ts';
 import { loadDeviceCode } from './obsidian/device.ts';
+import { readAndReload } from './obsidian/stale-views.ts';
 import { createAiCards, type AiCards } from './obsidian/ai-cards.ts';
 import { directHost, pdfPages } from './obsidian/ai-direct-host.ts';
 import { wireIntroButtons, type AddRequest } from './obsidian/intro-add.ts';
@@ -279,7 +280,11 @@ export default class EssenceCardsPlugin extends Plugin {
           return file ? app.vault.cachedRead(file) : null;
         },
         editor: path => { const view = editingView(path); return view ? editorOf(view, path) : null; },
-        unsaved: async path => { const view = editingView(path); return !!view?.file && !sameText(view.editor.getValue(), await app.vault.read(view.file)); },
+        unsaved: async path => {
+          if ((await readAndReload(app, path))?.unsaved) return true;
+          const view = editingView(path);
+          return !!view?.file && !sameText(view.editor.getValue(), await app.vault.read(view.file));
+        },
         clipboard: text => navigator.clipboard.writeText(text),
         now: () => ({ ms: Date.now(), offset: -new Date().getTimezoneOffset() }),
         onError: error => { this.fail('ai', error); },

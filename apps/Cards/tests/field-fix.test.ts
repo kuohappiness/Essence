@@ -134,3 +134,8 @@ void test('§4-4 核對不成立：就地改名之後讀法會變就不寫，記
     assert.equal(result.failure, 'verify:rename action:改名 line:9');
   }
 });
+
+void test('0.7.1 L2 R9 寫錯欄位名稱的 `出處 p.84、[AI 補充]`：[AI 補充] 只顯示，仍標成寫錯、可以改', () => {
+  const text = '- 能說明 C ^k3m9x2\n    - 出處 p.84、[AI 補充]\n    - C 是什麼？ :: C\n';
+  assert.deepEqual(renames(text).map(fix => fix.line), [1]);
+});

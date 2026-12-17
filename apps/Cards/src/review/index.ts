@@ -17,7 +17,7 @@ export { englishParts, lineSpeech, otherAnswers, englishBeside, englishBreak, gl
 export { crumb } from './crumb.ts';
 export { anchorBreak, anchorParts, extraLabel, orderNotes, splitTranslation, translationRows } from './extras.ts';
 export { singleExtras, singleQuestion } from './single.ts';
-export { headingKey, readSourceParts, sourceLabel, sourceLinks, splitSource } from './sources.ts';
+export { headingKey, readSourceParts, SOURCE_PROBLEM_TEXT, sourceLabel, sourceLinks, splitSource } from './sources.ts';
 export type { SourceItem, SourceLink, SourceOwner, SourcePart, SourceScope, Span, TargetLayout } from './sources.ts';
 export { catalogView, entryView, examRow, examSubject, reminderView } from './entry.ts';
 export type { DeepenActions, FolderActions } from './entry.ts';

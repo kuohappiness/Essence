@@ -215,3 +215,94 @@ void test('0.7.1 L2 R3-2 檔案是 CRLF、編輯模式的分頁只差換行：�
     assert.deepEqual(order, crlf ? ['save', 'write'] : ['write']);
   }
 });
+
+// 2026-12-16 國語 L10（Windows、vault 在 iCloud Drive）：Claude 從外面改了開著的草稿，Obsidian 沒收到通知，分頁連 view.data 都停在舊的字。
+// 雲端 Obsidian 1.15.1 停掉檔案監看重現：編輯模式一直「還沒存進去」；閱讀模式啟用後切回編輯模式打字，舊的字（草稿）存回去（tasks/moved-records.md §6）。
+/** 開著這一篇、Obsidian 沒收到外部修改通知的分頁：view.data 與編輯器都是 old。 */
+type StaleView = { loaded: string | null; lastSaved: string | null; reloads: number; value: string; dirty: boolean; saving: boolean; failReload: boolean; place: unknown };
+function openStale(h: Fake, old: string, mode: 'source' | 'preview', typed = ''): StaleView {
+  openTab(h, old + typed, mode);
+  const view = h.stub.leaves.at(-1)!.view as StaleView;
+  // 打了還沒存：Obsidian 的 data 跟上編輯器、dirty 是 true（L2 R1 實測）。
+  view.loaded = old + typed;
+  view.dirty = typed !== '';
+  return view;
+}
+
+void test('0.7.1 編輯模式的分頁停在外部修改之前的字（沒有沒存的修改）：先照磁碟重讀，再照常走編輯器寫', async () => {
+  const h = setup();
+  const view = openStale(h, TEXT.replace('- 目標', '- 舊目標'), 'source');
+  assert.equal(await h.run(), null);
+  assert.equal(view.reloads, 1);
+  assert.equal(h.calls[0].editor?.text(), TEXT, '寫的是磁碟上的新字');
+  assert.deepEqual(view.place, { cursor: 7 }, '捲動與游標照重讀前的還原');
+});
+
+void test('0.7.1 停在舊字、又打了還沒存的字：不重讀（不丟家長打的字），照舊說還沒存進去', async () => {
+  const h = setup();
+  const view = openStale(h, TEXT.replace('- 目標', '- 舊目標'), 'source', '- 剛打的\n');
+  assert.equal(await h.run(), TIPS.unsaved);
+  assert.equal(view.reloads, 0);
+  assert.deepEqual(h.calls, []);
+});
+
+void test('0.7.1 啟用寫成之後：閱讀模式停在舊字的分頁也重讀，切回編輯模式才不會把草稿存回去', async () => {
+  const h = setup();
+  const draft = TEXT.replace('啟用', '草稿');
+  h.stub.texts.set(DECK, draft);
+  const view = openStale(h, draft.replace('- 目標', '- 舊目標'), 'preview');
+  // 外掛寫進磁碟，Obsidian 這次也沒收到通知：分頁的 data 還是寫入前的草稿。
+  const activateDraft = (): Promise<Result> => { h.stub.texts.set(DECK, TEXT); (view as unknown as { loaded: string }).loaded = draft; return Promise.resolve({ kind: 'done' }); };
+  assert.equal(await h.module.activateDeck(h.stub.app, { activateDraft }, DECK, draft, () => {}), null);
+  assert.equal(view.reloads, 2, '寫入前一次（舊目標）、寫入後一次（草稿）');
+  assert.equal(view.value, TEXT, '分頁現在是啟用之後的字');
+});
+
+void test('0.7.1 和磁碟一樣的分頁不重讀（游標與捲動不動）', async () => {
+  const h = setup();
+  openNote(h, TEXT);
+  assert.equal(await h.run(), null);
+  assert.equal((h.stub.leaves.at(-1)!.view as { reloads: number }).reloads, 0);
+});
+
+void test('0.7.1 L2 R1 沒有外部修改、剛打字（data 已跟上編輯器、還沒存）：不重讀、不丟字，照舊說還沒存進去', async () => {
+  const h = setup();
+  openNote(h, TEXT + '- 剛打的\n');
+  const view = h.stub.leaves.at(-1)!.view as StaleView;
+  view.loaded = TEXT + '- 剛打的\n';
+  view.dirty = true;
+  assert.equal(await h.run(), TIPS.unsaved);
+  assert.equal(view.reloads, 0);
+  assert.equal(view.value, TEXT + '- 剛打的\n');
+});
+
+void test('0.7.1 L2 R1 正在存檔（saving）、或 Obsidian 改了沒有 dirty 欄位：不重讀', async () => {
+  for (const change of [(view: StaleView) => { view.saving = true; }, (view: StaleView) => { (view as { dirty: unknown }).dirty = undefined; }]) {
+    const h = setup();
+    const view = openStale(h, TEXT.replace('- 目標', '- 舊目標'), 'preview');
+    change(view);
+    await h.run();
+    assert.equal(view.reloads, 0);
+  }
+});
+
+void test('0.7.1 L2 R3 寫成之後重讀失敗：還是說寫成了，錯誤交給錯誤紀錄', async () => {
+  const h = setup();
+  const draft = TEXT.replace('啟用', '草稿');
+  h.stub.texts.set(DECK, draft);
+  const view = openStale(h, draft, 'preview');
+  const errors: unknown[] = [];
+  const activateDraft = (): Promise<Result> => { h.stub.texts.set(DECK, TEXT); view.loaded = draft; view.failReload = true; return Promise.resolve({ kind: 'done' }); };
+  assert.equal(await h.module.activateDeck(h.stub.app, { activateDraft }, DECK, draft, error => { errors.push(error); }), null);
+  assert.equal(errors.length, 1);
+});
+
+void test('0.7.1 L2 S1 Obsidian 自動存檔失敗（lastSavedData 還原成舊字、dirty 回 false、data 是家長打的字）：不重讀，照舊說還沒存進去', async () => {
+  const h = setup();
+  const typed = TEXT + '- 存不進去的字\n';
+  const view = openStale(h, typed, 'source');
+  view.lastSaved = TEXT;
+  assert.equal(await h.run(), TIPS.unsaved);
+  assert.equal(view.reloads, 0);
+  assert.equal(view.value, typed);
+});

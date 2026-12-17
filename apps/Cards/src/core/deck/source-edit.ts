@@ -2,7 +2,7 @@ import { canRead } from '../version/index.ts';
 import { expandTabs, linesOf, listTree, maskInline, questionSyntax, stripId } from './markdown.ts';
 import type { Item, Line } from './markdown.ts';
 import { FIELD_SEPARATOR, fieldStart, parseDeck, readProperties } from './parse.ts';
-import { readSourceParts, sourceLinks, splitOutsideLinks, tracedSplit } from './sources.ts';
+import { isAiSupplement, readSourceParts, sourceLinks, splitOutsideLinks, tracedSplit } from './sources.ts';
 import type { SourceItem, SourceOwner, SourcePart } from './sources.ts';
 import type { Deck, SourceFieldLayout, Span, Target, TargetLayout } from './types.ts';
 
@@ -415,7 +415,7 @@ const MAYBE_MISNAMED = /^[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+(?:出處[^\S\n]|來�
 /** 讀得懂：每一段都沒有 §1-3 的問題（要看目錄與材料的由編輯器另外判斷），至少一段是位置或單元。 */
 function readable(sources: readonly string[], own: SourceOwner): boolean {
   const items = readSourceParts(sources, own).flatMap(part => part.items);
-  return items.length > 0 && items.every(item => !item.problem && item.link.kind !== 'text') && items.some(item => item.link.kind !== 'heading');
+  return items.length > 0 && items.every(item => !item.problem && (item.link.kind !== 'text' || isAiSupplement(item.text))) && items.some(item => item.link.kind !== 'heading');
 }
 /**
  * 本來是一整項背面補充的項目（回報 R10）：目標底下直接一層、不是題目也不是欄位的（shared 的一項），或題目底下直接一層、不是欄位的

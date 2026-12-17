@@ -224,6 +224,30 @@ void test('0.7.1 閱讀模式按「啟用」：確認的那一版讀磁碟，不
   assert.deepEqual(confirmed, [texts[DRAFT], texts[DRAFT] + '編輯器的字\n']);
 });
 
+void test('0.7.1 編輯模式的分頁停在外部修改之前（Obsidian 沒收到通知，2026-12-16 國語 L10）：先照磁碟重讀，確認的那一版是磁碟上的新字', async t => {
+  const h = await setup(t, {}, { desktop: true });
+  const DRAFT = 'Essence Cards/草稿.md';
+  h.stub.texts.set(DRAFT, texts[DRAFT]);
+  const confirmed: string[] = [];
+  const { wireDeckActions } = h.stub.load<{ wireDeckActions: (host: unknown) => { refresh(): void } }>(code);
+  const plugin = { app: h.stub.app, addCommand() {}, registerEvent() {}, register() {} };
+  const actions = wireDeckActions({ plugin, state: () => h.state, start() {}, preview() {}, notify() {}, activate(_path: string, shown: string) { confirmed.push(shown); return Promise.resolve(null); } });
+  const leaf = h.stub.leaf(DRAFT);
+  h.stub.leaves.splice(0, h.stub.leaves.length, leaf);
+  const view = leaf.view as FakeView & { mode: string; loaded: string | null; reloads: number };
+  const old = texts[DRAFT].replace(/\n$/, '') + '\n外部修改之前\n';
+  view.mode = 'source';
+  view.value = old;
+  view.loaded = old;
+  actions.refresh();
+  view.actions.find(action => action.label === '啟用')?.click();
+  for (let i = 0; i < 5; i++) await new Promise(resolve => { setImmediate(resolve); });
+  h.stub.modals.at(-1)?.contentEl.querySelectorAll('button')[1].click();
+  for (let i = 0; i < 5; i++) await new Promise(resolve => { setImmediate(resolve); });
+  assert.equal(view.reloads, 1);
+  assert.deepEqual(confirmed, [texts[DRAFT]]);
+});
+
 void test('0.7.1 L2 R3-5、R3-6 閱讀模式找不到檔：不拿隱藏編輯器的字、說找不到；讀磁碟期間連按只開一個確認視窗', async t => {
   const h = await setup(t, {}, { desktop: true });
   const DRAFT = 'Essence Cards/草稿.md';
