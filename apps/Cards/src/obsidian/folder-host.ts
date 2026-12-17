@@ -7,8 +7,8 @@ import { createFolderGuard, type FolderGuard } from './folder-guard.ts';
 const SEEN_KEY = 'essence-cards-system-folders';
 
 /**
- * 合併時丟掉兩邊一樣的那一份，照使用者在 Obsidian 設定的刪除方式（L2 R1-9）。設定是系統回收筒（預設）時用 vault.trash：
- * 丟不進系統回收筒就自己改放 vault 的 .trash，不跳通知；fileManager.trashFile 這時只跳通知、回 false，不丟例外
+ * 合併時丟掉兩邊一樣的那一份，照使用者在 Obsidian 設定的刪除方式（L2 R1-9）。設定是系統回收筒（預設）時用 adapter.trashSystem，
+ * 丟不進去就改放 vault 的 .trash（adapter.trashLocal，同 vault.trash），不跳通知；fileManager.trashFile 這時只跳通知、回 false，不丟例外
  * （Obsidian 1.15.1；2026-12-17 Windows 實機：vault 在 iCloud 資料夾裡，32 個檔都丟不掉，合併卻說成功）。
  * 最後看磁碟上還在就丟例外，由合併算成沒能合併、記錯誤。
  */
@@ -22,13 +22,18 @@ function trashOption(app: App): unknown {
   return (app.vault as App['vault'] & { getConfig?: (key: string) => unknown }).getConfig?.('trashOption');
 }
 
-export async function trashRecord(app: App, file: TFile): Promise<void> {
+export async function trashRecord(app: App, file: TFile, memo: { system: boolean } = { system: true }): Promise<void> {
   const { path } = file;
-  const { vault } = app;
+  const { adapter } = app.vault;
   const option = trashOption(app);
   if (option === 'local' || option === 'none') await app.fileManager.trashFile(file);
-  else await vault.trash(file, true);
-  if (await vault.adapter.exists(path)) throw Error('丟不進垃圾桶：' + path);
+  // 系統回收筒丟不進去一次，這次開著 Obsidian 的期間就直接放 .trash：iCloud 資料夾每個檔要等 1～3 秒才失敗，
+  // 32 個檔超過合併的時限（2026-12-17 Windows 實機）。
+  else if (!(memo.system && await adapter.trashSystem(path))) {
+    memo.system = false;
+    await adapter.trashLocal(path);
+  }
+  if (await adapter.exists(path)) throw Error('丟不進垃圾桶：' + path);
 }
 
 /**
@@ -46,6 +51,8 @@ export function wireFolderGuard(plugin: Plugin, options: {
 }): FolderGuard {
   const { app } = plugin;
   const { vault } = app;
+  /** 系統回收筒這次開著 Obsidian 的期間還能不能用（trashRecord）。 */
+  const trashMemo = { system: true };
   const empty = async (path: string): Promise<boolean> => { const { files, folders } = await vault.adapter.list(path); return !files.length && !folders.length; };
   const guard = createFolderGuard({
     files: () => vault.getFiles().map(file => file.path),
@@ -100,7 +107,7 @@ export function wireFolderGuard(plugin: Plugin, options: {
     async trash(path) {
       const file = vault.getAbstractFileByPath(path);
       if (!(file instanceof TFile)) throw Error('不是檔案：' + path);
-      await trashRecord(app, file);
+      await trashRecord(app, file, trashMemo);
     },
     notify: options.notify,
     fail: options.fail,

@@ -183,15 +183,18 @@ void test('wireFolderGuard：rename 事件帶來的資料夾本身直接交給�
 });
 
 // 合併丟掉一樣的那一份（2026-12-17 Windows 實機：iCloud 資料夾沒有系統回收筒，trashFile 只跳通知、回 false，合併卻說成功）。
-void test('trashRecord：系統回收筒用 vault.trash（丟不進去它自己改放 .trash）；照設定用 trashFile；磁碟上還在就丟例外', async () => {
+void test('trashRecord：系統回收筒丟不進去就改放 .trash，之後這次都直接放 .trash；照設定用 trashFile；磁碟上還在就丟例外', async () => {
   const { trashRecord } = loadAll();
-  const fake = (option: unknown, remains: boolean, used?: unknown) => {
+  const fake = (option: unknown, remains: boolean, used?: unknown, system = true) => {
     const calls: string[] = [];
     const app = {
       vault: {
         getConfig: (key: string) => key === 'trashOption' ? option : undefined,
-        trash: (file: { path: string }, system: boolean) => { calls.push(`vault.trash ${file.path} ${String(system)}`); return Promise.resolve(); },
-        adapter: { exists: () => Promise.resolve(remains) },
+        adapter: {
+          exists: () => Promise.resolve(remains),
+          trashSystem: (path: string) => { calls.push('trashSystem ' + path); return Promise.resolve(system); },
+          trashLocal: (path: string) => { calls.push('trashLocal ' + path); return Promise.resolve(); },
+        },
       },
       fileManager: {
         trashFile: (file: { path: string }) => { calls.push(`trashFile ${file.path}`); return Promise.resolve(false); },
@@ -202,10 +205,22 @@ void test('trashRecord：系統回收筒用 vault.trash（丟不進去它自己�
     return { app, calls };
   };
   const file = { path: `${R}/英文/紀錄/2026-12 Windows-c50c.jsonl` };
+  const other = { path: `${R}/英文/紀錄/2026-11 Windows-c50c.jsonl` };
   for (const option of ['system', undefined]) {
     const { app, calls } = fake(option, false);
-    await trashRecord(app as never, file as never);
-    assert.deepEqual(calls, [`vault.trash ${file.path} true`]);
+    const memo = { system: true };
+    await trashRecord(app as never, file as never, memo);
+    await trashRecord(app as never, other as never, memo);
+    assert.deepEqual(calls, ['trashSystem ' + file.path, 'trashSystem ' + other.path]);
+  }
+  // 系統回收筒丟不進去（Windows 的 iCloud 資料夾）：這個檔放 .trash，同一個 memo 的下一個檔不再試系統回收筒。
+  {
+    const { app, calls } = fake('system', false, undefined, false);
+    const memo = { system: true };
+    await trashRecord(app as never, file as never, memo);
+    await trashRecord(app as never, other as never, memo);
+    assert.deepEqual(calls, ['trashSystem ' + file.path, 'trashLocal ' + file.path, 'trashLocal ' + other.path]);
+    assert.equal(memo.system, false);
   }
   for (const option of ['local', 'none']) {
     const { app, calls } = fake(option, false);
@@ -223,7 +238,7 @@ void test('trashRecord：系統回收筒用 vault.trash（丟不進去它自己�
     const { app, calls } = fake('system', false);
     Reflect.deleteProperty(app.vault, 'getConfig');
     await trashRecord(app as never, file as never);
-    assert.deepEqual(calls, [`vault.trash ${file.path} true`]);
+    assert.deepEqual(calls, ['trashSystem ' + file.path]);
   }
   const { app } = fake('system', true);
   await assert.rejects(trashRecord(app as never, file as never), /丟不進垃圾桶/);

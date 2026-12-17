@@ -513,6 +513,8 @@ export function createFolderGuard(host: GuardHost): FolderGuard {
       }
       try { refresh(); } catch (error) { host.fail(error); }
       let left = 0;
+      /** 時限到了、還沒輪到的檔（不是失敗，2026-12-17 Windows 實機：iCloud 裡一個檔要丟 1～3 秒）：再按一次接著做。 */
+      let pending = 0;
       /** 不是外掛的檔、原位也沒有同名的：不搬，留在原處（再按一次也一樣，L2 R2-4）。 */
       let foreign = 0;
       const records = DECK_ROOT_RECORDS;
@@ -521,7 +523,7 @@ export function createFolderGuard(host: GuardHost): FolderGuard {
       try {
         const files = host.files().filter(path => inside(path, at) && path !== at).sort();
         for (const path of files) {
-          if (closed || late) { left++; continue; }
+          if (closed || late) { pending++; continue; }
           const to = issue.folder + path.slice(at.length);
           if (!recordFile(prefix + path.slice(at.length + 1)) && host.known(to) === null) { foreign++; continue; }
           try {
@@ -531,7 +533,7 @@ export function createFolderGuard(host: GuardHost): FolderGuard {
             left++;
           }
         }
-        if (!left && !foreign) await sweep(at, files);
+        if (!left && !pending && !foreign) await sweep(at, files);
       } catch (error) {
         host.fail(error);
         left++;
@@ -546,10 +548,11 @@ export function createFolderGuard(host: GuardHost): FolderGuard {
       const label = folderLabel(issue.folder);
       const notes = [
         ...left ? [`有 ${String(left)} 個檔沒能合併，還在「${at}」裡，資料都還在，可以再按一次「合併」`] : [],
+        ...pending ? [`還有 ${String(pending)} 個檔沒合併完，還在「${at}」裡，再按一次「合併」會接著做`] : [],
         ...foreign ? [`「${at}」裡有 ${String(foreign)} 個不是外掛的檔，留在原處沒有搬`] : [],
       ];
       host.notify(notes.length ? `Essence Cards：「${label}」${notes.join('；')}` : `Essence Cards：已經把兩個「${label}」合併成一個，複習紀錄都在`);
-      return !left && !foreign;
+      return !left && !pending && !foreign;
     },
     renamed(path, oldPath, folder, ref) {
       if (closed || !folder) return;

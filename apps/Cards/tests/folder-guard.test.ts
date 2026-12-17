@@ -1475,6 +1475,28 @@ void test('0.7.1 L2 R1-4 合併期間原位與別處的讀寫先等，合併完�
   assert.equal(guard.pause(OWN_HOME), null);
 });
 
+void test('0.7.1 合併到時限還沒做完：剩下的不算失敗、不記錯誤，通知「沒合併完，再按一次會接著做」（2026-12-17 Windows 實機）', async () => {
+  const f = twoRecords();
+  const guard = started(f);
+  const issue = guard.issues()[0];
+  let open: () => void = () => {};
+  const gate = new Promise<void>(resolve => { open = resolve; });
+  const bytes = f.host.bytes.bind(f.host);
+  f.host.bytes = async path => { await gate; return bytes(path); };
+  const before = f.timers.length;
+  const merging = guard.merge(issue);
+  await tick();
+  // 合併的時限到了（MERGE_LIMIT）：第一個檔還在做，其他的還沒輪到。
+  for (const run of f.timers.slice(before)) run();
+  open();
+  assert.equal(await merging, false);
+  assert.deepEqual(f.failures, []);
+  assert.match(f.notices.at(-1) ?? '', /還有 \d+ 個檔沒合併完，還在「Essence Cards\/學業\/紀錄」裡，再按一次「合併」會接著做/);
+  assert.doesNotMatch(f.notices.at(-1) ?? '', /沒能合併/);
+  f.host.bytes = bytes;
+  assert.equal(await guard.merge(guard.issues()[0]), true, '再按一次做完');
+});
+
 void test('0.7.1 L2 R1-8 畫面上的舊提醒按「合併」：現在的判斷對不上就不做', async () => {
   const f = twoRecords();
   const guard = started(f);
