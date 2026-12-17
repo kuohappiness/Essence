@@ -111,4 +111,4 @@
 - 選了金鑰但它是空的或樣子不對時，外掛不讀清單，模型那一列卻什麼都不寫 → 寫一行紅字說為什麼。
 - 同名的模型（帶日期的快照和本體，例如兩個「GPT-4.1」）在選單上分不出來 → 同名的後面加代號。
 
-ChatGPT 選單有 10 個 healthcare 模型、Gemini 有 Gemma、Genie、Antigravity Agent 這類製卡用不到的：照建議改成名稱有 healthcare、gemma、genie、agent 的都不列（不管行情怎麼寫），等使用者在決定卡上確認。
+ChatGPT 選單有 10 個 healthcare 模型、Gemini 有 Gemma、Genie、Antigravity Agent 這類製卡用不到的：名稱有 healthcare、gemma、genie、agent 的都不列（不管行情怎麼寫），使用者 2026-12-17 在決定卡選「濾掉」。
