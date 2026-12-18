@@ -112,7 +112,7 @@ export function segmentReply(normalized: Normalized, r3: boolean): Segments {
   const head = lines.findIndex(line => line.trim() !== '');
   const open = head >= 0 ? FENCE_OPEN.exec(lines[head]) : null;
   if (open && !lines.slice(head + 1).some(line => /^ {0,3}(?:`{3,}|~{3,})/.test(line))) {
-    errors.push({ line: at(head), message: `回覆開頭有 ${open[1]} 的框，結尾那一行沒有複製到：請把回覆完整複製（到最後一行 ${open[1]} 為止）再貼一次` });
+    errors.push({ line: at(head), message: `回覆開頭有 ${open[1]} 的框，結尾那一行沒有複製到（或 AI 還沒寫完）：請把回覆完整複製（到最後一行 ${open[1]} 為止）再貼一次` });
     return { start: 0, end: lines.length, ended: false, errors };
   }
   const found = markers(lines);
