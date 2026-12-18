@@ -65,7 +65,7 @@ export const RULE_SUBJECTS: readonly RuleSubject[] = [
     files: [...CORE, { path: 'apps/Cards/docs/card-rules/english-v1.md', name: '英文', version: 'v1.1', marker: true }],
     deepen: [COMMON, { path: 'apps/Cards/docs/card-rules/english.md', name: '英文', version: 'v0.18', marker: true }], deepenR3: false },
   { key: 'science', label: '國中自然', subject: '自然', r3: true, supplement: true, pick: false, core: true,
-    files: [...CORE, { path: 'apps/Cards/docs/card-rules/science-v1.md', name: '國中自然', version: 'v1.0', marker: true }], deepen: R3 },
+    files: [...CORE, { path: 'apps/Cards/docs/card-rules/science-v1.md', name: '國中自然', version: 'v1.1', marker: true }], deepen: R3 },
   { key: 'social', label: '國小社會', subject: '社會', r3: true, supplement: true, pick: false, core: true,
     files: [...CORE, { path: 'apps/Cards/docs/card-rules/elementary-social.md', name: '國小社會', version: 'v1.0', marker: true }],
     deepen: [...R3, { path: 'apps/Cards/docs/card-rules/elementary-social-v0.9.md', name: '國小社會', version: 'v0.9', marker: true }] },
