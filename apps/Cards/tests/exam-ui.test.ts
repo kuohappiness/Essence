@@ -552,7 +552,7 @@ void test('§7 日期未定、日期有問題：列照常、不倒數；有問�
   assert.equal(b.all('.ec-sc-per')[0].textContent, '考試日期有問題');
   assert.equal(b.all('.ec-sb-ex').length, 0);
   assert.deepEqual(b.all('.ec-sc-note.is-warn').map(each => each.textContent), ['有 1 行看不懂', '有 1 行對不到卡組']);
-  assert.deepEqual(b.all('.ec-sc-line').map(each => each.textContent), ['國中自然2-1', '理化9-9']);
+  assert.deepEqual(b.all('.ec-sc-line').map(each => each.textContent), ['國中自然2-1', '國中理化9-9']);
   assert.ok(!b.all('.ec-sb .ec-en-name').some(each => each.textContent === '理化'));
 });
 

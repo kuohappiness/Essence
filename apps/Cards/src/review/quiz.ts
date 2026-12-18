@@ -1,5 +1,5 @@
 import { readDate, scopeDate, scopeDay } from '../core/catalog/index.ts';
-import { subjectLabels } from '../core/deck/index.ts';
+import { subjectLabel, subjectLabels } from '../core/deck/index.ts';
 import type { QuizProblem, QuizRef, QuizResult, QuizRow, State } from '../state/index.ts';
 import { checkDates, normalDate } from './exam-form.ts';
 
@@ -39,10 +39,17 @@ function when(date: string, day: number): string {
 export function quizViews(state: State | null): QuizRowView[] {
   if (!state) return [];
   const { day } = state.exam();
-  const name = subjectLabels(state.decks());
+  const byDecks = subjectLabels(state.decks());
+  const units = new Map((state.examCatalog()?.terms ?? []).flatMap(term => term.subjects.flatMap(subject => subject.units.map(unit => [unit.key, term.term] as const))));
+  const decks = new Map(state.decks().map(entry => [entry.path, entry.deck.props.term]));
+  // 科目名稱照這次小考對到的單元或卡組的年級學期；對不到的照同一科所有卡組。
+  const name = (row: QuizRow): string => {
+    const terms = row.refs.map(ref => 'unit' in ref ? units.get(ref.unit) ?? null : decks.get(ref.deck) ?? null).filter(term => term !== null);
+    return terms.length ? subjectLabel(row.subject, terms) : byDecks(row.subject);
+  };
   return state.quizzes().map(row => ({
     ...row,
-    title: row.subject ? `${name(row.subject)} ${row.name}` : row.name,
+    title: row.subject ? `${name(row)} ${row.name}` : row.name,
     when: row.date === null ? null : when(row.date, day),
     word: row.problem === null ? null : WORDS[row.problem],
     repair: row.problem === 'missing' || row.problem === 'several' ? LINK_REPAIR : null,

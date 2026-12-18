@@ -70,7 +70,7 @@ export function examRow(state: State | null): ExamRowView {
   const count = (n: number, word: string): string[] => n > 0 ? [`有 ${String(n)} ${word}`] : [];
   return {
     status: period.kind === 'ok' ? scopeDates(period) : period.kind === 'none' ? '日期未定' : '考試日期有問題',
-    subjects: usable ? scopeLabels(file, catalog).map(each => ({ ...each, name: subjectLabels(state.decks())(each.subject) })) : [],
+    subjects: usable ? scopeLabels(file, catalog) : [],
     after: usable ? scopeAfter(file, catalog) : null,
     notes: [...count(unreadable, '行看不懂'), ...count(unmatched, '行對不到卡組'), ...count(missing, '份暫時讀不到')],
   };
