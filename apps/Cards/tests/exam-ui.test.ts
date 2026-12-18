@@ -199,7 +199,7 @@ void test('§6 勾整章寫一行；再取消其中一個，那一行換成其�
   await s.click(s.button('確定'));
   await s.settle();
   assert.match(s.scope() ?? '', /^- 國二上 自然 2$/m);
-  assert.deepEqual(s.all('.ec-sc-line').map(each => each.textContent), ['自然2 全部']);
+  assert.deepEqual(s.all('.ec-sc-line').map(each => each.textContent), ['國中自然2 全部']);
   assert.ok(s.text().includes('日期未定'));
   await s.click(s.all('.ec-sc-row')[0]);
   assert.equal(s.box('2 全部').checked, true);
@@ -209,7 +209,7 @@ void test('§6 勾整章寫一行；再取消其中一個，那一行換成其�
   const text = s.scope() ?? '';
   assert.match(text, /^- 國二上 自然 2-1\n- 國二上 自然 2-3$/m);
   assert.ok(!/^- 國二上 自然 2$/m.test(text));
-  assert.deepEqual(s.all('.ec-sc-line').map(each => each.textContent), ['自然2-1、2-3']);
+  assert.deepEqual(s.all('.ec-sc-line').map(each => each.textContent), ['國中自然2-1、2-3']);
 });
 
 void test('§6 存完入口與目錄的數字變了：考前提高保持率，今天多一張，目錄的當日卡也是', async t => {
@@ -465,10 +465,10 @@ void test('§6 整章裡有寫法特殊的單元：只取消別節時寫原因�
 
 void test('§7 入口：倒數只有範圍寫到的科目、數字粗體；期間；一科一行；範圍外的科目沒有', async t => {
   const s = await open(t, { ...DECKS, [FOLDER + 'a.md']: scopeText('2026-10-28', '2026-10-29', '- 國二上 自然 2-1', '- 國二上 自然 2-2') }, 'entry');
-  assert.deepEqual(s.all('.ec-sb').map(row => [row.querySelector('.ec-en-name')?.textContent, row.querySelector('.ec-sb-ex')?.textContent ?? null]), [['自然', '距離考試：12 天'], ['英文', null]]);
+  assert.deepEqual(s.all('.ec-sb').map(row => [row.querySelector('.ec-en-name')?.textContent, row.querySelector('.ec-sb-ex')?.textContent ?? null]), [['國中自然', '距離考試：12 天'], ['國中英文', null]]);
   assert.equal(s.all('.ec-sb-ex b')[0].textContent, '12');
   assert.equal(s.all('.ec-sc-per')[0].textContent, '10/28～10/29');
-  assert.deepEqual(s.all('.ec-sc-line').map(each => each.textContent), ['自然2-1～2-2']);
+  assert.deepEqual(s.all('.ec-sc-line').map(each => each.textContent), ['國中自然2-1～2-2']);
   assert.ok(s.text().includes('自然 2-3 不在範圍內'), '排在範圍後面的單元');
 });
 
@@ -552,7 +552,7 @@ void test('§7 日期未定、日期有問題：列照常、不倒數；有問�
   assert.equal(b.all('.ec-sc-per')[0].textContent, '考試日期有問題');
   assert.equal(b.all('.ec-sb-ex').length, 0);
   assert.deepEqual(b.all('.ec-sc-note.is-warn').map(each => each.textContent), ['有 1 行看不懂', '有 1 行對不到卡組']);
-  assert.deepEqual(b.all('.ec-sc-line').map(each => each.textContent), ['自然2-1', '理化9-9']);
+  assert.deepEqual(b.all('.ec-sc-line').map(each => each.textContent), ['國中自然2-1', '國中理化9-9']);
   assert.ok(!b.all('.ec-sb .ec-en-name').some(each => each.textContent === '理化'));
 });
 
@@ -577,7 +577,7 @@ void test('§7 別台裝置改了範圍，開著的入口自己更新', async t 
   assert.ok(s.text().includes('距離考試：12 天'));
   await act(async () => { s.write(FOLDER + 'a.md', scopeText('2026-10-20', '', '- 國二上 自然 2-2')); await wait(30); });
   assert.equal(s.all('.ec-sb-ex')[0].textContent, '距離考試：4 天');
-  assert.deepEqual(s.all('.ec-sc-line').map(each => each.textContent), ['自然2-2']);
+  assert.deepEqual(s.all('.ec-sc-line').map(each => each.textContent), ['國中自然2-2']);
   await act(async () => { s.write(FOLDER + 'a.md', scopeText('2026-10-20', '', '- 國二上 自然 2-2', '看不懂的')); await wait(30); });
   assert.deepEqual(s.all('.ec-sc-note.is-warn').map(each => each.textContent), ['有 1 行看不懂']);
 });
@@ -593,7 +593,7 @@ void test('§7 目錄：同一列；單元的「考試」標籤可以和草稿�
   assert.equal(s.all('.ec-sc-per')[0].textContent, '10/28～10/29');
   const tags = s.all('.ec-tr-u').map(row => [row.querySelector('.ec-tr-name span')?.textContent, Array.from(row.querySelectorAll('.ec-tr-tag')).map(tag => tag.textContent)]);
   assert.deepEqual(tags, [['2-1 水溶液', ['考試']], ['2-2', ['考試']], ['2-3', ['考試']], ['2-4', ['考試', '草稿']], ['L1', []]]);
-  assert.deepEqual(s.all('.ec-tr-sh').map(each => [each.querySelector('h2')?.textContent, each.querySelector('.ec-tr-ex')?.textContent ?? null]), [['自然', '距離考試：12 天（10/28）'], ['英文', null]]);
+  assert.deepEqual(s.all('.ec-tr-sh').map(each => [each.querySelector('h2')?.textContent, each.querySelector('.ec-tr-ex')?.textContent ?? null]), [['國中自然', '距離考試：12 天（10/28）'], ['國中英文', null]]);
   await act(async () => { s.write(FOLDER + 'a.md', scopeText('2026-10-28', '2026-10-29', '- 國二上 自然 2', '老師說的', '- 國二上 理化 9-9')); await wait(30); });
   assert.deepEqual(s.all('.ec-sc-note.is-warn').map(each => each.textContent), ['有 1 行看不懂', '有 1 行對不到卡組'], '§2-6 的行數，目錄也有');
   s.clock.now = Date.parse('2026-10-28T05:00:00.000+08:00');
@@ -648,6 +648,6 @@ void test('搬出 小考/ 的小考檔（D-189）：入口與目錄都沒有提�
     assert.ok(!only.text().includes('考試日期有問題'), screen);
     const mixed = await open(t, { ...DECKS, ...quizzes, [FOLDER + 'a.md']: scopeText('', '', '- 國二上 自然 2-1') }, screen);
     assert.equal(mixed.all('.ec-sc-per')[0].textContent, '日期未定', screen);
-    assert.deepEqual(mixed.all('.ec-sc-line').map(each => each.textContent), ['自然2-1'], screen);
+    assert.deepEqual(mixed.all('.ec-sc-line').map(each => each.textContent), ['國中自然2-1'], screen);
   }
 });

@@ -1,3 +1,4 @@
+import { subjectLabels } from '../core/deck/index.ts';
 import { dayStart, lastCard } from '../core/study/index.ts';
 import type { Card, Pick, Rating } from '../core/study/index.ts';
 import type { State, StudyPick } from '../state/index.ts';
@@ -276,7 +277,7 @@ export function createSession(options: SessionOptions): Session {
     if (waiting) return { kind: 'done', top: header, done: WAIT_VIEW };
     // 只有單元與單篇的全部卡（D-189 第 2 點）；done 照作答的順序，回看改評分時裡面的 t 已經換成新的那一筆。
     const tried = 'since' in pick && !('targets' in pick) ? firstTry(state.history().reviews, pick.since, done.flatMap(each => each.written)) : null;
-    return { kind: 'done', top: header, done: doneView(pick, state.progress(), todayStats(state.history(), state.today()), tried) };
+    return { kind: 'done', top: header, done: doneView(pick, state.progress(), todayStats(state.history(), state.today()), tried, subjectLabels(state.decks())) };
   }
   function view(): View {
     cached ??= compute();

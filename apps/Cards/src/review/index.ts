@@ -8,6 +8,7 @@ export type { TypedView } from './typed.ts';
 export type { PickView } from './pick.ts';
 export type { DoneView } from './done.ts';
 export { todayStats, doneView } from './done.ts';
+export { subjectLabel } from '../core/deck/index.ts';
 export { spelling, closest, copying } from './spelling.ts';
 export type { Spelling } from './spelling.ts';
 export { lockAxis, gesture } from './gesture.ts';

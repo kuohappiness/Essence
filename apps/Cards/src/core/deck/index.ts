@@ -1,6 +1,7 @@
 export { fieldStart, frontmatterLines, parseDeck, readProperties } from './parse.ts';
 export { blanksIn, choiceProblems, movingTails, needsOf, otherSentences, pickWord, shownTails } from './question-types.ts';
 export { markNeed } from './need.ts';
+export { subjectLabel, subjectLabels } from './subject-label.ts';
 export { answerItems, GROUP_DERIVED_KEYS, readOptionLines } from './kinds/single.ts';
 export { compareKey, plainOr, stripEmphasis, visibleText, withoutComments } from './visible.ts';
 export { baseForm, learnedWord, typedHint } from './base-form.ts';

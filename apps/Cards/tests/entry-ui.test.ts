@@ -99,12 +99,12 @@ const THREE = {
 void test('§2 入口：今日複習、一科一列（順序照 progress）、N 分鐘、目錄；第一批不顯示的都沒有', async t => {
   const s = await open(t, THREE);
   assert.match(s.text(), /今日複習0\/4/);
-  assert.deepEqual(s.all('.ec-sb .ec-en-name').map(each => each.textContent), ['自然', '英文', '其他'], '其他排最後（D-133）');
+  assert.deepEqual(s.all('.ec-sb .ec-en-name').map(each => each.textContent), ['國中自然', '國中英文', '其他'], '其他排最後（D-133）');
   assert.deepEqual(s.all('.ec-sb .ec-en-n').map(each => each.textContent), ['0/2', '0/1', '0/1']);
   assert.deepEqual(s.all('.ec-sb-btn').map(each => each.textContent), ['1 分鐘', '1 分鐘', '1 分鐘']);
   for (const word of ['濾網', '已濾掉', '抽測', '距離考試', '再複習一些']) assert.ok(!s.text().includes(word), word);
   assert.ok(s.text().includes('Essence Cards'), '字標');
-  await s.click(s.button('開始自然'));
+  await s.click(s.button('開始國中自然'));
   assert.deepEqual(s.starts, [{ subject: '自然' }]);
 });
 
@@ -152,7 +152,7 @@ void test('§2 還在讀：讀完自動換成科目列，不用重開', async t 
   s.release();
   await s.state.ready();
   await s.settle();
-  assert.deepEqual(s.all('.ec-sb .ec-en-name').map(each => each.textContent), ['自然']);
+  assert.deepEqual(s.all('.ec-sb .ec-en-name').map(each => each.textContent), ['國中自然']);
 });
 
 void test('§1 ✕ 與 Esc 關掉；設定圖示交給主機；目錄的 ✕、返回、Esc 回入口', async t => {
@@ -214,7 +214,7 @@ void test('§3 結構：學期可收合、最新的展開、其他收著；預�
   const s = await open(t, CATALOG, { screen: 'catalog' });
   assert.deepEqual(s.all('.ec-tr-sem').map(each => [each.textContent, each.getAttribute('aria-expanded')]), [['小四上', 'false'], ['小五上', 'true'], ['其他', 'false']]);
   assert.equal(s.button('全部').getAttribute('aria-pressed'), 'true');
-  assert.deepEqual(s.all('.ec-tr-subject').map(each => each.textContent), ['自然', '英文']);
+  assert.deepEqual(s.all('.ec-tr-subject').map(each => each.textContent), ['國小自然', '國小英文']);
   const rows = s.all('.ec-tr-u').map(row => [row.querySelector('.ec-tr-name')?.textContent, row.querySelector('.ec-tr-due')?.textContent ?? null, row.querySelector('.ec-tr-due')?.getAttribute('data-m') ?? null]);
   assert.deepEqual(rows, [['2-1 水溶液', '3', 'new'], ['2-2草稿', null, null], ['2-3暫停', '0', 'new'], ['L1', '1', 'new']]);
   assert.equal(s.all('.ec-u-btn').length, 0, '單元都收起');

@@ -319,7 +319,7 @@ void test('R9 手勢：先鎖方向，垂直捲動後不改判；短的水平移
 
 void test('R11 路徑：科目 › 年級學期 › 單元；缺的省略；學業以外用第一個分類，都沒有用檔名', () => {
   const props = (text: string) => parseDeck(text).props;
-  assert.equal(crumb(props('---\n年級學期: 國二上\n科目: 自然\n單元: 2-2 水溶液\n---\n'), 'Essence Cards/x.md'), '自然 › 國二上 › 2-2 水溶液');
+  assert.equal(crumb(props('---\n年級學期: 國二上\n科目: 自然\n單元: 2-2 水溶液\n---\n'), 'Essence Cards/x.md'), '國中自然 › 國二上 › 2-2 水溶液');
   assert.equal(crumb(props('---\n科目: 自然\n單元: 2-2 水溶液\n---\n'), 'Essence Cards/x.md'), '自然 › 2-2 水溶液');
   assert.equal(crumb(props('---\n科目: 英文\n---\n'), 'Essence Cards/x.md'), '英文');
   assert.equal(crumb(props('---\n分類: [攝影, 興趣]\n---\n'), 'Essence Cards/攝影/光圈.md'), '攝影');

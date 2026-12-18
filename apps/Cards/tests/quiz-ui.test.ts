@@ -649,7 +649,18 @@ void test('§4 其他日期寫 11/7 小考；好幾個照日期、科目、名�
     [FOLDER + 'k.md']: quizText('2026-11-06', link(WORDS), 'dddddd'),
   }, { screen: 'entry' });
   const order = s.rows().map(row => /^(.*?)(今天|明天|\d+\/\d+ )小考/.exec(row)?.slice(1, 3).join('|'));
-  assert.deepEqual(order, ['英文 L3 Vocabulary|今天', '英文 國二上英文 L3 單字|明天', '自然 2-1 水溶液|11/7 ', '英文 國二上英文 L3 文法|11/7 ']);
+  assert.deepEqual(order, ['國中英文 L3 Vocabulary|今天', '國中英文 國二上英文 L3 單字|明天', '國中自然 2-1 水溶液|11/7 ', '國中英文 國二上英文 L3 文法|11/7 ']);
+});
+
+void test('小考列的科目照對到的單元或卡組的年級學期加學段：同一個 vault 有國小、國中的自然也分得開', async t => {
+  const small = 'Essence Cards/學業/小六下自然 1-1.md';
+  const s = await open(t, {
+    [small]: head('小六下', '自然', '1-1 植物') + targets('p1'),
+    [FOLDER + 'a.md']: quizText('2026-11-06', '- 國二上 自然 2-1', 'aaaaaa'),
+    [FOLDER + 'b.md']: quizText('2026-11-07', link(small), 'bbbbbb'),
+  }, { screen: 'entry' });
+  assert.match(s.rows()[0], /^國中自然 2-1 水溶液/);
+  assert.match(s.rows()[1], /^國小自然 /);
 });
 
 void test('§4 N 是 0 不能按', async t => {

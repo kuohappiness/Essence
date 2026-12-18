@@ -96,6 +96,16 @@ void test('跨學期：相連寫頭尾，有缺列出學期；整份有好幾個
   assert.deepEqual(labels(book, '國一下 自然 2-1', '國一下 自然 2-2', '國一下 自然 2-3', '國二上 英文 L1'), [['自然', '國一下 2-1～2-3'], ['英文', '國二上 L1']]);
 });
 
+void test('範圍那一列的科目名稱照範圍寫的年級學期加學段：同一個 vault 有國小、國中的自然也分得開', () => {
+  const book = [...SCIENCE('小六下', '1-1'), ...SCIENCE('國二上', '2-1')];
+  const names = (...lines: string[]): string[] => scopeLabels(scope(...lines), painted(book)).map(each => each.name);
+  assert.deepEqual(names('國二上 自然 2-1'), ['國中自然']);
+  assert.deepEqual(names('八上 自然 2-1'), ['國中自然'], '別名');
+  assert.deepEqual(names('小六下 自然 1-1'), ['國小自然']);
+  assert.deepEqual(names('小六下 自然 1-1', '國二上 自然 2-1'), ['自然'], '一行跨了學段照原字');
+  assert.deepEqual(names('國二上 英文 L1'), ['國中英文'], '沒有卡組的科目也照範圍的年級學期');
+});
+
 const after = (decks: readonly CatalogDeck[], ...lines: string[]): string | null => scopeAfter(scope(...lines), painted(decks));
 
 void test('排在範圍後面的單元：已啟用、最新學期、排在最後一個已勾的後面；草稿、暫停、前面沒勾的、舊學期、範圍外的科目不列', () => {

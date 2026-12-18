@@ -1,10 +1,9 @@
 import type { DeepenRow } from '../core/ai/index.ts';
 import { scopeAfter, scopeCountdown, scopeDates, scopeHasSubject, scopeLabels, scopeNotes, scopeStartDate } from '../core/catalog/index.ts';
-import { folderLabel, mergeable } from '../core/deck/index.ts';
+import { folderLabel, mergeable, subjectLabels } from '../core/deck/index.ts';
 import type { FolderIssue } from '../core/deck/index.ts';
 import type { Pick } from '../core/study/index.ts';
 import type { Catalog, State } from '../state/index.ts';
-import { subjectName } from './done.ts';
 
 // 入口畫面的資料（D-095、D-133、任務說明 §2、§8）：純程式，順序已在 progress() 排好，畫面不重排。
 
@@ -31,9 +30,10 @@ export function entryView(state: State | null): EntryView {
   let more;
   // 還沒 ready 時 progress() 丟錯是預期的（State 的註解），不是故障。
   try { progress = state.progress(); more = state.today().more.length > 0; } catch { return { kind: 'loading' }; }
+  const name = subjectLabels(state.decks());
   const rows = progress.subjects.map(row => {
     const finished = row.done >= row.total;
-    return { name: subjectName(row.subject), done: row.done, total: row.total, minutes: finished ? 0 : Math.max(1, Math.ceil(row.remainingSeconds / 60)), finished, pick: { subject: row.subject }, countdown: countdownOf(state, row.subject) };
+    return { name: name(row.subject), done: row.done, total: row.total, minutes: finished ? 0 : Math.max(1, Math.ceil(row.remainingSeconds / 60)), finished, pick: { subject: row.subject }, countdown: countdownOf(state, row.subject) };
   });
   const finished = progress.total > 0 && progress.done >= progress.total;
   return { kind: 'ready', done: progress.done, total: progress.total, finished, rows, more: finished && more };
@@ -56,7 +56,8 @@ export function examSubject(state: State | null, term: string, subject: string):
 }
 
 /** 入口與目錄的「考試範圍與日期」那一列（tasks/exam-scope.md §7、§2-6）。status 是標題旁的字；還在讀是 null。 */
-export interface ExamRowView { status: string | null; subjects: { subject: string; label: string }[]; after: string | null; notes: string[] }
+/** subjects 的 name 是畫面上的科目名稱（照學段），subject 是範圍檔寫的原字。 */
+export interface ExamRowView { status: string | null; subjects: { subject: string; name: string; label: string }[]; after: string | null; notes: string[] }
 
 export function examRow(state: State | null): ExamRowView {
   const nothing: ExamRowView = { status: null, subjects: [], after: null, notes: [] };
