@@ -107,6 +107,14 @@ export function segmentReply(normalized: Normalized, r3: boolean): Segments {
   const { lines, raw } = normalized;
   const errors: ReplyIssue[] = [];
   const at = (index: number): number => raw[index] ?? raw[raw.length - 1] ?? 0;
+  // 開頭有框、後面一個框的符號都沒有：結尾那一行沒複製到（2026-12-18 國二上自然 5-1）。整段都是程式碼，照樣擋下，
+  // 但只說這一件，不報三段都少了（家長看不出是沒複製完整）。後面有框的符號、只是配不起來的，照舊由下面各條說。
+  const head = lines.findIndex(line => line.trim() !== '');
+  const open = head >= 0 ? FENCE_OPEN.exec(lines[head]) : null;
+  if (open && !lines.slice(head + 1).some(line => /^ {0,3}(?:`{3,}|~{3,})/.test(line))) {
+    errors.push({ line: at(head), message: `回覆開頭有 ${open[1]} 的框，結尾那一行沒有複製到（或 AI 還沒寫完）：請把回覆完整複製（到最後一行 ${open[1]} 為止）再貼一次` });
+    return { start: 0, end: lines.length, ended: false, errors };
+  }
   const found = markers(lines);
   const ends = found.filter(each => each.name === END);
   const blank = (from: number, to: number): boolean => lines.slice(from, to).every(line => line.trim() === '');

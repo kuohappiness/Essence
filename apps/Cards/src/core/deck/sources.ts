@@ -593,7 +593,10 @@ function readSources(sources: readonly string[], own: SourceOwner): { parts: Sou
       const next = segments[k + 1]?.text ?? entries[at + 1]?.t.text;
       if (!clean) return;
       follows = null;
-      const items = readSegment(clean, segment.text.replace(RAW_END, '').trim(), next && tidy(next));
+      let items = readSegment(clean, segment.text.replace(RAW_END, '').trim(), next && tidy(next));
+      // 分號、逗號後面的 `先備：` 那一段（2026-12-18 國二上自然 5-4 的 `圖 5-29；先備：…`）：0.7.0 讀成看不懂的標題，改成只顯示、不提示。
+      // 只換這一段的顯示，承接照舊走 readSegment：前後的單元、頁碼和 0.7.0 一樣，考試範圍不變（L2 P1：不在項目層切，免得吃掉後面的單元）。
+      if (/^先備 ?[：:]/.test(clean) && items.length === 1 && items[0].link.kind === 'heading') items = [{ text: items[0].text, link: { kind: 'text' } }];
       readings.push({ entry: index, span: spanOf(segment.trace), items, follows, scope: scopeNow() });
     });
     // 這一項切成好幾段、全部都沒讀懂：是一句話或舊標題（`溶解, 擴散`），併回一個，範圍是那一項。只在同一項裡併。
