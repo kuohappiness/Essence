@@ -36,7 +36,7 @@ function useEscape(open: boolean, close: () => void): { trigger: React.RefObject
 export function QuizEntryRow({ row, state, start, openNote, notify }: Actions & { row: QuizRowView }): React.JSX.Element {
   const [open, setOpen] = useState(false);
   const { trigger, onKey } = useEscape(open, () => { setOpen(false); });
-  const title = row.subject ? `${row.subject} ${row.name}` : row.name;
+  const { title } = row;
   const practice = <button type="button" className="ec-sb-btn" disabled={row.problem !== null || row.count === 0} onClick={() => { const ref = row.refs[0]; start({ ...ref, since: Date.now() }); }}><Icon type="play" size={14} /><span>全部卡 {row.count}</span></button>;
   const line = <i className="ec-sb-bar" aria-hidden="true" />;
   const cancel = (): void => {

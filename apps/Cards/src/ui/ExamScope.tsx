@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { checkDates, examFailure, examForm, formChange, normalDate, ORDER_WORD, toggleRow } from '../review/index.ts';
+import { checkDates, examFailure, examForm, formChange, normalDate, ORDER_WORD, subjectLabel, toggleRow } from '../review/index.ts';
 import type { ExamForm, ScopeRow } from '../review/index.ts';
 import type { ScopeCheck } from '../state/index.ts';
 import { Icon } from './entry-icon.tsx';
@@ -106,7 +106,7 @@ function Editor(props: EditorProps): React.JSX.Element {
         return <div key={term.term} className="ec-tr-group">
           <button type="button" className={'ec-tr-sem' + (open ? ' is-open' : '')} aria-expanded={open} onClick={() => { setClosedTerms({ ...closedTerms, [term.term]: open }); }}><span>{term.term}</span><Icon type="next" size={16} /></button>
           {open && term.subjects.map(subject => <section key={subject.subject}>
-            <div className="ec-tr-sh"><h2 className="ec-tr-subject">{subject.subject}</h2></div>
+            <div className="ec-tr-sh"><h2 className="ec-tr-subject">{subjectLabel(subject.subject, [term.term])}</h2></div>
             {subject.rows.map(row => <Row key={row.key} row={row} on={checked.has(row.key)} set={on => { props.setChecked(toggleRow(checked, row, on)); }} />)}
           </section>)}
         </div>;

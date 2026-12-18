@@ -8,7 +8,7 @@ export interface RuleFile { path: string; name: string; version: string; marker:
 /** 製卡畫面列的一科（§0 的表）。subject 是卡組屬性 `科目` 的值；一般知識不是學業卡組，是 null（syntax §2-1）。 */
 export interface RuleSubject {
   key: string;
-  /** 下拉選單的字。 */
+  /** 下拉選單的字：學段＋科目（Kuo 2026-12-18）；送出的規則照 files，和這個字無關。 */
   label: string;
   subject: string | null;
   /** 照 R3 交三段（`<<<全貌>>>`、`<<<架構>>>`、`<<<卡組>>>`）。 */
@@ -57,16 +57,16 @@ const COMMON: RuleFile = { path: 'apps/Cards/docs/card-rules/common.md', name: '
 
 export const RULE_SUBJECTS: readonly RuleSubject[] = [
   // 國語、自然換三層（D-265，tasks/chinese-science-three-layer-plugin.md）：加深照舊送 R3＋現行（D-228 第 3 點）。
-  { key: 'chinese', label: '國語（國小）', subject: '國語', r3: true, supplement: true, pick: true, core: true,
+  { key: 'chinese', label: '國小國語', subject: '國語', r3: true, supplement: true, pick: true, core: true,
     files: [...CORE, { path: 'apps/Cards/docs/card-rules/elementary-chinese-v1.md', name: '國小國語', version: 'v1.0', marker: true }],
     deepen: [...R3, { path: 'apps/Cards/docs/card-rules/elementary-chinese.md', name: '國小國語', version: 'v0.12', marker: true }] },
   // 英文換三層（D-263，tasks/english-three-layer-plugin.md §1）：加深照舊送通用＋英文 v0.18（D-228 第 3 點）。
-  { key: 'english', label: '英文（國中）', subject: '英文', r3: true, supplement: false, pick: true, core: true,
+  { key: 'english', label: '國中英文', subject: '英文', r3: true, supplement: false, pick: true, core: true,
     files: [...CORE, { path: 'apps/Cards/docs/card-rules/english-v1.md', name: '英文', version: 'v1.1', marker: true }],
     deepen: [COMMON, { path: 'apps/Cards/docs/card-rules/english.md', name: '英文', version: 'v0.18', marker: true }], deepenR3: false },
-  { key: 'science', label: '自然', subject: '自然', r3: true, supplement: true, pick: false, core: true,
+  { key: 'science', label: '國中自然', subject: '自然', r3: true, supplement: true, pick: false, core: true,
     files: [...CORE, { path: 'apps/Cards/docs/card-rules/science-v1.md', name: '國中自然', version: 'v1.0', marker: true }], deepen: R3 },
-  { key: 'social', label: '社會（國小）', subject: '社會', r3: true, supplement: true, pick: false, core: true,
+  { key: 'social', label: '國小社會', subject: '社會', r3: true, supplement: true, pick: false, core: true,
     files: [...CORE, { path: 'apps/Cards/docs/card-rules/elementary-social.md', name: '國小社會', version: 'v1.0', marker: true }],
     deepen: [...R3, { path: 'apps/Cards/docs/card-rules/elementary-social-v0.9.md', name: '國小社會', version: 'v0.9', marker: true }] },
   // 不是學業的卡組：選單叫「其他」、排最後（使用者 2026-11-24）；規則檔仍是一般知識。

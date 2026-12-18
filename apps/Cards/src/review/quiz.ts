@@ -1,4 +1,5 @@
 import { readDate, scopeDate, scopeDay } from '../core/catalog/index.ts';
+import { subjectLabel, subjectLabels } from '../core/deck/index.ts';
 import type { QuizProblem, QuizRef, QuizResult, QuizRow, State } from '../state/index.ts';
 import { checkDates, normalDate } from './exam-form.ts';
 
@@ -19,6 +20,8 @@ export const COPIES_NOTE = '兩份看不出哪一份是改過的，請留下對�
 export interface QuizRowView extends QuizRow {
   /** 今天小考、明天小考、`11/7 小考`（和段考的「今天考試」同樣是哪天＋考什麼）；沒有讀得懂的日期是 null。 */
   when: string | null;
+  /** 列上的標題：照學段的科目名稱接單元名（國中英文 L3）；沒有科目的只有單元名。 */
+  title: string;
   /** 待修正的字；正常的是 null。 */
   word: string | null;
   repair: string | null;
@@ -36,8 +39,17 @@ function when(date: string, day: number): string {
 export function quizViews(state: State | null): QuizRowView[] {
   if (!state) return [];
   const { day } = state.exam();
+  const byDecks = subjectLabels(state.decks());
+  const units = new Map((state.examCatalog()?.terms ?? []).flatMap(term => term.subjects.flatMap(subject => subject.units.map(unit => [unit.key, term.term] as const))));
+  const decks = new Map(state.decks().map(entry => [entry.path, entry.deck.props.term]));
+  // 科目名稱照這次小考對到的單元或卡組的年級學期；對不到的照同一科所有卡組。
+  const name = (row: QuizRow): string => {
+    const terms = row.refs.map(ref => 'unit' in ref ? units.get(ref.unit) ?? null : decks.get(ref.deck) ?? null).filter(term => term !== null);
+    return terms.length ? subjectLabel(row.subject, terms) : byDecks(row.subject);
+  };
   return state.quizzes().map(row => ({
     ...row,
+    title: row.subject ? `${name(row)} ${row.name}` : row.name,
     when: row.date === null ? null : when(row.date, day),
     word: row.problem === null ? null : WORDS[row.problem],
     repair: row.problem === 'missing' || row.problem === 'several' ? LINK_REPAIR : null,

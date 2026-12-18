@@ -1,4 +1,4 @@
-import { codeKey, termKey, termRank, tidy } from '../deck/index.ts';
+import { codeKey, subjectLabel, termKey, termRank, tidy } from '../deck/index.ts';
 import type { Catalog, CatalogIndex, UnitView } from './index.ts';
 import { compareCode, compareTerm } from './order.ts';
 import { covers, scopeDay, scopeWritable, subjectOf, termOf, unitInScope } from './scope.ts';
@@ -89,21 +89,23 @@ function countOf(lines: readonly UnitLine[], units: readonly UnitView[]): number
 }
 
 /** 一科一行（§7）：規則固定，不看螢幕寬度。 */
-export function scopeLabels(file: Lines, catalog: Catalog): { subject: string; label: string }[] {
+export function scopeLabels(file: Lines, catalog: Catalog): { subject: string; name: string; label: string }[] {
   const everyUnit = allUnits(catalog);
   const wholeTerms = new Set(unitLines(file).map(line => termOf(line.term)));
   return bySubject(file).map(({ subject, lines }) => {
     const terms = termsOf(lines);
+    // 畫面上的科目名稱照這一科範圍寫的年級學期加學段（國中自然），同一個 vault 有國小、國中的同一科也分得開。
+    const name = subjectLabel(subject, terms);
     const units = everyUnit.filter(unit => unit.subject !== null && subjectOf(unit.subject) === subjectOf(subject));
     const count = countOf(lines, units);
     if (terms.length === 1) {
       const segments = segmentsOf(lines, units.filter(unit => sameBook(unit, lines[0].term, subject)));
-      if (segments.length <= 3) return { subject, label: (wholeTerms.size > 1 ? terms[0] + ' ' : '') + segments.join('、') };
-      return { subject, label: `${terms[0]}，共 ${String(count)} 個單元` };
+      if (segments.length <= 3) return { subject, name, label: (wholeTerms.size > 1 ? terms[0] + ' ' : '') + segments.join('、') };
+      return { subject, name, label: `${terms[0]}，共 ${String(count)} 個單元` };
     }
     const ranks = terms.map(term => termRank(term));
     const connected = ranks.every((rank, at) => rank !== null && (at === 0 || rank === (ranks[at - 1] ?? NaN) + 1));
-    return { subject, label: `${connected ? `${terms[0]}～${terms[terms.length - 1]}` : terms.join('、')}，共 ${String(count)} 個單元` };
+    return { subject, name, label: `${connected ? `${terms[0]}～${terms[terms.length - 1]}` : terms.join('、')}，共 ${String(count)} 個單元` };
   });
 }
 
