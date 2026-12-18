@@ -89,10 +89,11 @@ const MASKED = new RegExp(`[\uE000\uE001]|${LINK.source}`, 'g');
 const mask = (text: string, tokens: string[]): string => text.replace(MASKED, match => { if (match.length === 1) return ''; tokens.push(match); return `\uE000${tokens.length - 1}\uE001`; });
 
 /**
- * 出處切項：頓號；`課外：` 前面的空白或分隔符號也切，`p.44 課外：…`、`p.44，課外：…` 的課外自成一項（tasks/ai-cards-deepen.md §6）。
- * 課外那一項到下一個頓號為止。連結裡的字先藏起來再切。
+ * 出處切項：頓號；`課外：`、`先備：` 前面的空白或分隔符號也切，`p.44 課外：…`、`p.44，課外：…` 的課外自成一項（tasks/ai-cards-deepen.md §6）；
+ * 先備也一樣（syntax §2-5 各種分隔符號都一樣；2026-12-18 國二上自然 5-4 的 `圖 5-29；先備：…` 被讀成標題、啟用說看不懂）。
+ * 課外、先備那一項到下一個頓號為止。連結裡的字先藏起來再切。
  */
-const ITEM_SPLIT = /[、﹑]|[\s,，﹐;；﹔/／]+(?=課外\s*[：:])/g;
+const ITEM_SPLIT = /[、﹑]|[\s,，﹐;；﹔/／]+(?=(?:課外|先備)\s*[：:])/g;
 /** 一項只寫 `[AI 補充]`（全形、半形括號，空格可有可無）。 */
 const AI_ONLY = /^\s*[\[［]\s*AI\s*補充\s*[\]］]\s*$/i;
 /** 這一段是不是只寫 `[AI 補充]`（只顯示的字，syntax §2-5）。 */

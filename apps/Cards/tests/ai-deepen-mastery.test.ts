@@ -95,6 +95,8 @@ void test('檢查：課外：要寫來源；和卡組同一種切法', () => {
   assert.deepEqual(codes('p.44 課外：高中課本'), []);
   for (const empty of ['課外：', '課外：；', '課外  ：']) assert.ok(codes(empty).includes('source-outside-empty'), empty);
   assert.ok(codes('p.44、、課外：高中課本').includes('source-empty'));
+  // 先備前面是分號：貼上檢查和啟用一樣讀成一項先備，都不提示（2026-12-18 國二上自然 5-4）。
+  assert.deepEqual(codes('p.44；先備：國二上 5-2 陸地的比熱比海水小'), []);
 });
 
 const deck = (path: string, text: string): CatalogDeck => ({ path, deck: parseDeck(text) });

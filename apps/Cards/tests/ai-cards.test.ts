@@ -176,6 +176,9 @@ void test('§4 分段：R3 三段齊全、少一段、卡組段空白、標記�
   const messages = (reply: string, key = 'science', over: Partial<CardForm> = {}) => inspectReply(reply, form({ subject: key, ...over }), subject(key), [], nobody).errors.map(each => `${String(each.line)} ${each.message}`);
   assert.match(messages(R3_REPLY.replace('<<<架構>>>\n', ''))[0], /^0 少了 <<<架構>>> 那一段/);
   assert.match(messages('<<<全貌>>>\n<<<架構>>>\n<<<卡組>>>\n\n<<<完>>>\n')[0], /^3 <<<卡組>>> 這一段是空的/);
+  // 三段的回覆外框只少結尾那一行（2026-12-18 國二上自然 5-1）：只說沒複製完整，不報三段都少了；整份收好就照常讀。
+  assert.deepEqual(messages('````markdown\n' + R3_REPLY), ['1 回覆開頭有 ```` 的框，結尾那一行沒有複製到：請把回覆完整複製（到最後一行 ```` 為止）再貼一次']);
+  assert.deepEqual(messages('````markdown\n' + R3_REPLY + '\n````\n'), []);
   assert.match(messages(R3_REPLY.replace('<<<架構>>>', '<<<架構段>>>')).join('\n'), /5 認不得的標記 <<<架構段>>>/);
   assert.match(messages('好的，以下是：\n' + R3_REPLY)[0], /^1 第一個標記前面有其他文字/);
   assert.match(messages('好的，以下是卡組：\n\n## 2\n\n- 能說出一\n    - 一？ :: 一\n<<<完>>>', 'english', { unit: 'L3' })[0], /^1 第一行「好的，以下是卡組：」不是卡組的內容/);
@@ -486,6 +489,10 @@ void test('§4 <<<完>>> 後面的圍欄與引用標記（真人測試 2026-11-0
   assert.deepEqual([whole.errors, whole.ended, whole.normalized.lines[0]], [[], true, '國二上英文 L3 單字']);
   // 結尾符號和開頭配不起來（比較短）：開頭的圍欄留著，照舊擋第一行。
   assert.match(errorsOf('````markdown\n' + ENGLISH + '\n```[cite: 1]\n')[0], /^1 第一行「````markdown」不是卡組的內容/);
+  // 外框只少複製結尾那一行（2026-12-18 國二上自然 5-1）：照樣擋下，只說這一件，不報三段都少了。
+  for (const mark of ['````', '~~~']) {
+    assert.deepEqual(errorsOf(`${mark}markdown\n` + ENGLISH + '\n'), [`1 回覆開頭有 ${mark} 的框，結尾那一行沒有複製到：請把回覆完整複製（到最後一行 ${mark} 為止）再貼一次`]);
+  }
   // 引用標記以外還有字：照舊擋，寫出那一行。
   const talk = inspectEnglish(ENGLISH + '\n希望這些卡片有幫助 [cite: 1]\n');
   assert.deepEqual(talk.errors.map(each => [each.line, each.quote, each.message.split('：')[0]]), [[17, '希望這些卡片有幫助 [cite: 1]', '<<<完>>> 後面還有文字']]);
