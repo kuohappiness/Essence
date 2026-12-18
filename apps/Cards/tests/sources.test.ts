@@ -520,4 +520,6 @@ void test('分號後面的先備只顯示、不算疑似漏掉，前後承接照
   assert.ok(items.every(item => !item.missed && !item.problem));
   // 先備前面是空白：和 0.7.0 一樣算進前面那一段（單元、頁碼不變），後面的編號照樣承接。
   assert.deepEqual(links('國二上 1-3 先備：比例、1-8'), [u13(heading('先備:比例')), unit('國二上', '1-8')]);
+  // 有意的改變：以前整項併成一個標題，現在先備那一段拆出來只顯示，前面那段照樣當標題（不算單元，考試範圍不變）。
+  assert.deepEqual(links('溶解；先備：A'), [heading('溶解'), { kind: 'text' }]);
 });
