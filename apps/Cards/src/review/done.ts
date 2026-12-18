@@ -68,7 +68,8 @@ export function firstTry(reviews: readonly ReviewEntry[], since: number, own: re
   return { right, total: first.size };
 }
 
-export const subjectName = (subject: string | null): string => subject ?? '其他';
+/** 沒給名稱表時的科目名稱：原字，不是學業的是「其他」。畫面照學段的名稱由呼叫的一方給（subjectLabels）。 */
+const subjectName = (subject: string | null): string => subject ?? '其他';
 
 const statsText = ({ count, minutes }: { count: number; minutes: number }): string =>
   `今天複習了 ${String(count)} 張・${minutes < 1 ? '不到 1 分鐘' : '約 ' + String(minutes) + ' 分鐘'}`;
@@ -80,7 +81,7 @@ function scopeTitle(pick: StudyPick): string | null {
   return 'targets' in pick ? '這一輪完成了！' : null;
 }
 
-export function doneView(pick: StudyPick, progress: Progress, stats: { count: number; minutes: number }, tried: { right: number; total: number } | null = null): DoneView {
+export function doneView(pick: StudyPick, progress: Progress, stats: { count: number; minutes: number }, tried: { right: number; total: number } | null = null, name: (subject: string | null) => string = subjectName): DoneView {
   if ('more' in pick) return { title: '又多複習了一些', detail: statsText(stats), buttons: [{ kind: 'close', label: '結束複習' }] };
   const scoped = scopeTitle(pick);
   if (scoped) return { title: scoped, ...(tried ? { score: `這輪第一次就答對 ${String(tried.right)}／${String(tried.total)}` } : {}), detail: statsText(stats), buttons: [{ kind: 'close', label: '結束複習' }] };
@@ -89,9 +90,9 @@ export function doneView(pick: StudyPick, progress: Progress, stats: { count: nu
     return { title: '今天的份完成了！', detail: statsText(stats), buttons: [{ kind: 'more', label: '再複習一些', pick: { more: true } }, { kind: 'close', label: '結束複習' }] };
   }
   const subject = 'subject' in pick ? pick.subject : null;
-  const next = subjectName(unfinished.subject);
+  const next = name(unfinished.subject);
   return {
-    title: `${subjectName(subject)}的份完成了！`,
+    title: `${name(subject)}的份完成了！`,
     detail: `還有${next} ${String(unfinished.total - unfinished.done)} 張`,
     buttons: [{ kind: 'next', label: `接著做${next}`, pick: { subject: unfinished.subject } }, { kind: 'close', label: '結束複習' }],
   };

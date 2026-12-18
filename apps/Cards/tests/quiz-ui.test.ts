@@ -649,7 +649,7 @@ void test('§4 其他日期寫 11/7 小考；好幾個照日期、科目、名�
     [FOLDER + 'k.md']: quizText('2026-11-06', link(WORDS), 'dddddd'),
   }, { screen: 'entry' });
   const order = s.rows().map(row => /^(.*?)(今天|明天|\d+\/\d+ )小考/.exec(row)?.slice(1, 3).join('|'));
-  assert.deepEqual(order, ['英文 L3 Vocabulary|今天', '英文 國二上英文 L3 單字|明天', '自然 2-1 水溶液|11/7 ', '英文 國二上英文 L3 文法|11/7 ']);
+  assert.deepEqual(order, ['國中英文 L3 Vocabulary|今天', '國中英文 國二上英文 L3 單字|明天', '國中自然 2-1 水溶液|11/7 ', '國中英文 國二上英文 L3 文法|11/7 ']);
 });
 
 void test('§4 N 是 0 不能按', async t => {

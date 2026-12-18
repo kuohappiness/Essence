@@ -613,7 +613,7 @@ void test('R10 完成畫面：一科做完還有別科 → 接著做；全部做
   let view = s.view();
   assert.equal(view.kind, 'done');
   if (view.kind !== 'done') throw Error();
-  assert.deepEqual([view.done.title, view.done.detail, view.done.buttons.map(b => b.label)], ['自然的份完成了！', '還有英文 3 張', ['接著做英文', '結束複習']]);
+  assert.deepEqual([view.done.title, view.done.detail, view.done.buttons.map(b => b.label)], ['自然的份完成了！', '還有國中英文 3 張', ['接著做國中英文', '結束複習']]);
   assert.deepEqual(view.done.buttons[0].pick, { subject: '英文' });
   s.continueWith(view.done.buttons[0].pick ?? { more: true });
   assert.equal(lt(s.view()), 'z1');
@@ -641,7 +641,7 @@ void test('R10 完成畫面跟著變：別台裝置做完英文 → 今天的份
   s.reveal(); await rateLater(h, s, 'good');
   let view = s.view();
   assert.ok(view.kind === 'done');
-  assert.deepEqual([view.done.title, view.done.detail], ['自然的份完成了！', '還有英文 3 張']);
+  assert.deepEqual([view.done.title, view.done.detail], ['自然的份完成了！', '還有國中英文 3 張']);
   const fingerprints = new Map(h.state.decks().flatMap(d => d.deck.targets.flatMap(target => target.prompts.map(p => [target.id, p.fingerprint] as const))));
   for (const id of ['z1', 'z2', 'z3']) h.append(PHONE, encodeEntry('2026-10-24T18:30:00.000+08:00', { lt: id, r: 'good', v: fingerprints.get(id) ?? '' }));
   await h.settle();

@@ -1,4 +1,5 @@
 import { readDate, scopeDate, scopeDay } from '../core/catalog/index.ts';
+import { subjectLabels } from '../core/deck/index.ts';
 import type { QuizProblem, QuizRef, QuizResult, QuizRow, State } from '../state/index.ts';
 import { checkDates, normalDate } from './exam-form.ts';
 
@@ -19,6 +20,8 @@ export const COPIES_NOTE = '兩份看不出哪一份是改過的，請留下對�
 export interface QuizRowView extends QuizRow {
   /** 今天小考、明天小考、`11/7 小考`（和段考的「今天考試」同樣是哪天＋考什麼）；沒有讀得懂的日期是 null。 */
   when: string | null;
+  /** 列上的標題：照學段的科目名稱接單元名（國中英文 L3）；沒有科目的只有單元名。 */
+  title: string;
   /** 待修正的字；正常的是 null。 */
   word: string | null;
   repair: string | null;
@@ -36,8 +39,10 @@ function when(date: string, day: number): string {
 export function quizViews(state: State | null): QuizRowView[] {
   if (!state) return [];
   const { day } = state.exam();
+  const name = subjectLabels(state.decks());
   return state.quizzes().map(row => ({
     ...row,
+    title: row.subject ? `${name(row.subject)} ${row.name}` : row.name,
     when: row.date === null ? null : when(row.date, day),
     word: row.problem === null ? null : WORDS[row.problem],
     repair: row.problem === 'missing' || row.problem === 'several' ? LINK_REPAIR : null,

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { catalogView, entryView, examRow, examSubject, quizButton, quizViews, reminderView } from '../review/index.ts';
+import { catalogView, entryView, examRow, examSubject, quizButton, quizViews, reminderView, subjectLabel } from '../review/index.ts';
 import type { DeepenActions, FolderActions } from '../review/index.ts';
 import type { Catalog, DeckStatusValue, QuizRef, State, StudyPick, UnitView } from '../state/index.ts';
 import { Icon } from './entry-icon.tsx';
@@ -117,7 +117,7 @@ function ExamRow({ state, store }: EntryProps): React.JSX.Element {
   return <button type="button" className="ec-en-row ec-sc-row" onClick={() => { store.go('scope'); }}>
     <span className="ec-sc-body">
       <span className="ec-sc-head"><span>考試範圍與日期</span>{view.status !== null && <span className="ec-sc-per">{view.status}</span>}</span>
-      {view.subjects.length > 0 && <span className="ec-sc-lines">{view.subjects.map(each => <span key={each.subject} className="ec-sc-line"><b>{each.subject}</b><span>{each.label}</span></span>)}</span>}
+      {view.subjects.length > 0 && <span className="ec-sc-lines">{view.subjects.map(each => <span key={each.subject} className="ec-sc-line"><b>{each.name}</b><span>{each.label}</span></span>)}</span>}
       {view.after !== null && <span className="ec-sc-note">{view.after}</span>}
       {view.notes.map(note => <span key={note} className="ec-sc-note is-warn">{note}</span>)}
     </span>
@@ -231,7 +231,7 @@ function Tree(props: TreeProps): React.JSX.Element {
         {header(group.key, group.label, on)}
         {on && group.subjects.map(subject => <section key={subject.subject}>
           <div className="ec-tr-sh">
-            <h2 className="ec-tr-subject">{subject.subject}</h2>
+            <h2 className="ec-tr-subject">{subjectLabel(subject.subject, [group.key])}</h2>
             <ExamSubject {...props} term={group.key} subject={subject.subject} />
           </div>
           {subject.units.map(unit => <UnitRow key={unit.key} unit={unit} {...props} />)}

@@ -1,6 +1,6 @@
 # 製卡規則｜國中自然模組 v1.0
 
-狀態：實作中｜下一步：外掛的自然製作改用（D-265 施工）；加深模組有證據之後，加深也換｜等誰：Claude
+狀態：實作中｜下一步：外掛的國中自然製作改用（D-265 施工）；加深模組有證據之後，加深也換｜等誰：Claude
 
 > 送出的字和 [next/science.md](next/science.md) 的 v0.3（main 的 commit 838d0d52）逐字相同（[D-265](../../../../docs/decisions.md#d-265-國小國語與國中自然也不再比現行直接換成三層)，[施工說明](../tasks/chinese-science-three-layer-plugin.md)）；版本的來歷與每一條的去向看那一份與[國中自然模組討論稿](<../Claude Codex Discussion/2026-11-29-science-module.md>)。製作時送標記以下、檔尾的錯題分析一段不送（切換式的區塊標記）。自然的加深照舊送 R3 四份（D-228 第 3 點）；舊的 [science.md](science.md) v0.5 外掛沒有送。
 
