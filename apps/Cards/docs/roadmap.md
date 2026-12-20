@@ -20,7 +20,7 @@ v1 開發中（2026-10-20 開始寫程式）。開工只讀這一節；還沒開
 | 製卡規則重整的比較測試 | 實作中 | 國小社會改用三層（[D-259](../../../docs/decisions.md#d-259-國小社會改用三層優化好後重做五上後半)），優化三層的社會回歸 2026-11-30 過了，外掛施工（[另一份任務說明](tasks/rule-restructure-plugin.md) §5）在 PR #183 等審查與合併；英文照 §7 維持現行，下一版照 §9 與[三層架構檢討](<Claude Codex Discussion/2026-11-25-three-layer-review.md>)測試 1 改，用[比較測試工具](tasks/rule-test-tool.md)跑 | Claude | [任務說明](tasks/rule-restructure-test.md) |
 | 使用說明書 | 討論中 | 使用者看〈自己寫卡組〉的內容；其他部分已定案，正文等 v1 的功能都合併才寫 | 使用者 | [規畫](plans/manual.md) |
 
-正式使用的兩個 vault 現在是 `0.7.0`（2026-12-16，見已完成，[清單](tasks/release-0.7.0.md)），換版時外掛做了備份；更新與相容的下一步見〈等觸發點〉。
+正式使用的兩個 vault 現在是 `0.7.1`（2026-12-20，[清單](tasks/release-0.7.1.md)），換版時外掛做了備份；更新與相容的下一步見〈等觸發點〉。
 
 第一個里程碑：W1～W6 打通「手寫卡組 → iPhone 複習 → 自評 → 排程」（D-111），2026-10-27 達成（[檢查](<Claude Codex Discussion/2026-10-27-milestone-1-review.md>)已結案）。第二個里程碑：上線前，第一次升正式版 `0.4.0`，2026-11-12 裝到正式 vault；品質檢查見〈等觸發點〉。下一個里程碑還沒定（[quality.md](../../../docs/agents/quality.md#里程碑)）。接下來照 D-111 的順序，從 [backlog 的 v1 任務](backlog.md#v1-需要做的任務)挑下一批。
 
