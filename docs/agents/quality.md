@@ -6,16 +6,16 @@
 
 | 角色 | 由誰擔任 |
 |---|---|
-| 規劃者 | Claude 的 Opus 5.5，推理等級 xhigh：任務說明、大的設計、L1 設計回顧（[D-144](../decisions.md#d-144-決策交給-opus-xhighfable-只在解不了的時候)）。重大決策點先寫討論稿和 Codex 討論；解不了才切 Fable 5.1 high。任務說明與決定先和「不做」比較（[D-153](../decisions.md#d-153-每個新決定與新任務先和不做比較)），討論稿請 Codex 專門站在「不做」那一方反駁，理由只能是優勢不明顯或代價解決不了（[D-177](../decisions.md#d-177-先問會不會明顯更好優勢明顯代價解決得了就該做)） |
-| 實作者 | Claude 的 Opus 5.5，推理等級 high（[D-131](../decisions.md#d-131-claude-實作codex-在關鍵點查核)、D-140）；例外轉出時是 Codex，任務說明照 `apps/Cards/docs/tasks/w3.md` 寫，交回照 code-quality 的「實作交回」檢查（[D-168](../decisions.md#d-168-拿掉-codex-brief請-codex-查核走-code-quality)） |
+| 規劃者 | Claude 的 Opus，推理等級 xhigh：任務說明、大的設計、L1 設計回顧（[D-144](../decisions.md#d-144-決策交給-opus-xhighfable-只在解不了的時候)）。重大決策點先寫討論稿和 Codex 討論；解不了才切 Fable high。任務說明與決定先和「不做」比較（[D-153](../decisions.md#d-153-每個新決定與新任務先和不做比較)），討論稿請 Codex 專門站在「不做」那一方反駁，理由只能是優勢不明顯或代價解決不了（[D-177](../decisions.md#d-177-先問會不會明顯更好優勢明顯代價解決得了就該做)） |
+| 實作者 | Claude 的 Opus，推理等級 high（[D-131](../decisions.md#d-131-claude-實作codex-在關鍵點查核)、D-140）；例外轉出時是 Codex，任務說明照 `apps/Cards/docs/tasks/w3.md` 寫，交回照 code-quality 的「實作交回」檢查（[D-168](../decisions.md#d-168-拿掉-codex-brief請-codex-查核走-code-quality)） |
 | 獨立審查者（L2） | Codex（Sol），由 Claude 在本機用 `node tools/codex.ts` 呼叫，每次都是新 session（[D-212](../decisions.md#d-212-claude-直接呼叫本機-codex任務開始時分本機或雲端)），不能是寫程式的那一個。第一輪與第二輪起的再審都用 Codex（`l2`，gpt-6.2-sol high，[D-267](../decisions.md#d-267-l2-審查全部改回-codex-sol-high不再用-api-金鑰)）；雲端串照下方〈[雲端串的 L2](#雲端串的-l2)〉。Codex 不能用時，由 Claude 開子代理（L3），做不到的部分明列 |
-| 整合者 | Claude 的 Opus 5.5：L1 對照、核對 L2 的發現、合併 |
+| 整合者 | Claude 的 Opus：L1 對照、核對 L2 的發現、合併 |
 
 成本：檢查不減；能交給自動檢查的就不靠人看。Claude 實作時的 L1 是自己對照規格，不算獨立審查，所以驗收條件要先寫成能用程式判斷的句子。困難的除錯照〈[卡關時的升級](#卡關時的升級)〉。
 
-推理等級：Claude 在任務開頭用一句話建議，使用者在模型選單切換（session 不能替自己改）。照規格的機械工作、改字、commit 用 medium；一般的設計討論與文件用 high；容易漏掉矛盾的工作（大範圍的一致性檢查、牽涉很多文件的改動、把結論寫成多條決定、困難的除錯）用 xhigh，做完提醒切回。測試或推薦模型時最高只到 xhigh，不用 max，結果寫成「xhigh 下的最好表現」。Claude 自己開的子代理或呼叫的 Codex 要用 xhigh、Fable 或 Astra 這類會用掉大量額度的，都先問使用者（2026-11-19）。
+推理等級：Claude 在任務開頭用一句話建議；使用者在對話裡親口同意後，由 Claude 用工具切換，沒有切換工具的地方由使用者在模型選單切（使用者 2026-12-22 同意）。照規格的機械工作、改字、commit 用 medium；一般的設計討論與文件用 high；容易漏掉矛盾的工作（大範圍的一致性檢查、牽涉很多文件的改動、把結論寫成多條決定、困難的除錯）用 xhigh，做完提醒切回。測試或推薦模型時最高只到 xhigh，不用 max，結果寫成「xhigh 下的最好表現」。Claude 自己開的子代理或呼叫的 Codex 要用 xhigh、Fable 或 Astra 這類會用掉大量額度的，都先問使用者（2026-11-19）。
 
-換模型時（[D-197](../decisions.md#d-197-同一條發現鏈到第-3-代先重整換模型時重驗依舊行為寫的規則) 第 3 點）：上表寫的是目前的版本。常用角色的模型換版、改用別的模型或推理配置時，先改上表，再挑出依舊模型或工具行為寫的規則（上表的分工與它的理由、標「試行」的規則、Obsidian 截圖的工具限制等），有小探針或代表任務能核對的才重驗，結果記在各自的試行紀錄或依據；使用者只決定有證據的修改。臨時升級求援、單次試用不算。Claude 讀到本檔時，自己的模型和上表不同，先提醒使用者。
+換模型時（[D-197](../decisions.md#d-197-同一條發現鏈到第-3-代先重整換模型時重驗依舊行為寫的規則) 第 3 點、[D-272](../decisions.md#d-272-角色表只寫模型系列名換版由-model-upgrade-提醒重驗)）：上表只寫系列名（Opus、Fable），不寫版本號，換版不用改表。使用者說「新模型」時，由 `model-upgrade` skill（在使用者的 Claude 帳號，不在這個 repo；叫不到就照本段做）挑出依舊模型或工具行為寫的規則（上表的分工與它的理由、標「試行」的規則、Obsidian 截圖的工具限制等），有小探針或代表任務能核對的才重驗，結果記在各自的試行紀錄或依據；使用者只決定有證據的修改。常用角色改用別的系列或推理配置時，先改上表，再照同樣的做法重驗。臨時升級求援、單次試用不算。Claude 讀到本檔時，自己的系列和上表不同，先提醒使用者。
 
 ### 雲端串的 L2
 
@@ -118,7 +118,7 @@ GitHub 上的 Codex 審查（[D-212](../decisions.md#d-212-claude-直接呼叫�
 
 1. **Opus xhigh**：bug 從除錯做法的第 1 步再做一次；決策寫出問題、選項與各自的代價。規劃型的對話一開始就開 xhigh，中途不切。
 2. **Codex**（`node tools/codex.ts bug <請求檔>`，Sol、xhigh，先問使用者，同意了加 `--confirmed`；決策用 `discuss`）：bug 從頭查，只給重現指令（做不出來時給症狀與出現的條件）、錯誤訊息、相關檔案與基準 commit，**不給 Claude 的假設與推論**，Codex 只回報；決策把第 1 步寫成 `docs/Claude Codex Discussion/`（外掛專用的在外掛的 `docs/` 底下）的討論稿（D-106），Codex 回應，雙方一致後交使用者確認。
-3. **Fable 5.1 high，或 Codex 的 Astra**（`node tools/codex.ts escalate`，先用 low、必要時 `--effort medium`；都先問使用者）：前兩步都解不了，或兩家不一致又說不出誰對，才用；附交接說明，寫目標、試過的做法、各自為什麼不對、目前的證據。
+3. **Fable high，或 Codex 的 Astra**（`node tools/codex.ts escalate`，先用 low、必要時 `--effort medium`；都先問使用者）：前兩步都解不了，或兩家不一致又說不出誰對，才用；附交接說明，寫目標、試過的做法、各自為什麼不對、目前的證據。
 
 換 Claude 的模型要使用者做，Codex 那一步由 Claude 呼叫；每升一級都先跟使用者說一聲。找到根因後，回到除錯做法的第 5 步，由 Opus 修；決策定了就寫成 D-ID 或任務說明。
 
