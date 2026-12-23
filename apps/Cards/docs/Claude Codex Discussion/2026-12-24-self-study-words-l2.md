@@ -10,8 +10,8 @@
 
 - repo `kuohappiness/Essence`，分支 `claude/project-thread-1hu7l9`（PR #273）。
 - 基準：`4442ea54f6e532fb2572190871cd4bace4d261ba`（main，也是分支的共同祖先）。
-- 待審：`8e25ad18a667704116f903f7229b7ca90b96e799`（程式、測試、文件）。本檔是之後才加的，不在審查範圍。
-- 看差異：`git diff 4442ea54f6e532fb2572190871cd4bace4d261ba..8e25ad18a667704116f903f7229b7ca90b96e799 -- apps/Cards docs/decisions.md`。先看新檔 `src/core/study/self.ts`、`eligible.ts`、`shared.ts` 與 `plan.ts` 的差異，再看畫面。
+- 待審：`ff35abc482cda95cf84a1fa6744fd38b5992041f`（程式、測試、文件）。本檔不在審查範圍。
+- 看差異：`git diff 4442ea54f6e532fb2572190871cd4bace4d261ba..ff35abc482cda95cf84a1fa6744fd38b5992041f -- apps/Cards docs/decisions.md`。先看新檔 `src/core/study/self.ts`、`eligible.ts`、`shared.ts` 與 `plan.ts` 的差異，再看畫面。
 
 ### 規格與優先順序
 
@@ -35,6 +35,8 @@
 - 完整檢查：`cd apps/Cards && npm ci && npm run check`。實作者在 Linux 跑過，224 個測試檔全部通過；commit hook 與 CI 另外跑過。照 `quality.md`，你在沙箱只跑和發現有關的測試，環境造成的固定失敗逐項列出、說明原因；跑的時候一次等到結束，不要短間隔查進度。
 - 新的測試：`tests/self-study.test.ts`（規則）、`tests/self-study-session.test.ts`（一批接上真的 state）、`tests/entry-ui.test.ts` 最後六個（首頁與目錄）、`tests/ai-deepen-flow.test.ts` 最後一個。改寫的：`tests/english-inflection-plan.test.ts`。英文卡要先會過一次才進今天的份，所以好幾個舊測試的資料改用 `tests/helpers/learned.ts` 補一筆 10-08 的作答；請確認這樣改沒有把原本要測的性質弄丟。
 - 速度：`npm run bench` 三年份紀錄 `planToday` 中位數 130 ms（改之前 121 ms，差異在量測的波動內）；另外量 2,000 個目標全部是單字時，`planToday` 154 ms、首頁的數字 7 ms、背單字答一張 27 ms（同一組資料的全部卡 18 ms）。
+- 實作者自己跑過的探針：① 隨機 400 組沒有要自己背的卡組（五科、暫停、濾網、每日上限、考試範圍），新舊 `planToday` 的今天的份與放不下的逐筆相同；② 隨機的英文與國語卡組加任意紀錄，一直背到沒有剩，每一批都讓剩的數字變少，之後每個目標不是排得到就是退場（縮小成 `tests/self-study.test.ts` 最後一個測試）。
+- 加深用的 `english.md` 升到 v0.19，只改〈變化〉「開始」那一行；`tests/ai-rules-core.test.ts` 的四個雜湊跟著更新，把那一行與版號換回去就是原來的雜湊。
 - 沒跑的：iPhone 與 Obsidian 實機、正式 vault 的 `compare-versions`（發版時跑，今天的份會照這次的規則不同）。
 
 ### 實作者自己選的做法（請先看這些）
