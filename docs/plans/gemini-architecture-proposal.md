@@ -1,8 +1,10 @@
 # Essence｜全專案優化建議書（Gemini 建議與定案）
 
-狀態：實作中｜下一步：照〈接下來〉的順序，四件各自一串，開工前先和使用者確認範圍｜等誰：Claude
+狀態：已結案｜完成：已被〈製卡規則與學習閉環優化計畫〉取代，〈接下來〉的四件搬到它的〈十二〉；這裡留著查過程，不再更新｜等誰：—
 
-[文件存放規則](README.md)｜[路線圖](../roadmap.md#現在在哪裡)｜[Claude 的提案書](claude-architecture-proposal.md)（2026-12-23，討論中；談定前這一頁的〈接下來〉照舊）
+[文件存放規則](README.md)｜[路線圖](../roadmap.md#現在在哪裡)｜[Claude 的提案書](claude-architecture-proposal.md)
+
+→ [製卡規則與學習閉環優化計畫](card-rules-and-learning-optimization.md)（2026-12-23）
 
 來自：使用者 2026-12-22 請 Gemini（neon xhigh）針對全專案寫的〈Essence 專案架構升級與精簡改造建議書〉，目標是「讓整個專案在各方面都能大幅度的優化，而不是補丁式的修補問題」。Claude 逐項查核 repo 後和 Gemini 來回三輪，再用 Phase 0A 實測核心假設。建議書原文、雙方每一輪的回覆與停損報告在專案資料夾，不進 repo；實驗的設計與數字在 [Phase 0A 討論稿](<../../apps/Cards/docs/Claude Codex Discussion/2026-12-22-gemini-architecture-phase0a.md>)。
 

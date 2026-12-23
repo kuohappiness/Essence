@@ -18,7 +18,7 @@
 - [維修與查修的準備](../../apps/Cards/docs/plans/maintenance.md)
 - [工作流程優化：點子到完成的路線](workflow.md)
 - [AI 平台接法：家長的 AI 平台直接讀寫 vault](agent-platform.md)
-- [全專案優化建議書（Gemini 建議與定案）](gemini-architecture-proposal.md)
-- [全專案優化提案書（Claude）](claude-architecture-proposal.md)
+- [製卡規則與學習閉環優化計畫](card-rules-and-learning-optimization.md)
+- 已被上一份取代：[全專案優化建議書（Gemini 建議與定案）](gemini-architecture-proposal.md)、[全專案優化提案書（Claude）](claude-architecture-proposal.md)
 
 Capture、Mindboard 的待做與待決已搬到各自的 `docs/backlog.md`（[Capture](../../apps/Capture/docs/backlog.md)、[Mindboard](../../apps/Mindboard/docs/backlog.md)，[D-208](../decisions.md#d-208-三個外掛在同一個-repo-開發每個外掛有自己的資料夾)）。
