@@ -99,6 +99,7 @@
 | `review/session.ts`、`review/done.ts`、`ui/Review.tsx` | 〈2-3〉第 4、5 點 |
 | `obsidian/deepen.ts` | 〈2-6〉 |
 | `docs/syntax.md`、`docs/product.md`、`docs/question-types.md` | 描述舊規則的句子；筆記寫法不變 |
+| `docs/card-rules/english.md`、`core/ai/rules.ts` | 〈變化〉「開始」那一點（送給 AI 的字，升 v0.19）；出題的規則不變 |
 
 ## 5. 順序
 

@@ -319,3 +319,44 @@ void test('退場的英翻中：顏色跟著中翻英，不會一直是到期；
   assert.equal(to, 'goz0000');
   assert.equal(masteryOf([to], input.history.reviews).get('goz0000'), 'stable');
 });
+
+// ── 沒有一張卡掉在中間 ──
+
+void test('任意的卡組與紀錄：每一批都讓剩的數字變少，背完之後每個目標不是排得到就是退場', () => {
+  let seed = 7;
+  const random = (): number => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+  const pick = <T>(list: readonly T[]): T => list[Math.floor(random() * list.length)];
+  for (let round = 0; round < 60; round++) {
+    const ids: string[] = [];
+    const id = (): string => { ids.push(`r${String(round)}t${String(ids.length)}`); return ids[ids.length - 1]; };
+    const maybe = (chance: number, text: () => string): string => random() < chance ? text() : '';
+    const english = (): string => ['go', 'eat', 'light（輕的）', 'light（燈）', 'light', 'take care of'].map(word => maybe(0.7, () => {
+      const bare = word.replace(/（.*/, '');
+      return maybe(0.9, () => `- ${word} 英翻中 ^${id()}\n    - ${bare} :: 意思\n`) + maybe(0.7, () => `- ${word} 中翻英 ^${id()}\n    - 意思 ＿＿ :: ${bare}\n`)
+        + maybe(0.4, () => `- ${pick([word, bare])} 過去式 ^${id()}\n    - （過去式） ＿＿ :: ${bare}ed\n`);
+    })).join('');
+    const phrases = (): string => ['銳', '攀（ㄆㄢ）', '崖', '一鳴驚人'].map(word => ['字形', '讀音', '字義', '辨字'].map(side => maybe(0.4, () => `- ${word} ${side} ^${id()}\n    - 問 :: 答\n`)).join('')).join('');
+    const decks = [deck('Essence Cards/a.md', '英文', english()), deck('Essence Cards/b.md', '英文', english()), ...['L1 字詞', 'L1 成語', 'L1 課文'].map(name => deck(`Essence Cards/${name}.md`, '國語', phrases()))];
+    const targets = decks.flatMap(each => each.deck.targets);
+    if (!ids.length) continue;
+    const lines = Array.from({ length: Math.floor(random() * 50) }, () => answer(pick(ids), pick(['miss', 'near', 'good', 'good', 'easy']), 1 + random() * 60, random() < 0.1 ? { src: pick(['mistake', 'check']) } : {}));
+    let now = NOW;
+    for (let remaining = left(decks, lines, { now }); remaining > 0;) {
+      const batch = selfRound(inputOf(decks, lines, { now }), decks.map(each => each.path), now);
+      assert.equal(batch.words, Math.min(10, remaining));
+      for (const lt of batch.targets) { now += 1000; lines.push(JSON.stringify({ t: stamp(now), lt, r: 'good', v: '12345678' })); }
+      now += 1000;
+      const after = left(decks, lines, { now });
+      assert.equal(after, remaining - batch.words, `第 ${String(round)} 組`);
+      remaining = after;
+    }
+    const later = { now: now + 3000 * DAY, settings: { capMinutes: 1e6, retention: 0.8, filter: [] } };
+    const shown = new Set(share(decks, lines, later)), retired = retiredTo(inputOf(decks, lines, later));
+    for (const target of targets) {
+      const lt = target.id ?? '';
+      // 同一個字兩個方向同一天到期只留一個（D-069）。
+      const other = targets.some(each => target.direction !== null && each.pairKey === target.pairKey && each.direction !== target.direction && shown.has(each.id ?? ''));
+      assert.notEqual(shown.has(lt), retired.has(lt) || other && !shown.has(lt), `第 ${String(round)} 組：${target.name}`);
+    }
+  }
+});

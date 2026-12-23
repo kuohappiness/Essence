@@ -31,7 +31,7 @@ void test('english-three-layer-plugin §1 英文製作送的三份規則：核�
     ['英文', 'v1.1', 13259, 'bbd2b3b1b3717219bb926681a4905ac7718ea0ff3b841a5830f4fb9f155503e0'],
   ]);
   assert.ok(!rules.english[2].text.includes('以下只在'), '加深與錯題分析兩段不送');
-  assert.deepEqual(rules['english/加深'].map(rule => `${rule.name} ${rule.version}`), ['通用 v0.16', '英文 v0.18']);
+  assert.deepEqual(rules['english/加深'].map(rule => `${rule.name} ${rule.version}`), ['通用 v0.16', '英文 v0.19']);
   const english = RULE_SUBJECTS.find(each => each.key === 'english')!;
   assert.deepEqual([english.r3, english.core, deepenSubjectOf(english).r3], [true, true, false]);
 });
@@ -63,15 +63,16 @@ void test('english-three-layer-plugin §4 第 4 點 英文的任務段照 next/R
 });
 
 // 施工前的提示雜湊：make 是 null 的（社會的製作、英文的製作，english-three-layer-plugin §1；國語、自然的製作，D-265）這次本來就要變。
+// 英文的加深 2026-12-24 跟著 english.md v0.19 更新：只差〈變化〉「開始」那一行與版號（D-273），換回那一行就是原來的雜湊。
 const BEFORE = new Map<string, { make: string | null; deepen: string }>([
   ['chinese pick=true ex=0', { make: null, deepen: '80128623b95212bb8e79efdda78d0f64bd46ba4d9c5f9af73c32ae72fce94d45' }],
   ['chinese pick=true ex=2', { make: null, deepen: '80128623b95212bb8e79efdda78d0f64bd46ba4d9c5f9af73c32ae72fce94d45' }],
   ['chinese pick=false ex=0', { make: null, deepen: 'c6affd8a7f95cb097739efb37c61c7241edced4c8ea82a90eab927b9365a0a92' }],
   ['chinese pick=false ex=2', { make: null, deepen: 'c6affd8a7f95cb097739efb37c61c7241edced4c8ea82a90eab927b9365a0a92' }],
-  ['english pick=true ex=0', { make: null, deepen: 'b70c99dd10fbb36241d9ebdf2483a14bae2cd8e8f4618cee382d0ad00abc45d1' }],
-  ['english pick=true ex=2', { make: null, deepen: 'b70c99dd10fbb36241d9ebdf2483a14bae2cd8e8f4618cee382d0ad00abc45d1' }],
-  ['english pick=false ex=0', { make: null, deepen: '977a73b3859fbea9b1119a8d39a0bc6032a14f5c36c779951ed4fe011060c020' }],
-  ['english pick=false ex=2', { make: null, deepen: '977a73b3859fbea9b1119a8d39a0bc6032a14f5c36c779951ed4fe011060c020' }],
+  ['english pick=true ex=0', { make: null, deepen: '1983756df006950b97b9b717341abf8687dc263eab04aafb4cb056609193179a' }],
+  ['english pick=true ex=2', { make: null, deepen: '1983756df006950b97b9b717341abf8687dc263eab04aafb4cb056609193179a' }],
+  ['english pick=false ex=0', { make: null, deepen: '8adfcb4a2311716fc61fcc761059f7c6c6e635da09b96bbc4ef55808645bd19e' }],
+  ['english pick=false ex=2', { make: null, deepen: '8adfcb4a2311716fc61fcc761059f7c6c6e635da09b96bbc4ef55808645bd19e' }],
   ['science pick=true ex=0', { make: null, deepen: 'aab44cb0da12988c60a5804e1f3202c04f96a200e8ae4e747f9796e07eaea570' }],
   ['science pick=true ex=2', { make: null, deepen: 'aab44cb0da12988c60a5804e1f3202c04f96a200e8ae4e747f9796e07eaea570' }],
   ['science pick=false ex=0', { make: null, deepen: '42c913bd48c9417956822f11970f39d1413910ca675b296f394ac87a144396e3' }],
