@@ -321,9 +321,7 @@ void test('第 3 項三份同一個 ID，家長選第二份：只有那一行換
   assert.equal(h.texts.get(P), editor.value);
   assert.equal(h.texts.get(Q), OTHER);
   assert.deepEqual(h.state.conflicts(), [{ id: ID, targets: [{ path: P, line: 0, name: 'borrow 英翻中' }, { path: P, line: 4, name: 'third 英翻中' }] }]);
-  assert.ok(!h.share().includes(ID));
-  assert.ok(h.share().includes('aaaaaa'), '新加的那一個用新 ID 出題');
-  assert.deepEqual(h.state.today().share.filter(item => item.lt === 'aaaaaa').map(item => item.lane), ['new'], '從頭複習');
+  assert.deepEqual(h.state.deckTargets(P), ['aaaaaa'], '新加的那一個用新 ID 出題，還衝突的兩個不出');
   assert.equal(h.state.canAnswer('aaaaaa'), true);
   assert.deepEqual(duplicateIssues(h, P).map(issue => issue.line), [0, 4]);
   assert.equal(duplicateIssues(h, P)[0], firstIssue, '只有 others 變了：同一個物件');

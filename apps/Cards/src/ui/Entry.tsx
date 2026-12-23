@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { catalogView, entryView, examRow, examSubject, quizButton, quizViews, reminderView, subjectLabel } from '../review/index.ts';
-import type { DeepenActions, FolderActions } from '../review/index.ts';
+import { catalogView, entryView, examRow, examSubject, quizButton, quizViews, reminderView, selfRows, subjectLabel } from '../review/index.ts';
+import type { DeepenActions, FolderActions, SelfRowView } from '../review/index.ts';
 import type { Catalog, DeckStatusValue, QuizRef, State, StudyPick, UnitView } from '../state/index.ts';
 import { Icon } from './entry-icon.tsx';
 import { ExamScope } from './ExamScope.tsx';
@@ -89,16 +89,21 @@ function Home(props: EntryProps): React.JSX.Element {
       {view.kind === 'loading' && <p className="ec-en-none">正在讀取卡組…</p>}
       {ready && (quizzes.length > 0 || view.rows.length > 0) && <div className="ec-sb-list">
         {quizzes.map(row => <QuizEntryRow key={row.key} row={row} {...props} />)}
-        {view.rows.map(row => <div key={row.name} className={'ec-sb' + (row.finished ? ' is-done' : '')}>
-          <span className="ec-sb-left">
-            <span className="ec-en-l1"><span className="ec-en-name">{row.name}</span><span className="ec-en-n">{row.done}/{row.total}</span></span>
-            {row.countdown === 'today' && <span className="ec-sb-ex">今天考試</span>}
-            {typeof row.countdown === 'number' && <span className="ec-sb-ex">距離考試：<b>{row.countdown}</b> 天</span>}
-          </span>
-          {row.finished
-            ? <button type="button" className="ec-sb-btn" disabled>完成</button>
-            : <button type="button" className="ec-sb-btn" aria-label={'開始' + row.name} onClick={() => { props.start(row.pick); }}><Icon type="play" size={14} /><span>{row.minutes} 分鐘</span></button>}
-          <i className="ec-sb-bar" aria-hidden="true"><i style={{ width: String(row.total ? row.done / row.total * 100 : 0) + '%' }} /></i>
+        {view.rows.map(row => <div key={row.name} className="ec-sb-group">
+          <div className={'ec-sb' + (row.finished ? ' is-done' : '')}>
+            <span className="ec-sb-left">
+              <span className="ec-en-l1"><span className="ec-en-name">{row.name}</span>{!row.idle && <span className="ec-en-n">{row.done}/{row.total}</span>}</span>
+              {row.countdown === 'today' && <span className="ec-sb-ex">今天考試</span>}
+              {typeof row.countdown === 'number' && <span className="ec-sb-ex">距離考試：<b>{row.countdown}</b> 天</span>}
+            </span>
+            {row.idle
+              ? <span className="ec-sb-idle">今天沒有要複習的</span>
+              : row.finished
+                ? <button type="button" className="ec-sb-btn" disabled>完成</button>
+                : <button type="button" className="ec-sb-btn" aria-label={'開始' + row.name} onClick={() => { props.start(row.pick); }}><Icon type="play" size={14} /><span>{row.minutes} 分鐘</span></button>}
+            <i className="ec-sb-bar" aria-hidden="true"><i style={{ width: String(row.total ? row.done / row.total * 100 : 0) + '%' }} /></i>
+          </div>
+          {row.words && <SelfWords words={row.words} start={props.start} />}
         </div>)}
       </div>}
       {ready && !view.rows.length && <p className="ec-en-none">{NOTHING_TODAY}</p>}
@@ -108,6 +113,20 @@ function Home(props: EntryProps): React.JSX.Element {
       {props.reminders && <Reminders state={state} folders={props.folders} deepen={props.deepen} />}
     </div>
     <p className="ec-en-mark" lang="en">Essence Cards</p>
+  </>;
+}
+
+/** 還有字沒背的課（tasks/self-study-words.md §2-4）：露出一課，其他收起來。展開不記住，回首頁是收著的。 */
+function SelfWords({ words, start }: { words: { shown: SelfRowView; others: SelfRowView[]; more: string }; start: EntryProps['start'] }): React.JSX.Element {
+  const [open, setOpen] = useState(false);
+  const line = (row: SelfRowView): React.JSX.Element => <div key={row.key} className="ec-sw">
+    <span className="ec-sw-text">{row.name}：還有 <b>{row.left}</b> 個沒{row.word}</span>
+    <button type="button" className="ec-sb-btn" aria-label={row.action + '：' + row.name} onClick={() => { start({ self: row.key, since: Date.now() }); }}>{row.action}</button>
+  </div>;
+  return <>
+    {line(words.shown)}
+    {words.others.length > 0 && <button type="button" className="ec-sw-more" aria-expanded={open} onClick={() => { setOpen(!open); }}><Icon type="next" size={16} /><span>{words.more}</span></button>}
+    {open && words.others.map(line)}
   </>;
 }
 
@@ -172,6 +191,7 @@ function Directory(props: EntryProps & { version: number }): React.JSX.Element {
   const { version, store } = props;
   // 資料變了才重算：要重播紀錄算顏色。
   const catalog = useMemo(() => catalogView(props.state()), [version]);
+  const words = useMemo(() => selfRows(props.state()), [version]);
   const [mode, setMode] = useState<'today' | 'all'>('all');
   const [openUnits, setOpenUnits] = useState<ReadonlySet<string>>(new Set());
   const [terms, setTerms] = useState(() => props.terms.get());
@@ -198,7 +218,7 @@ function Directory(props: EntryProps & { version: number }): React.JSX.Element {
         {(['today', 'all'] as const).map(each => <button key={each} type="button" aria-pressed={mode === each} onClick={() => { setMode(each); }}>{each === 'today' ? '當日' : '全部'}</button>)}
       </div>
       {catalog
-        ? <Tree catalog={catalog} mode={mode} termOpen={terms} setTerm={setTerm} openUnits={openUnits} toggle={toggle} {...props} />
+        ? <Tree catalog={catalog} words={words} mode={mode} termOpen={terms} setTerm={setTerm} openUnits={openUnits} toggle={toggle} {...props} />
         : <p className="ec-en-none">正在讀取卡組…</p>}
     </div>
   </>;
@@ -206,6 +226,8 @@ function Directory(props: EntryProps & { version: number }): React.JSX.Element {
 
 interface TreeProps extends EntryProps {
   catalog: Catalog;
+  /** 還有字沒背的課，照單元的鍵。 */
+  words: ReadonlyMap<string, SelfRowView>;
   mode: 'today' | 'all';
   termOpen: TermOpen;
   setTerm: (key: string, on: boolean) => void;
@@ -264,6 +286,7 @@ function deckLabel(deck: UnitView['decks'][number], decks: UnitView['decks']): s
 
 function UnitRow(props: TreeProps & { unit: UnitView }): React.JSX.Element {
   const { unit, openUnits, toggle, start, openNote, state, notify, setDeckStatus, quizMark } = props;
+  const words = props.words.get(unit.key);
   const active = unit.status === 'active';
   const practiced = unit.decks.filter(deck => deck.status === 'active');
   // 兩篇以上啟用才有單篇的全部卡（D-189 第 3 點）：只有一篇時，單元的全部卡就是那一篇。
@@ -295,6 +318,7 @@ function UnitRow(props: TreeProps & { unit: UnitView }): React.JSX.Element {
       {open && active && <span className="ec-tr-ub">
         <button type="button" className="ec-u-btn" disabled={unit.today === 0} onClick={() => { start({ unit: unit.key }); }}><Icon type="play" size={12} />當日卡 {unit.today}</button>
         <button type="button" className="ec-u-btn" disabled={unit.targets.length === 0} onClick={() => { start({ unit: unit.key, since: Date.now() }); }}><Icon type="play" size={12} />全部卡 {unit.targets.length}</button>
+        {words && <button type="button" className="ec-u-btn" onClick={() => { start({ self: unit.key, since: Date.now() }); }}><Icon type="play" size={12} />{words.action} {words.left}</button>}
         {marks && (unit.code === null
           ? <QuizButton {...props} input={{ deck: unit.decks[0].path }} at={{ deck: unit.decks[0].path }} />
           : <QuizButton {...props} input={{ unit: { term: unit.term ?? '', subject: unit.subject ?? '', code: unit.code } }} at={{ unit: unit.key }} />)}

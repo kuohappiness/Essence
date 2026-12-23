@@ -1,7 +1,7 @@
 import type { Prompt } from '../deck/index.ts';
 import { cardGroupKey, cardOf, choiceCardOf, pickCardOf, singleCardKey, singleCardOf } from './compose.ts';
 import { dueAt, review } from './fsrs.ts';
-import { compareText, firstAtOrAfter } from './plan.ts';
+import { compareText, firstAtOrAfter } from './shared.ts';
 import { shownWith } from './shown.ts';
 import { dayOf, dayStart } from './time.ts';
 import { answeredAfter, apartOf, chooseSpaced, coupletKey, earlyPick, holdOrders, lastCard, partners, practiceNext, practiceProgress } from './practice.ts';

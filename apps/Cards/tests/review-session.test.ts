@@ -8,6 +8,7 @@ import type { Session, TypedView, View } from '../src/review/index.ts';
 import { createState } from '../src/state/index.ts';
 import type { State } from '../src/state/index.ts';
 import { createMemoryFiles, type MemoryFiles } from './helpers/memory-files.ts';
+import { learned } from './helpers/learned.ts';
 import { isObserved } from './helpers/observed.ts';
 
 // W6 §5 R5（打字三步）與 R10（一次複習）：createSession 接真的 createState（記憶體 Files、假計時器、now 由測試控制）。
@@ -30,8 +31,10 @@ const englishText = [
   '- light（輕的） 中翻英 ^z3', '    - 這個箱子很輕。This box is ＿＿. :: light',
   '',
 ].join('\n');
+/** 只要認得的字：今天的份出英翻中。 */
+const readText = '---\n科目: 英文\n---\n' + ['borrow', 'lend', 'return'].map((word, i) => `- ${word} 英翻中 ^e${String(i + 1)}\n    - ${word} :: 意思\n`).join('');
 const naturalText = '---\n科目: 自然\n單元: 2-2 水溶液\n---\n- 能說出溶質與溶劑的意思 ^a1\n    - 糖水裡，哪一個是溶質？ :: 糖是**溶質**\n- 能說明溶液的質量組成 ^a2\n    - 溶液的質量怎麼算？ :: **溶質**加**溶劑**\n';
-// 英翻中 10-10 都「太簡單」：今天不到期，中翻英才會以新卡出現（D-069）。
+// 英翻中 10-10 都「太簡單」、中翻英 10-08 都拼對過（learned）：今天到期的只有中翻英；light 有別的意思，英翻中留著、還沒到期（D-273）。
 const earlier = ['e1', 'e2', 'e3'].map((lt, i) => encodeEntry(`2026-10-10T19:0${String(i)}:00.000+08:00`, { lt, r: 'easy', v: '12345678' })).join('\n') + '\n';
 const vault = { [ENGLISH]: englishText, [NATURAL]: naturalText, [PHONE]: earlier };
 
@@ -47,7 +50,7 @@ interface Harness extends MemoryFiles {
 }
 async function setup(t: TestContext, texts: Record<string, string> = vault, start = START): Promise<Harness> {
   if (!timed.has(t)) { t.mock.timers.enable({ apis: ['setTimeout'] }); timed.add(t); }
-  const memory = createMemoryFiles(texts);
+  const memory = createMemoryFiles(learned(texts));
   const clock = { now: start };
   const state = createState({ files: memory.files, device: 'PC-test', delay: DELAY, fillIds: false, now: () => clock.now, offset: () => 480 });
   t.after(() => state.close());
@@ -524,7 +527,7 @@ void test('R10 打字卡第 1 步拼錯、第 2 步拼對後改評分兩次：�
   assert.deepEqual([raw[1].undo, raw[3].undo], [raw[0].t, raw[2].t]);
   // 增量（state 的 history）與全量（重新 mergeHistory）都只剩最後一筆有效的作答。
   const full = mergeHistory([{ path: PC, text: h.log().join('\n') + '\n' }]);
-  for (const history of [h.state.history(), full]) assert.deepEqual(history.reviews.filter(e => e.lt === 'z1').map(e => [e.t, e.r, e.typed]), [[raw[4].t, 'near', 'wrong']]);
+  for (const history of [h.state.history(), full]) assert.deepEqual(history.reviews.filter(e => e.lt === 'z1' && e.at >= START).map(e => [e.t, e.r, e.typed]), [[raw[4].t, 'near', 'wrong']]);
 });
 
 // Codex L2：原本名稱寫「第 2 步」，實際走的是 borrow 原形等於答案的第 3 步；兩個情況分開測。
@@ -737,7 +740,7 @@ void test('F4 回看時切走超過 60 秒：回看的位置與已評分的快�
 });
 
 void test('F4 英翻中切走超過 60 秒：重新開始時題目照樣自動朗讀；回看中重設的，回到目前不補播', async t => {
-  const h = await setup(t, { [ENGLISH]: englishText });
+  const h = await setup(t, { [ENGLISH]: readText });
   const s = await h.open({ subject: '英文' });
   const question = card(s.view()).autoRead;
   assert.ok(question?.length);

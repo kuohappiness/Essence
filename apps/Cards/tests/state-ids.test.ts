@@ -533,7 +533,7 @@ void test('S8 對照：紀錄一開始就讀得到時不產生問題；讀不到
 const TYPED_REASON = '中翻英的答案只能是單行英文單字或片語，好幾個答案用 | 分開；不能有換行、連結、程式碼或公式';
 const NO_ANSWER = '這一題 :: 的底下沒有答案';
 
-void test('D1 中翻英的答案寫了中文：deckStatus 列出它；存檔照樣配 ID，但新增的數不算它、今天的份沒有它；改好之後就不列', async t => {
+void test('D1 中翻英的答案寫了中文：deckStatus 列出它；存檔照樣配 ID，但新增的數不算它、可以練的沒有它；改好之後就不列', async t => {
   const typed = '- borrow 中翻英\n    - 借入 :: 借入\n- lend 中翻英\n    - 借出 :: lend\n';
   const h = await setup(t, { [P]: typed });
   const wrong = [{ line: 0, at: 1, name: 'borrow 中翻英', code: 'typed-answer-invalid', reason: TYPED_REASON }];
@@ -543,10 +543,10 @@ void test('D1 中翻英的答案寫了中文：deckStatus 列出它；存檔照�
   const filled = '- borrow 中翻英 ^aaaaaa\n    - 借入 :: 借入\n- lend 中翻英 ^aaaaab\n    - 借出 :: lend\n';
   assert.equal(editor.value, filled);
   assert.deepEqual(h.state.deckStatus(P), { missing: 0, issues: [], malformed: wrong });
-  assert.deepEqual(share(h.state), ['aaaaab']);
+  assert.deepEqual(h.state.deckTargets(P), ['aaaaab'], '寫錯的不能練');
   await h.edit(P, filled.replace('借入 :: 借入', '借入 :: borrow'));
   assert.deepEqual(h.state.deckStatus(P), { missing: 0, issues: [], malformed: [] });
-  assert.deepEqual(share(h.state).sort(), ['aaaaaa', 'aaaaab']);
+  assert.deepEqual(h.state.deckTargets(P), ['aaaaaa', 'aaaaab']);
 });
 
 void test('D1 :: 底下沒有答案、:: 左邊沒有題目：每個目標只列一次（原因用它第一個問題），照行號排；寫對的目標不列', async t => {

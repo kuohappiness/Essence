@@ -1,7 +1,8 @@
 import type { Target } from '../deck/index.ts';
 import { cardGroupKey, cardOf, choiceCardOf, pickCardOf, singleCardKey, singleCardOf } from './compose.ts';
 import { dueAt, recall, replay } from './fsrs.ts';
-import { compareText, firstAtOrAfter, retentionOf } from './plan.ts';
+import { retiredTo } from './self.ts';
+import { compareText, firstAtOrAfter, retentionOf } from './shared.ts';
 import { choosePrompt, joins, wrong } from './session.ts';
 import { shownWith } from './shown.ts';
 import { dayOf, dayStart } from './time.ts';
@@ -300,5 +301,7 @@ export function memoryColors(input: TodayInput): Map<string, MemoryColor> {
     if (wrong(memory.last) || due <= input.now) colors.set(id, 'near');
     else colors.set(id, (due - memory.last.at) / 86_400_000 > WELL_KNOWN_DAYS ? 'easy' : 'good');
   }
+  // 拼對後退場的英翻中不再排，跟著接手的中翻英，不會一直顯示到期（D-273）。
+  for (const [from, to] of retiredTo(input)) { const color = colors.get(to); if (color) colors.set(from, color); }
   return colors;
 }

@@ -124,31 +124,32 @@ void test('T4 每張卡的秒數：這一科最近 30 天的間隔中位數', ()
 });
 
 const ENGLISH = '國二上/英文/L1 Back to School.md';
-const english = (e: string[] = [], withE = true) => deckEntry(ENGLISH, { 科目: '英文' }, [
-  ...withE ? ['- borrow 英翻中 ^E', ...e.map(field => '    - ' + field), '    - borrow :: v. 借入'] : [],
-  '- borrow 中翻英 ^Z', '    - Can I ＿＿ your pen?（借） :: borrow',
+const english = (e: string[] = [], withE = true, name = 'borrow') => deckEntry(ENGLISH, { 科目: '英文' }, [
+  ...withE ? [`- ${name} 英翻中 ^E`, ...e.map(field => '    - ' + field), '    - borrow :: v. 借入'] : [],
+  `- ${name} 中翻英 ^Z`, '    - Can I ＿＿ your pen?（借） :: borrow',
 ]);
+/** 有別的意思的字：拼對之後英翻中留著（D-273），兩個方向都在今天的份裡。 */
+const kept = () => english([], true, 'borrow（借入）');
 
-void test('T5 英文的兩個方向：記得之後才出中翻英，同一天只出一個', () => {
+void test('T5 英文的兩個方向：拼對過才排，英翻中退場；有別的意思的留著，同一天只出一個（D-069、D-273）', () => {
   const plan = (rows: Row[], date: string, deck = english()) => {
     const today = planToday(input([deck], log(...rows), at(date)));
     return { share: ids(today.share), more: ids(today.more) };
   };
-  assert.deepEqual(plan([], '10-16'), { share: ['E'], more: [] });
-  assert.deepEqual(plan([[A, 'E', 'good']], '10-16'), { share: ['E'], more: [] });
-  assert.deepEqual(plan([[A, 'E', 'good']], '10-17'), { share: ['Z'], more: [] });
-  assert.deepEqual(planToday(input([english()], log([A, 'E', 'good']), at('10-17'))).share[0].lane, 'new');
-  assert.deepEqual(plan([[A, 'E', 'good'], [A, 'Z', 'easy']], '11-14'), { share: ['E'], more: [] });
-  // 英翻中到期、還不是「記得」：中翻英即使是新卡（recall 當作 0）也還不出。
-  assert.deepEqual(plan([[A, 'E', 'good']], '10-24'), { share: ['E'], more: [] });
-  // 兩個方向 recall 相同時留英翻中。
-  assert.deepEqual(plan([[A, 'E', 'good'], [A, 'Z', 'good']], '10-24'), { share: ['E'], more: [] });
-  assert.deepEqual(plan([[A, 'E', 'easy'], [A, 'Z', 'good']], '11-14'), { share: ['Z'], more: [] });
-  assert.deepEqual(plan([[A, 'E', 'good'], [A, 'Z', 'easy'], [at('11-14'), 'E', 'good']], '11-15'), { share: ['Z'], more: [] });
-  assert.deepEqual(plan([], '10-16', english(['狀態：暫停'])), { share: ['Z'], more: [] });
-  assert.deepEqual(plan([], '10-16', english([], false)), { share: ['Z'], more: [] });
+  const nothing = { share: [], more: [] };
+  assert.deepEqual(plan([], '10-16'), nothing);
+  assert.deepEqual(plan([[A, 'E', 'good']], '10-24'), nothing, '認得了、還沒拼對');
+  assert.deepEqual(plan([[A, 'E', 'good'], [A, 'Z', 'good']], '10-17'), nothing, '拼對了、還沒到期');
+  assert.deepEqual(plan([[A, 'E', 'good'], [A, 'Z', 'easy']], '11-14'), { share: ['Z'], more: [] }, '英翻中比較快忘，但已經退場');
+  assert.deepEqual(plan([[A, 'Z', 'good']], '10-24', english(['狀態：暫停'])), { share: ['Z'], more: [] });
+  assert.deepEqual(plan([[A, 'Z', 'good']], '10-24', english([], false)), { share: ['Z'], more: [] });
+  // 有別的意思的字：只留比較快忘的；recall 相同時留英翻中。
+  assert.deepEqual(plan([[A, 'E', 'good'], [A, 'Z', 'easy']], '11-14', kept()), { share: ['E'], more: [] });
+  assert.deepEqual(plan([[A, 'E', 'good'], [A, 'Z', 'good']], '10-24', kept()), { share: ['E'], more: [] });
+  assert.deepEqual(plan([[A, 'E', 'easy'], [A, 'Z', 'good']], '11-14', kept()), { share: ['Z'], more: [] });
+  assert.deepEqual(plan([[A, 'E', 'good'], [A, 'Z', 'easy'], [at('11-14'), 'E', 'good']], '11-15', kept()), { share: ['Z'], more: [] });
   // 時間上限切掉時，被比下去的方向也不進 more。
-  const cut = planToday(input([english()], log([A, 'E', 'good'], [A, 'Z', 'easy']), at('11-14'), { cap: 0 }));
+  const cut = planToday(input([kept()], log([A, 'E', 'good'], [A, 'Z', 'easy']), at('11-14'), { cap: 0 }));
   assert.deepEqual([ids(cut.share), ids(cut.more)], [[], ['E']]);
 });
 
@@ -211,13 +212,13 @@ void test('T6 範圍：當日卡只出那篇卡組，再複習一些跳過另一
   assert.deepEqual(nextCard(plan, input(decks, log(...t1Rows), at('10-24')), { subject: '英文' }), { kind: 'done' });
 
   const rows: Row[] = [[A, 'E', 'good'], [A, 'Z', 'easy']];
-  const more = planToday(input([english()], log(...rows), at('11-14'), { cap: 0 }));
-  const next = (extra: Row[]) => nextCard(more, input([english()], log(...rows, ...extra), at('11-14', '19:05:00.000')), { more: true });
+  const more = planToday(input([kept()], log(...rows), at('11-14'), { cap: 0 }));
+  const next = (extra: Row[]) => nextCard(more, input([kept()], log(...rows, ...extra), at('11-14', '19:05:00.000')), { more: true });
   const e = card(next([]));
   assert.deepEqual([e.lt, e.typed, e.isNew, e.prompt.kind === 'qa' && e.prompt.question], ['E', false, false, 'borrow']);
   assert.deepEqual(next([[at('11-14'), 'Z', 'good']]), { kind: 'done' });
   assert.equal(card(next([mistake(at('11-14'), 'Z')])).lt, 'E');
-  assert.deepEqual(nextCard(more, input([english()], log(...rows), at('11-14')), { subject: '英文' }), { kind: 'done' });
+  assert.deepEqual(nextCard(more, input([kept()], log(...rows), at('11-14')), { subject: '英文' }), { kind: 'done' });
 });
 
 void test('T7 出哪一題：基本題、答錯再出同一題、進階題輪流、改字當作沒出過', () => {
@@ -372,9 +373,9 @@ void test('T12 打字卡：去掉頭尾空白、不分大小寫、連續的空�
   assert.equal(checkTyped(prompt('z4'), ' Made His Mind Up '), true);
   assert.equal(checkTyped(prompt('z4'), 'made his mind  up'), true);
   assert.equal(checkTyped(prompt('z4'), 'decided'), false);
-  const state = input([deck], log(), at('10-24'));
+  const state = input([deck], log([A, 'z2', 'good']), at('10-24'));
   const typed = card(nextCard(planToday(state), state, { subject: '英文' }));
-  assert.deepEqual([typed.lt, typed.typed, typed.isNew], ['z2', true, true]);
+  assert.deepEqual([typed.lt, typed.typed, typed.isNew], ['z2', true, false]);
 });
 
 // D-158：從網頁或 PDF 複製的答案常帶彎引號與不換行空白；只換列出的字元，其他照舊算錯。
@@ -410,8 +411,8 @@ void test('T12 D-158 打字卡：彎的單引號當成 \'，空白字元與 Tab 
 
 void test('T13 固定性：卡組與紀錄來源的順序不影響結果，planToday 不改輸入', () => {
   const extra = deckEntry('國二上/自然/2-1 物質.md', { 科目: '自然' }, [goal('x1'), goal('x2', ['重要性：低']), goal('x3')]);
-  const decks = [natural, english(), extra];
-  const rows = [...t1Rows, [A, 'E', 'good'], [A, 'x2', 'good'], [A, 'x3', 'good']] as Row[];
+  const decks = [natural, kept(), extra];
+  const rows = [...t1Rows, [A, 'E', 'good'], [A, 'Z', 'easy'], [A, 'x2', 'good'], [A, 'x3', 'good']] as Row[];
   const lines = rows.map(row => typeof row === 'string' ? row : encodeEntry(row[0], { lt: row[1], r: row[2], v: '12345678' }));
   const sources = [
     { path: 'Essence Cards/紀錄/2026-10 Phone-a.jsonl', text: lines.filter((_, i) => i % 2).join('\n') },
@@ -460,22 +461,23 @@ void test('D-157 第 19 項重複的 ID 不參與配對：英翻中是重複的�
   const pair = (path: string, word: string, en: string, zh: string) => deckEntry(path, { 科目: '英文' }, [
     '- ' + word + ' 英翻中 ^' + en, '    - ' + word + ' :: 意思', '- ' + word + ' 中翻英 ^' + zh, '    - 意思 :: ' + word,
   ]);
-  // 英翻中在的時候，中翻英要等它「記得」才出。
-  assert.deepEqual(ids(planToday(input([pair('a.md', 'borrow', 'e', 'z')], log(), at('10-24'))).share), ['e']);
+  const spelled: Row[] = [[A, 'z', 'good'], [A, 'z2', 'good']];
+  // 英翻中在的時候，認得了、還沒拼對，兩個都還不排。
+  assert.deepEqual(ids(planToday(input([pair('a.md', 'borrow', 'e', 'z')], log([A, 'e', 'good']), at('10-24'))).share), []);
   // b.md 的 e 是複製來的副本：e 兩邊都不出，兩篇的中翻英都照「英翻中不在」排；另一邊的作答也不影響。
   for (const word of ['borrow', 'lend']) {
     const decks = [pair('a.md', 'borrow', 'e', 'z'), pair('b.md', word, 'e', 'z2')];
-    const plan = planToday(input(decks, log(), at('10-24')));
+    const plan = planToday(input(decks, log(...spelled), at('10-24')));
     assert.deepEqual(ids(plan.share), ['z', 'z2'], word);
-    assert.equal(card(nextCard(plan, input(decks, log([at('10-24'), 'z', 'good']), at('10-24', '19:05:00.000')), { subject: '英文' })).lt, 'z2', word);
+    assert.equal(card(nextCard(plan, input(decks, log(...spelled, [at('10-24'), 'z', 'good']), at('10-24', '19:05:00.000')), { subject: '英文' })).lt, 'z2', word);
   }
   // 配對也不算：重複的英翻中今天作答過（衝突出現之前），不影響「再複習一些」裡它的中翻英。
   const copied = [pair('a.md', 'borrow', 'e', 'z'), pair('b.md', 'borrow', 'e', 'z2')];
-  const later = planToday(input(copied, log(), at('10-24'), { cap: 0 }));
+  const later = planToday(input(copied, log(...spelled), at('10-24'), { cap: 0 }));
   assert.deepEqual(ids(later.more), ['z', 'z2']);
-  assert.equal(card(nextCard(later, input(copied, log([at('10-24'), 'e', 'good']), at('10-24', '19:05:00.000')), { more: true })).lt, 'z');
-  // 中翻英是重複的：英翻中不受影響。
-  assert.deepEqual(ids(planToday(input([pair('a.md', 'borrow', 'e1', 'z'), pair('b.md', 'lend', 'e2', 'z')], log(), at('10-24'))).share), ['e1', 'e2']);
+  assert.equal(card(nextCard(later, input(copied, log(...spelled, [at('10-24'), 'e', 'good']), at('10-24', '19:05:00.000')), { more: true })).lt, 'z');
+  // 中翻英是重複的：英翻中照只要認得的字排。
+  assert.deepEqual(ids(planToday(input([pair('a.md', 'borrow', 'e1', 'z'), pair('b.md', 'lend', 'e2', 'z')], log([A, 'e1', 'good'], [A, 'e2', 'good']), at('10-24'))).share), ['e1', 'e2']);
 });
 
 void test('D-157 第 19 項重複的 ID 的作答不算進估秒：草稿或暫停的卡組有同一個 ID 時，那些作答不算；少了副本才算', () => {

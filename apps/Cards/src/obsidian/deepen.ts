@@ -9,7 +9,7 @@ import type { DirectDeps } from './ai-cards.ts';
 import { deckInScope, scopeDate, unitKey } from '../core/catalog/index.ts';
 import { blockIds, isDeckPath, newId } from '../core/deck/index.ts';
 import type { Deck } from '../core/deck/index.ts';
-import { dayOf, masteryOf, parseTime } from '../core/study/index.ts';
+import { dayOf, masteryOf, parseTime, retiredTo } from '../core/study/index.ts';
 import type { Mastery } from '../core/study/index.ts';
 import type { EditorHandle, State } from '../state/index.ts';
 
@@ -147,6 +147,14 @@ export function createDeepen(deps: DeepenDeps) {
   const readWait = deps.readWait ?? READ_WAIT;
   const limited = <T>(work: Promise<T>): Promise<T> => limitedRead(work, readWait);
 
+  /** 每個目標記穩了沒有。拼對之後退場的英翻中看接手的中翻英（takers，tasks/self-study-words.md §2-6）：它不會再出，不能讓它擋住加深。 */
+  function steadiness(state: State, ids: readonly string[], takers: ReadonlyMap<string, string>): Map<string, Mastery> {
+    const history = state.history();
+    const asked = ids.map(id => takers.get(id) ?? id);
+    const found = masteryOf(asked, history.reviews, id => history.incomplete || history.held.includes(id));
+    return new Map(ids.map((id, i) => [id, found.get(asked[i]) ?? 'unstable']));
+  }
+
   /** 這一篇現在的樣子（§1）：卡組筆記、啟用或暫停、讀得懂、不需要新版、至少一個有 ID 的目標。 */
   function ready(path: string): Readiness {
     const state = deps.state();
@@ -162,8 +170,7 @@ export function createDeepen(deps: DeepenDeps) {
     if (state.deckStatus(path).needsUpdate) return { ok: false, why: '這一篇需要新版的外掛才讀得懂' };
     const ids = [...new Set(entry.deck.targets.filter(t => t.id !== null && t.ok).map(t => t.id!))];
     if (!ids.length) return { ok: false, why: '這一篇還沒有讀得懂、有 ID 的學習目標：先存檔補上 ID，或修好寫法有問題的目標' };
-    const history = state.history();
-    const mastery = masteryOf(eligible(state, path, entry.deck), history.reviews, id => history.incomplete || history.held.includes(id));
+    const mastery = steadiness(state, eligible(state, path, entry.deck), retiredTo(state.input()));
     const counts = { stable: 0, weak: 0, unstable: 0 };
     for (const id of ids) { const each = mastery.get(id); if (each === 'stable') counts.stable++; else if (each === 'weak') counts.weak++; else counts.unstable++; }
     return { ok: true, path, name: fileName(path), deck: entry.deck, mastery, counts };
@@ -255,7 +262,7 @@ export function createDeepen(deps: DeepenDeps) {
     const now = deps.now().ms;
     const infos = (await limited(deps.snapshots())).flatMap(each => { const info = readSnapshot(each.path, each.text); return info ? [info] : []; });
     const skips = readSkips(deps.store.skips(), text => parseTime(text)?.at ?? null);
-    const history = state.history();
+    const takers = retiredTo(state.input());
     const found: DeepenRow[] = [];
     for (const entry of state.decks()) {
       const { props } = entry.deck;
@@ -277,7 +284,7 @@ export function createDeepen(deps: DeepenDeps) {
         const deckIds = new Set(entry.deck.targets.flatMap(t => t.id ?? []));
         const base = baselineOf(ownSnapshots(infos, entry.path, deckIds, resolve), now);
         const skip = skipFor(skips.get(entry.path), deckIds);
-        const mastery = masteryOf(active, history.reviews, id => history.incomplete || history.held.includes(id));
+        const mastery = steadiness(state, active, takers);
         remind = remindOf(active, mastery, chooseBase(base && base.at !== null ? { at: base.at, stable: base.stable ?? [], first: base.kind !== 'deepen' } : null, skip));
       }
       const row = deepenRow(entry.path, name, { waiting, writing: waiting && busyDeck(entry.path), direct: job && directState(job), pending, remind });

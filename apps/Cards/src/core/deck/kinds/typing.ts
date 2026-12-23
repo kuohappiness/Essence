@@ -46,11 +46,18 @@ export function readTyping(target: Pick<Target, 'name' | 'implicit' | 'direction
   return { style: 'inflection', hint: split.word, pair: { key: wordKey(split.word, split.meaning), exact: split.meaning !== null } };
 }
 
-/** 英翻中的 pairKey 配對用的寫法（§3-1）：exact 含意思，base 只有字；拆不開時兩個都是整段。 */
+/** 有方向的目標是哪一個字（§3-1、tasks/self-study-words.md §2-1）：exact 含意思，base 只有字；拆不開時兩個都是整段。 */
 export function pairWordOf(pairKey: string): { exact: string; base: string } {
   const split = splitMeaning(stripEmphasis(pairKey, 'paired'));
   if (!split) return { exact: compareKey(pairKey), base: compareKey(pairKey) };
   return { exact: wordKey(split.word, split.meaning), base: wordKey(split.word, null) };
+}
+
+/** 國語的目標是哪一個字（tasks/self-study-words.md §2-1）：名稱第一個括號或空白前面的字；開頭就是括號時是整個名稱。 */
+export function leadWordOf(name: string): { exact: string; base: string } {
+  const plain = stripEmphasis(name, 'paired').trim();
+  const word = compareKey(/^[^\s（(）)]+/.exec(plain)?.[0] ?? plain);
+  return { exact: word, base: word };
 }
 
 /**

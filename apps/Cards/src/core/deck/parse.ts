@@ -5,7 +5,7 @@ import { readSourceParts, splitOutsideLinks, splitUnit, tracedSplit } from './so
 import type { TracedPiece } from './sources.ts';
 import { expandTabs, linesOf, listTree, nameIds, questionSyntax, removeMiddle, stripId } from './markdown.ts';
 import type { Item, Line } from './markdown.ts';
-import { ALT_LIKE, altMentions, bareOptionProblems, markLowerHeads, hasOptionSeparator, optionsTaken, pairWordOf, readKind, readTyping, typedAnswer } from './question-types.ts';
+import { ALT_LIKE, altMentions, bareOptionProblems, markLowerHeads, hasOptionSeparator, optionsTaken, leadWordOf, pairWordOf, readKind, readTyping, typedAnswer } from './question-types.ts';
 import type { OptionLine } from './question-types.ts';
 import type { Deck, DeckProps, FieldColon, FieldName, Fields, Problem, ProblemCode, Prompt, SourceFieldLayout, Span, Target, TargetLayout } from './types.ts';
 
@@ -155,7 +155,8 @@ export function parseDeck(text: string, options?: { layout?: boolean; subject?: 
   const result = (): Deck & { layout?: Map<number, TargetLayout> } => layouts ? { props, targets, problems, layout: layouts } : { props, targets, problems };
   if (props.isTranscript) return result();
   // 文法、變化與句子排序只在英文的卡組（§1-1）：結尾的詞別科也會用。
-  const english = (props.subject ?? options?.subject ?? null)?.trim() === '英文';
+  const subject = (props.subject ?? options?.subject ?? null)?.trim();
+  const english = subject === '英文';
   const bare = options?.bare === true;
   const seenIds = new Set<string>();
   for (const root of listTree(lines, start)) {
@@ -192,7 +193,8 @@ export function parseDeck(text: string, options?: { layout?: boolean; subject?: 
     // 文法與變化（tasks/english-typed-order.md §1）：從名稱認，題目讀之前就要知道要不要打字（認卡型的名稱階段，題型模組任務說明 §1-3）。
     const typing = english ? readTyping(target) : null;
     if (typing) target.kind = { id: 'typing', typing };
-    if (english && target.direction === 'en-zh' && target.pairKey !== null) target.pairWord = pairWordOf(target.pairKey);
+    if (target.pairKey !== null) target.word = pairWordOf(target.pairKey);
+    else if (subject === '國語') target.word = leadWordOf(name);
     const addProblem = (node: Item, code: ProblemCode, message: string, level: 'error' | 'hint' = 'hint', columns?: Problem['columns']): void => {
       problems.push({ line: node.line, targetLine: root.line, level, code, message, ...(columns ? { columns } : {}) });
       if (level === 'error') target.ok = false;
