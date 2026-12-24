@@ -1,5 +1,5 @@
 import { isAlias, isMap, isNode, isScalar, parseDocument } from 'yaml';
-import { chapterAlias, codeKey, readTerm, termKey, termRank, tidy } from '../deck/index.ts';
+import { chapterAlias, codeKey, isTopicKey, readTerm, termKey, termRank, tidy, topicName } from '../deck/index.ts';
 
 // 考試範圍檔（tasks/exam-scope.md §2、syntax.md §4、D-176）：只看字面，不看卡組。讀懂的、對不到卡組的、看不懂的分開，都留著讓畫面寫出來。
 
@@ -83,12 +83,15 @@ function hasTerm(text: string): boolean {
   return false;
 }
 
+/** 年級學期後面的每一個字：`第四章`、`L 4`、`單元4` 都換成編號（§2-1 第 4 步）。 */
+const wordsOf = (rest: string): string[] => chapterAlias(rest)
+  .replace(/(?<![A-Za-z0-9])([A-Za-z]{1,2}) (\d+)(?![0-9A-Za-z-])/g, '$1$2')
+  .replace(/(^| )單元 ?(?=\S)/g, '$1')
+  .split(' ').filter(Boolean);
+
 /** 科目與編號（§2-1 第 4 步）。讀不懂是 null。 */
 function readRest(rest: string): { subject: string; code: string } | null {
-  const words = chapterAlias(rest)
-    .replace(/(?<![A-Za-z0-9])([A-Za-z]{1,2}) (\d+)(?![0-9A-Za-z-])/g, '$1$2')
-    .replace(/(^| )單元 ?(?=\S)/g, '$1')
-    .split(' ').filter(Boolean);
+  const words = wordsOf(rest);
   if (words.length < 2) return null;
   // 第一個字一定是科目的一部分（`Math2 L1`）。
   const at = words.findIndex((word, index) => index > 0 && looksLikeCode(word));
@@ -100,19 +103,32 @@ function readRest(rest: string): { subject: string; code: string } | null {
   return { subject: words.slice(0, at).join(' '), code };
 }
 
+/**
+ * 沒有課本的單元（syntax.md §12-10）：rest 是年級學期後面的字，「空白＋主題＋冒號」前面是科目，後面到行尾都是名稱，不切。
+ * 不是這種寫法是 null：前面已經有編號時，主題是那個編號的名稱（`國文 L4 主題：友情`）。
+ */
+function readTopic(rest: string): { subject: string; code: string } | 'unreadable' | null {
+  const at = isTopicKey(rest) ? 0 : rest.search(/ 主題:/);
+  if (at < 0) return null;
+  const subject = rest.slice(0, at).replace(/ 單元 ?$/, '').trim(), name = topicName(rest.slice(at).trim());
+  if (wordsOf(subject).some((word, index) => index > 0 && looksLikeCode(word))) return null;
+  return !subject || !name || SEVERAL.test(subject) ? 'unreadable' : { subject, code: '主題：' + name };
+}
+
 export function readLine(raw: string, line: number): ScopeLine | null {
   const text = tidy(raw).trim();
   if (!text || /^#{1,6}(?: |$)/.test(text)) return null;
   const body = text.replace(LIST_MARK, '').replace(LINE_END, '').trim();
   if (/^分類 ?:/.test(body)) return { kind: 'category', line, raw };
   const unreadable: ScopeLine = { kind: 'unreadable', line, raw };
-  if (SEVERAL.test(body)) return unreadable;
   const known = readTerm(body);
   const space = body.indexOf(' ');
   const term = known ? known.term : space < 0 ? body : body.slice(0, space);
   const rest = (known ? body.slice(known.length) : space < 0 ? '' : body.slice(space + 1)).trim();
-  const read = readRest(rest);
-  return read ? { kind: 'unit', line, raw, term, subject: read.subject, code: read.code } : unreadable;
+  const topic = readTopic(rest);
+  if (topic === null && SEVERAL.test(body)) return unreadable;
+  const read = topic ?? readRest(rest);
+  return read && read !== 'unreadable' ? { kind: 'unit', line, raw, term, subject: read.subject, code: read.code } : unreadable;
 }
 
 // ── 一份檔 ──
@@ -208,10 +224,10 @@ export const parseExamFile = (text: string): ScopeFile | null => hasQuizDate(tex
 
 export const termOf = (term: string): string => tidy(termKey(term)).trim().toLowerCase();
 export const subjectOf = (subject: string): string => tidy(subject).trim().toLowerCase();
-/** 層級照編號（D-033）：相同，或在它底下而且後面每一段都不是空的（`2-`、`2--1` 不在 `2` 底下）。 */
+/** 層級照編號（D-033）：相同，或在它底下而且後面每一段都不是空的（`2-`、`2--1` 不在 `2` 底下）。主題沒有上下層（syntax.md §12-10）。 */
 export function covers(code: string, other: string): boolean {
   if (code === other) return true;
-  return other.startsWith(code + '-') && other.slice(code.length + 1).split('-').every(Boolean);
+  return !isTopicKey(code) && other.startsWith(code + '-') && other.slice(code.length + 1).split('-').every(Boolean);
 }
 /** 這份範圍寫到哪些單元，和 unitInScope 同一種比法：字形與順序不同算一樣。 */
 export function scopeUnitKeys(file: Pick<ScopeFile, 'lines'>): string[] {

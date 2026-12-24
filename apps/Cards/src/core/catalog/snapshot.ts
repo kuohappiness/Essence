@@ -57,12 +57,24 @@ export function snapshotValid(text: string, key: string, start: string, isTime: 
 }
 
 /**
- * 這一篇要不要放進切面：自己的單元在範圍內，或任何一個目標（不管暫停、有沒有 ID、待處理）的出處讀出的單元在範圍內。轉錄稿不算。
+ * 這一篇要不要放進切面：自己的單元在範圍內，或任何一個知識點（不管暫停、有沒有 ID、待處理、題目讀不讀得成）的出處讀出的單元在範圍內。轉錄稿不算。
  * 屬性區壞掉、讀不出單元的篇收不到，這是查核的限制，不能推成卡片不存在。
  */
 export function deckInScope(file: Pick<ScopeFile, 'lines'>, deck: Deck): boolean {
   const { term, subject, unit, isTranscript } = deck.props;
   if (isTranscript || subject === null) return false;
   if (term !== null && unit !== null && unitInScope(file, { term, subject, code: unit.code })) return true;
-  return deck.targets.some(target => sourceLinks(target.fields.sources, deck.props).some(({ link }) => link.kind === 'unit' && unitInScope(file, { term: link.term, subject, code: link.unit })));
+  const inside = (sources: readonly string[]): boolean => sourceLinks(sources, deck.props).some(({ link }) => link.kind === 'unit' && unitInScope(file, { term: link.term, subject, code: link.unit }));
+  return deck.points.some(point => inside(point.fields.sources)) || (deck.carries ?? []).some(carry => inside(carry.sources));
+}
+
+/**
+ * 切面要放的每一篇：範圍內的，加上用「沿用」連在一起的（syntax.md §12-8：知識點在範圍裡，它在每一處的題目都輪流出）。
+ * 範圍內的知識點寫在別篇、或別篇沿用它，那幾篇都收，不看暫停；寧可多收，切面一場考試只拍一次，漏了補不回來。
+ */
+export function decksInScope(file: Pick<ScopeFile, 'lines'>, decks: readonly (readonly [path: string, deck: Deck])[]): string[] {
+  const inside = new Set(decks.filter(([, deck]) => deckInScope(file, deck)).map(([path]) => path));
+  const idsOf = (deck: Deck): string[] => [...deck.points.flatMap(({ id }) => id ?? []), ...(deck.carries ?? []).flatMap(({ id }) => id || [])];
+  const ids = new Set(decks.filter(([path, deck]) => inside.has(path) && deck.props.format === 2).flatMap(([, deck]) => idsOf(deck)));
+  return decks.filter(([path, deck]) => inside.has(path) || (deck.props.format === 2 && !deck.props.isTranscript && idsOf(deck).some(id => ids.has(id)))).map(([path]) => path);
 }

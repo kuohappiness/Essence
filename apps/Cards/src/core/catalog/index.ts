@@ -1,4 +1,4 @@
-import { codeKey, sourceLinks, termKey, termRank } from '../deck/index.ts';
+import { codeKey, partName, sourceLinks, termKey, termRank } from '../deck/index.ts';
 import type { Deck, SourceItem, Target } from '../deck/index.ts';
 import type { MemoryColor, WeakDeck } from '../study/index.ts';
 import { compareCode, compareTerm } from './order.ts';
@@ -12,7 +12,7 @@ import type { ScopeFile } from './scope.ts';
 export { chooseScope, editScope, EXAM_FOLDER, isExamPath, lastEnded, newScopeText, notEnded, parseExamFile, parseScope, readDate, scopeDate, scopeDay, scopeFileName, scopePeriod, scopeUnitKeys, scopeWritable, unitInScope } from './scope.ts';
 export type { ScopeChange, ScopeFile, ScopePeriod, ScopeUnit } from './scope.ts';
 export { QUIZ_FOLDER } from './scope.ts';
-export { deckInScope, SNAPSHOT_FOLDER, snapshotKey, snapshotPath, snapshotSuffix, snapshotText, snapshotValid } from './snapshot.ts';
+export { deckInScope, decksInScope, SNAPSHOT_FOLDER, snapshotKey, snapshotPath, snapshotSuffix, snapshotText, snapshotValid } from './snapshot.ts';
 export type { SnapshotDeck } from './snapshot.ts';
 export { editQuiz, isQuizFile, newQuizText, parseQuiz, quizFileName, quizInputSame, quizLine, quizLink, quizRows } from './quiz.ts';
 export type { QuizContext, QuizFile, QuizInput, QuizProblem, QuizRef, QuizResolved, QuizRow } from './quiz.ts';
@@ -109,6 +109,8 @@ const statusOf = (entries: readonly CatalogDeck[]): DeckStatus => {
   const statuses = entries.map(({ deck }) => deck.props.status);
   return statuses.includes('active') ? 'active' : statuses.includes('draft') ? 'draft' : 'paused';
 };
+/** 目錄上這一列的名稱：同一筆有好幾份進度時，後面寫是哪一份。 */
+const rowName = ({ id, name }: { id: string; name: string }): string => { const part = partName(id); return part === null ? name : `${name}（${part}）`; };
 const ownName = (code: string, name: string): string => (code + ' ' + name).trim();
 
 /**
@@ -170,7 +172,7 @@ export function buildIndex(decks: readonly CatalogDeck[], stopped: (id: string) 
       if (!usableTarget(target) || stopped(target.id)) continue;
       ids.push(target.id);
       owned.push({ entry, target, own, label });
-      add(own, { id: target.id, name: target.name, path: entry.path, line: target.line, from: null });
+      add(own, { id: target.id, name: rowName(target), path: entry.path, line: target.line, from: null });
     }
     deckIds.set(entry.path, ids);
   }
@@ -203,7 +205,7 @@ export function buildIndex(decks: readonly CatalogDeck[], stopped: (id: string) 
       if (link.kind !== 'unit') continue;
       const key = subject !== null ? unitKey(link.term, subject, link.unit) : null;
       if (key === own) continue;
-      if (key !== null && nodes.has(key)) add(key, { id: target.id, name: target.name, path: entry.path, line: target.line, from: label });
+      if (key !== null && nodes.has(key)) add(key, { id: target.id, name: rowName(target), path: entry.path, line: target.line, from: label });
       else if (!written.has(key ?? link.term + link.unit)) unresolved.push({ id: target.id, path: entry.path, term: link.term, subject, code: link.unit });
       written.add(key ?? link.term + link.unit);
     }
