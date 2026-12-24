@@ -26,7 +26,7 @@ import { createSnapshots } from './snapshots.ts';
 import type { SnapshotPlan } from './snapshots.ts';
 import type { Observation } from './observe.ts';
 export type { IdIssue, IdIssueKind, Malformed } from './ids.ts';
-import { appendLine, BATCH, createLogWriter, dayOf, dayStart, formatTime, isLogPath, LOG_FOLDER, memoryColors, mergeHistory, nextCard, parseTime, passedIds, planToday, progress, scopeCount, selfLeft, selfRound, todayLeft } from '../core/study/index.ts';
+import { appendLine, BATCH, createLogWriter, dayOf, dayStart, formatTime, isLogPath, LOG_FOLDER, memoryColors, mergeHistory, nextCard, parseTime, passedIds, planToday, progress, scopeCount, selfIds, selfLeft, selfRound, todayLeft } from '../core/study/index.ts';
 import type { DeckEntry, DuplicateId, ExamScope, History, NewEntry, Next, Pick, Progress, QueuedLine, ScopeCount, Settings, Today, TodayInput } from '../core/study/index.ts';
 import { DEFAULT_SETTINGS, semesterOn } from '../core/settings/index.ts';
 import type { SemesterPick, SettingsValue } from '../core/settings/index.ts';
@@ -697,8 +697,8 @@ export function createState(options: StateOptions): State {
       return 'since' in pick ? { targets, since: pick.since } : { targets };
     }
     if ('self' in pick) {
-      // 選好的照留，只拿掉現在不能練的（中途暫停、改掉了）。
-      const usable = new Set(unitPaths(pick.self).flatMap(path => catalogIndex().deckTargets(path)));
+      // 選好的照留，只拿掉現在不能練、不用自己背的（中途暫停、改成一般題）。
+      const usable = selfIds(input(), unitPaths(pick.self));
       return { targets: batchOf(pick.self, pick.since).targets.filter(id => usable.has(id)), since: pick.since };
     }
     if ('deck' in pick && 'since' in pick) return { targets: catalogIndex().deckTargets(pick.deck), since: pick.since };

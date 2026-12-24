@@ -22,19 +22,17 @@ export function readGroup(name: string): PickGroup | null {
 /** 名稱結尾是比較的（國語）：點選填空的，和勾「不要」點選填空時一個字一個翻面目標的（辨字、辨詞）。 */
 const COMPARES = new Set(['相似字', '相似詞', '辨字', '辨詞']);
 /**
- * 翻面作答的比較，整組的字（tasks/self-study-words.md §2-2），正規化後的寫法：名稱的括號，或題目裡的括號（規則寫在題目最後，
- * `盜匪躲在山＿＿裡。（寨、塞、寒、賽）`）；含這個字的清單才算，好幾題的合起來。讀不出整組時只有自己；結尾不是比較的是 null。
+ * 翻面作答的比較，整組的字（tasks/self-study-words.md §2-1），正規化後的寫法：名稱的括號，沒有就看第一個把整組寫在最後的題目
+ * （`盜匪躲在山＿＿裡。（寨、塞、寒、賽）`，後面只能剩標點）。題目中間的括號是補充說明，不算（L2 第二輪）。清單裡要有這個字；
+ * 讀不出整組時只有自己；結尾不是比較的是 null。
  */
 export function comparedWith({ name, prompts }: Pick<Target, 'name' | 'prompts'>, word: string): string[] | null {
   if (!COMPARES.has(endingOf(name.trim()) ?? '')) return null;
-  const group = new Set([word]);
-  for (const text of [name, ...prompts.map(prompt => prompt.kind === 'qa' ? prompt.question : prompt.text)]) {
-    for (const [, inner] of text.matchAll(/[（(]([^（）()]*)[）)]/g)) {
-      const keys = LIST_SHAPE.test(inner) ? membersOf(inner).map(member => compareKey(member)) : [];
-      if (keys.includes(word)) for (const key of keys) group.add(key);
-    }
-  }
-  return [...group].sort();
+  const lists = [
+    ...splitName(name)?.brackets ?? [],
+    ...prompts.map(prompt => /[（(]([^（）()]*)[）)][\s\p{P}*=]*$/u.exec(prompt.kind === 'qa' ? prompt.question : prompt.text)?.[1] ?? ''),
+  ].filter(inner => LIST_SHAPE.test(inner)).map(inner => membersOf(inner).map(member => compareKey(member)));
+  return (lists.find(keys => keys.includes(word)) ?? [word]).sort();
 }
 
 /** 名稱讀得出組時，比較句的答案該寫的字或詞（AI 製卡的錯誤訊息用）；讀不出是 null。 */

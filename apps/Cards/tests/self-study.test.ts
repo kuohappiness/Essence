@@ -144,6 +144,7 @@ void test('同一個字有兩個中翻英：會過的那一個照自己的時間
   const held = [...lines, answer('goe0000', 'good', 50), JSON.stringify({ t: stamp(NOW - DAY), lt: 'goz1111', r: 'easy', v: '12345678', need: ['不認得的功能'] })];
   assert.equal(left(decks, held), 0, '剩下的現在練不了');
   assert.deepEqual(share(decks, held), ['goz0000']);
+  assert.deepEqual([...retiredTo(inputOf(decks, held))], [['goe0000', 'goz0000']], '英翻中交給還能練的那一個，不會兩邊都找不到');
   assert.deepEqual(share(decks, [...lines, answer('goz1111', 'good', 60)]).sort(), ['goz0000', 'goz1111'], '都會過：各自到期');
 });
 
@@ -152,6 +153,12 @@ void test('停掉的目標讀得懂的紀錄照樣算開始了：同組、變化
   const group = [chinese(shape('銳', 'ruixing') + GROUP)];
   assert.deepEqual(share(group, [answer('simyue00', 'miss'), held('simyue00')]).sort(), ['simrui00', 'simshui00']);
   assert.deepEqual(share(group, [held('simyue00')]), [], '只有讀不懂的那一筆：不知道，當還沒開始');
+  // 家長暫停、濾網篩掉的也一樣：整組已經開始了（L2 第二輪）。
+  const line = '- 悅（銳、悅、稅） 相似字 ^simyue00\n';
+  const off = [chinese(shape('銳', 'ruixing') + GROUP.replace(line, line + '    - 狀態：暫停\n'))], low = [chinese(shape('銳', 'ruixing') + GROUP.replace(line, line + '    - 重要性：低\n'))];
+  assert.deepEqual(share(off, [answer('simyue00', 'miss')]).sort(), ['simrui00', 'simshui00']);
+  assert.deepEqual(share(off), []);
+  assert.deepEqual(share(low, [answer('simyue00', 'miss')], { settings: { capMinutes: 60, retention: 0.8, filter: ['重要性：低'] } }).sort(), ['simrui00', 'simshui00']);
 });
 
 void test('暫停、濾網：中翻英不能排時，英翻中照只要認得的字算', () => {
@@ -217,7 +224,7 @@ void test('翻面作答的辨字、辨詞：題目最後的括號是整組，差
   const pairs: [string, string, string][] = [
     ['規則的寫法', flip('銳', 'bianrui', '刀很＿＿。（銳、悅）'), flip('悅', 'bianyue', '很喜＿＿。（銳、悅）')],
     ['半形括號、逗號、後面還有標點', flip('銳', 'bianrui', '刀很＿＿ (銳, 悅)。'), flip('悅', 'bianyue', '很喜＿＿ (悅, 銳)。')],
-    ['粗體、填空、別的括號在前面', flip('銳', 'bianrui', '（形容刀）很==銳==。（**銳**、悅）'), flip('悅', 'bianyue', '很==悅==。（銳、悅）')],
+    ['粗體、填空、別的括號在前面', flip('銳', 'bianrui', '讀「銳」時（銳、稅）容易看錯，刀很==銳==。（**銳**、悅）'), flip('悅', 'bianyue', '很==悅==。（銳、悅）')],
     ['組寫在名稱、題目不是點選填空', flip('銳', 'bianrui', '哪一個是刀很利？', '銳（銳、悅） 相似字'), flip('悅', 'bianyue', '哪一個是高興？', '悅（銳、悅） 相似字')],
     ['好幾題，只有一題寫了組', flip('銳', 'bianrui', '刀很＿＿。') + '    - 筆尖很＿＿。（銳、悅） :: 銳\n', flip('悅', 'bianyue', '很喜＿＿。（銳、悅）')],
   ];
@@ -231,6 +238,9 @@ void test('翻面作答的辨字、辨詞：題目最後的括號是整組，差
   const words = [chinese('- 反映 詞義 ^fanying\n    - 題 :: 說出來\n' + flip('反映', 'bianfan', '＿＿意見（反映、反應）', '反映 辨詞') + flip('反應', 'bianyin', '＿＿很快（反映、反應）', '反應 辨詞'))];
   assert.deepEqual(share(words), []);
   assert.deepEqual(share(words, [answer('fanying', 'easy')]), ['bianfan', 'bianyin']);
+  // 題目中間的括號是補充說明，不算組員：稅還沒學，不擋這一組（L2 第二輪）。
+  const noted = [chinese(shape('稅', 'shuixing') + flip('銳', 'bianrui', '讀「銳」時（銳、稅）容易看錯，刀很＿＿。（銳、悅）') + flip('悅', 'bianyue', '很喜＿＿。（銳、悅）'))];
+  assert.deepEqual(share(noted).sort(), ['bianrui', 'bianyue']);
   const alone = [chinese(shape('銳', 'ruixing') + flip('銳', 'bianrui', '刀很＿＿。') + flip('悅', 'bianyue', '很喜＿＿。（高興、快樂）'))];
   assert.deepEqual(share(alone), ['bianyue'], '讀不出整組');
   assert.deepEqual(share([chinese(shape('稅', 'shuixing') + flip('銳', 'bianrui', '刀很＿＿。（銳、悅）'))]), ['bianrui'], '組裡沒有要學的字');
@@ -384,36 +394,70 @@ void test('退場的英翻中：顏色跟著中翻英，不會一直是到期；
 
 // ── 沒有一張卡掉在中間 ──
 
-void test('任意的卡組與紀錄：每一批都讓剩的數字變少，背完之後每個目標不是排得到就是退場', () => {
+/**
+ * 找不到的目標：可以練、沒停掉，卻不在每天的複習（以後到期也不會）、不在背單字、沒退場。以下三種是等著，不算找不到：
+ * 變化與比較在等同一篇還沒會過的字；認得過的英翻中在等同一個字拼對，或拼字的那幾份全部停掉（等它們恢復）。
+ */
+function lost(decks: readonly DeckEntry[], lines: readonly string[], now: number): string[] {
+  const endless = { settings: { capMinutes: 1e6, retention: 0.8, filter: [] } }, input = inputOf(decks, lines, { now, ...endless });
+  const shown = new Set(share(decks, lines, { now: now + 3000 * DAY, ...endless })), retired = retiredTo(input), held = new Set(input.history.held);
+  return decks.flatMap(({ path, deck: { targets } }) => {
+    const round = selfRound(input, [path], now), studying = new Set(round.targets);
+    const usable = targets.filter(target => target.id !== null && !target.fields.paused);
+    const blocked = round.words.length > 0 || usable.some(target => held.has(target.id ?? ''));
+    return usable.filter(target => {
+      const id = target.id ?? '';
+      if (held.has(id) || shown.has(id) || retired.has(id) || studying.has(id)) return false;
+      const other = usable.filter(each => target.direction !== null && each.direction !== null && each.direction !== target.direction && each.word?.exact === target.word?.exact);
+      // 同一個字兩個方向都排、同一天到期只留一個（D-069）：英翻中只有這個字有別的意思時才會，不然要退場或還在背。
+      const waiting = other.some(each => studying.has(each.id ?? ''));
+      const several = target.word?.exact !== target.word?.base || decks.some(each => each.deck.targets.some(({ direction, word }) => direction !== null && word?.base === target.word?.base && word?.exact !== target.word?.exact));
+      if (other.some(each => shown.has(each.id ?? ''))) return target.direction === 'en-zh' && !waiting && !several;
+      if (target.direction === 'en-zh') return !waiting && !(other.length > 0 && other.every(each => held.has(each.id ?? '')));
+      return target.direction === 'zh-en' || !(target.kind?.id === 'typing' || target.word?.group) || !blocked;
+    }).map(target => `${target.name} ${target.id ?? ''}`);
+  });
+}
+
+interface Sample { round: number; decks: DeckEntry[]; ids: string[]; lines: string[]; pick: <T>(list: readonly T[]) => T; random: () => number }
+/** 隨機的英文、國語卡組與一堆紀錄。paused 是每個目標暫停的機率，twice 是同一個字多一份中翻英的機率。 */
+function* samples(rounds: number, paused = 0, twice = 0.15): Generator<Sample> {
   let seed = 7;
   const random = (): number => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
   const pick = <T>(list: readonly T[]): T => list[Math.floor(random() * list.length)];
-  for (let round = 0; round < 60; round++) {
+  const maybe = (chance: number, text: () => string): string => random() < chance ? text() : '';
+  for (let round = 0; round < rounds; round++) {
     const ids: string[] = [];
-    const id = (): string => { ids.push(`r${String(round)}t${String(ids.length)}`); return ids[ids.length - 1]; };
-    const maybe = (chance: number, text: () => string): string => random() < chance ? text() : '';
+    const head = (name: string): string => { ids.push(`r${String(round)}t${String(ids.length)}`); return `- ${name} ^${ids[ids.length - 1]}\n${maybe(paused, () => '    - 狀態：暫停\n')}`; };
     const english = (): string => ['go', 'eat', 'light（輕的）', 'light（燈）', 'light', 'take care of'].map(word => maybe(0.7, () => {
       const bare = word.replace(/（.*/, '');
       // 兩個方向的寫法不一定一樣，同一個方向也可能有兩份（L2 R2、R3）。
       const written = (): string => pick([word, word.toUpperCase(), word.replace('（', ' (').replace('）', ')')]);
-      const spell = (): string => `- ${written()} 中翻英 ^${id()}\n    - 意思 ＿＿ :: ${bare}\n`;
-      return maybe(0.9, () => `- ${written()} 英翻中 ^${id()}\n    - ${bare} :: 意思\n`) + maybe(0.7, spell) + maybe(0.15, spell)
-        + maybe(0.4, () => `- ${pick([word, bare])} 過去式 ^${id()}\n    - （過去式） ＿＿ :: ${bare}ed\n`);
+      const spell = (): string => `${head(`${written()} 中翻英`)}    - 意思 ＿＿ :: ${bare}\n`;
+      return maybe(0.9, () => `${head(`${written()} 英翻中`)}    - ${bare} :: 意思\n`) + maybe(0.7, spell) + maybe(twice, spell)
+        + maybe(0.4, () => `${head(`${pick([word, bare])} 過去式`)}    - （過去式） ＿＿ :: ${bare}ed\n`);
     })).join('');
-    const phrases = (): string => ['銳', '攀（ㄆㄢ）', '崖', '一鳴驚人'].map(word => ['字形', '讀音', '字義', '辨字'].map(side => maybe(0.4, () => `- ${word} ${side} ^${id()}\n    - 問${pick(['', '（銳、崖）', '（攀、崖）'])} :: 答\n`)).join('')).join('');
+    const phrases = (): string => ['銳', '攀（ㄆㄢ）', '崖', '一鳴驚人'].map(word => ['字形', '讀音', '字義', '辨字'].map(side => maybe(0.4, () => `${head(`${word} ${side}`)}    - 問${pick(['', '（銳、崖）', '（攀、崖）'])} :: 答\n`)).join('')).join('');
     const decks = [deck('Essence Cards/a.md', '英文', english()), deck('Essence Cards/b.md', '英文', english()), ...['L1 字詞', 'L1 成語', 'L1 課文'].map(name => deck(`Essence Cards/${name}.md`, '國語', phrases()))];
-    const targets = decks.flatMap(each => each.deck.targets);
     if (!ids.length) continue;
     const lines = Array.from({ length: Math.floor(random() * 50) }, () => answer(pick(ids), pick(['miss', 'near', 'good', 'good', 'easy']), 1 + random() * 60, random() < 0.1 ? { src: pick(['mistake', 'check']) } : {}));
-    // 背到一半的樣子：自己會過的，一定排得到、退場了，或是在等同一個字拼對的英翻中（這時還在背單字裡）。
-    const endless = { capMinutes: 1e6, retention: 0.8, filter: [] }, far = { now: NOW + 3000 * DAY, settings: endless };
-    const own = new Set(lines.map(line => JSON.parse(line) as { lt: string; r: string; src?: string }).filter(each => (each.r === 'good' || each.r === 'easy') && !each.src).map(each => each.lt));
-    const halfway = new Set(share(decks, lines, far)), gone = retiredTo(inputOf(decks, lines, far));
-    for (const target of targets) {
-      if (!own.has(target.id ?? '') || halfway.has(target.id ?? '') || gone.has(target.id ?? '')) continue;
-      const same = decks.flatMap(each => each.deck.targets.includes(target) ? each.deck.targets : []).filter(each => target.direction !== null && each.direction !== null && each.direction !== target.direction && each.word?.exact === target.word?.exact);
-      assert.ok(same.some(each => halfway.has(each.id ?? '') || (target.direction === 'en-zh' && !own.has(each.id ?? ''))), `第 ${String(round)} 組背到一半：${target.name}`);
-    }
+    yield { round, decks, ids, lines, pick, random };
+  }
+}
+
+void test('任意的卡組與紀錄，有些暫停、有些紀錄讀不懂：沒有一個能練的目標找不到', () => {
+  let held = 0;
+  for (const { round, decks, ids, lines, pick, random } of samples(300, 0.15, 0.5)) {
+    for (let i = Math.floor(random() * 10); i > 0; i--) { held++; lines.push(answer(pick(ids), 'easy', random() * 60, { need: '99.0.0' })); }
+    assert.deepEqual(lost(decks, lines, NOW), [], `第 ${String(round)} 組`);
+  }
+  assert.ok(held > 1000, String(held));
+});
+
+void test('任意的卡組與紀錄：每一批都讓剩的數字變少，背完之後每個目標不是排得到就是退場', () => {
+  for (const { round, decks, lines } of samples(60)) {
+    const targets = decks.flatMap(each => each.deck.targets);
+    assert.deepEqual(lost(decks, lines, NOW), [], `第 ${String(round)} 組背到一半`);
     let now = NOW;
     for (let remaining = left(decks, lines, { now }); remaining > 0;) {
       const batch = selfRound(inputOf(decks, lines, { now }), decks.map(each => each.path), now);
@@ -424,7 +468,7 @@ void test('任意的卡組與紀錄：每一批都讓剩的數字變少，背完
       assert.equal(after, remaining - batch.words.length, `第 ${String(round)} 組`);
       remaining = after;
     }
-    const later = { now: now + 3000 * DAY, settings: endless };
+    const later = { now: now + 3000 * DAY, settings: { capMinutes: 1e6, retention: 0.8, filter: [] } };
     const shown = new Set(share(decks, lines, later)), retired = retiredTo(inputOf(decks, lines, later));
     for (const target of targets) {
       const lt = target.id ?? '';

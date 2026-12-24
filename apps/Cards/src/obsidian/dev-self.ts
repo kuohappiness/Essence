@@ -142,7 +142,7 @@ export async function selfDev(host: EntryDevHost, folder: string, device: string
     buttonOf(inReview('button'), '再 2 個')?.click();
     check('再 2 個：接著出下一批', await until(() => inReview('.ec-done').length === 0 && inReview('.ec-q').length > 0));
     check('再 2 個：背完', await finish());
-    check('全部會了的字', text(inReview('.ec-done')[0]).includes('全部會了，之後排進每天的複習'));
+    check('全部會了的字', text(inReview('.ec-done')[0]).includes('沒有要背的了，會了的之後排進每天的複習'));
     enabled('.ec-show')?.click();
     await until(() => screens().length === 1);
     check('全部會了：首頁那一課不見了', await homeRow(ENGLISH) === undefined);

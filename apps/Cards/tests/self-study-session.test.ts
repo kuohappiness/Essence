@@ -90,7 +90,7 @@ void test('一批 10 個：先認得再拼，做完寫這 10 個都會了、還�
   assert.equal(s.view().top.center, '還剩 6 張');
   assert.deepEqual([...new Set(h.finish(s))].sort(), ['e10', 'e11', 'e12', 'z10', 'z11', 'z12']);
   const last = done(s.view());
-  assert.deepEqual([last.title, last.detail, last.buttons.map(each => each.label)], ['這 3 個都會了', 'L5 單字全部會了，之後排進每天的複習', ['先到這裡']]);
+  assert.deepEqual([last.title, last.detail, last.buttons.map(each => each.label)], ['這 3 個都會了', 'L5 單字沒有要背的了，會了的之後排進每天的複習', ['先到這裡']]);
   assert.deepEqual(h.state.selfRows(), []);
   assert.equal(h.state.progress().total, 0, '今天會過的字，今天不排');
 });
@@ -145,7 +145,7 @@ void test('兩台裝置各背一半：別台的紀錄進來，剩的數字與下
   h.write(PHONE, ['e0', 'z0', 'e1', 'z1', 'e2', 'z2', 'e3', 'z3'].map(line).join(''));
   await h.settle();
   const empty = done((await h.open()).view());
-  assert.deepEqual([empty.title, empty.detail, empty.buttons.map(each => each.label)], ['都會了', 'L5 單字全部會了，之後排進每天的複習', ['先到這裡']]);
+  assert.deepEqual([empty.title, empty.detail, empty.buttons.map(each => each.label)], ['都會了', 'L5 單字沒有要背的了，會了的之後排進每天的複習', ['先到這裡']]);
 });
 
 // 一批在按下去時選好（L2 R4）：別台裝置更早的紀錄晚到，不把後面的字換進來。
@@ -159,7 +159,7 @@ void test('背到一半，別台裝置更早的紀錄才同步進來：這一批
   assert.equal(s.view().top.center, '還剩 20 張');
   const seen = h.finish(s);
   assert.deepEqual([...new Set(seen)].sort(), Array.from({ length: 10 }, (_, i) => [`e${String(i)}`, `z${String(i)}`]).flat().sort());
-  assert.deepEqual([done(s.view()).title, done(s.view()).detail], ['這 10 個都會了', 'L5 單字全部會了，之後排進每天的複習']);
+  assert.deepEqual([done(s.view()).title, done(s.view()).detail], ['這 10 個都會了', 'L5 單字沒有要背的了，會了的之後排進每天的複習']);
 });
 
 void test('回看把英翻中改成沒印象：拼對過的字還是會了；只要認得的字，又是還沒會過的', async t => {
@@ -206,7 +206,31 @@ void test('背到一半暫停其中幾個字：這一批剩下的做完，只數
   await h.settle();
   assert.equal(s.view().top.center, '還剩 4 張');
   h.finish(s);
-  assert.deepEqual([done(s.view()).title, done(s.view()).detail], ['這 2 個都會了', 'L5 單字全部會了，之後排進每天的複習']);
+  assert.deepEqual([done(s.view()).title, done(s.view()).detail], ['這 2 個都會了', 'L5 單字沒有要背的了，會了的之後排進每天的複習']);
+});
+
+// 選好的一批只留現在還要自己背的（L2 第二輪）。
+void test('背到一半把字改成一般題，或把字詞篇改名成課文篇：從這一批拿掉，不補別的', async t => {
+  const h = await setup(t, { [DECK]: words(3) });
+  const s = await h.open();
+  h.write(DECK, words(3).replace('wordb 英翻中', '能認得 wordb').replace('wordb 中翻英', '能拼出 wordb'));
+  await h.settle();
+  assert.equal(h.state.selfRows()[0].left, 2);
+  assert.equal(s.view().top.center, '還剩 4 張');
+  assert.deepEqual([...new Set(h.finish(s))].sort(), ['e0', 'e2', 'z0', 'z2']);
+  assert.equal(done(s.view()).title, '這 2 個都會了');
+  s.close();
+
+  const phrases = '---\n年級學期: 國二上\n科目: 國語\n單元: L6\n---\n- 銳 字形 ^c0\n    - 題一 :: 銳\n- 悅 字形 ^c1\n    - 題二 :: 悅\n';
+  const from = 'Essence Cards/L6 字詞.md';
+  h.write(from, phrases);
+  await h.settle();
+  const pick = { self: h.state.selfRows()[0].key, since: h.clock.now };
+  assert.equal(h.state.scope(pick)?.total, 2);
+  h.rename(from, 'Essence Cards/L6 課文.md');
+  await h.settle();
+  assert.deepEqual(h.state.selfRows(), []);
+  assert.deepEqual([h.state.scope(pick)?.total, h.state.next(pick).kind, h.state.selfBatch(pick)], [0, 'done', null]);
 });
 
 void test('剩下的字拼字那一份的紀錄讀不懂、停掉了：認得之後沒得練了，不說都會了', async t => {

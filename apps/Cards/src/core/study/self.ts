@@ -35,14 +35,14 @@ interface SelfWord {
 const isChinese = (item: Eligible): boolean => item.target.direction === null && item.target.word !== undefined
   && SELF_DECK.test(item.entry.path.replace(/\.md$/, '').trim());
 /** 國語比較的目標（§2-1）整組的字：點選填空的看卡型，翻面作答的看 word.group；不是比較的是 null。 */
-const comparedOf = ({ target }: Eligible): readonly string[] | null => target.kind?.id === 'group' ? target.kind.group.memberKeys : target.word?.group ?? null;
+const comparedOf = (target: Target): readonly string[] | null => target.kind?.id === 'group' ? target.kind.group.memberKeys : target.word?.group ?? null;
 
 /** 要自己背的字，照路徑、筆記順序（items 的順序）。 */
 function selfWords(items: readonly Eligible[]): SelfWord[] {
   const words = new Map<string, SelfWord>();
   for (const item of items) {
     const { word, direction } = item.target;
-    if (!word || !(direction !== null || (isChinese(item) && !comparedOf(item)))) continue;
+    if (!word || !(direction !== null || (isChinese(item) && !comparedOf(item.target)))) continue;
     const key = JSON.stringify([item.entry.path, direction !== null, word.exact]);
     let found = words.get(key);
     if (!found) words.set(key, found = { path: item.entry.path, key: word.exact, base: word.base, english: direction !== null, parts: [] });
@@ -59,10 +59,10 @@ export function passedIds(reviews: readonly ReviewEntry[]): Set<string> {
   return passed;
 }
 
-/** 決定這個字會過沒有的那幾份：英文有中翻英的看中翻英，其他看全部。 */
+/** 決定這個字會過沒有的那幾份：英文有中翻英的看中翻英，其他看全部。好幾份中翻英只停掉其中幾份時看還能練的，全部停掉才等它們恢復（L2 第二輪）。 */
 function deciding(word: SelfWord): SelfPart[] {
-  const spelling = word.parts.filter(part => part.side === 'zh-en');
-  return spelling.length ? spelling : word.parts;
+  const spelling = word.parts.filter(part => part.side === 'zh-en'), usable = spelling.filter(part => !part.stopped);
+  return usable.length ? usable : spelling.length ? spelling : word.parts;
 }
 const wordPassed = (word: SelfWord, passed: ReadonlySet<string>): boolean => deciding(word).every(part => passed.has(part.id));
 /** 這一項交給每天的複習了：自己會過；有中翻英的英翻中跟著整個字（拼對過，留著的英翻中就算那一次沒認得也交出去）。 */
@@ -82,8 +82,8 @@ function retired(words: readonly SelfWord[], passed: ReadonlySet<string>): Map<s
   }
   const result = new Map<string, string>();
   for (const word of words) {
-    const spelling = word.parts.find(part => part.side === 'zh-en');
-    if (!spelling || !wordPassed(word, passed) || word.key !== word.base || (meanings.get(word.base)?.size ?? 0) > 1) continue;
+    const spelling = deciding(word)[0];
+    if (spelling.side !== 'zh-en' || !wordPassed(word, passed) || word.key !== word.base || (meanings.get(word.base)?.size ?? 0) > 1) continue;
     for (const part of word.parts) if (part.side === 'en-zh') result.set(part.id, spelling.id);
   }
   return result;
@@ -105,8 +105,15 @@ export function notScheduled(items: readonly Eligible[], past: readonly ReviewEn
     else byPath.set(word.path, [word]);
     for (const part of word.parts) if (!handedOver(word, part, passed)) out.add(part.id);
   }
-  // 比較的：同一篇同一組一起看，點選填空和翻面作答的同一套。
-  const groups = new Map<string, { ids: string[]; keys: readonly string[]; words: readonly SelfWord[] }>();
+  // 比較的：同一篇同一組一起看，點選填空和翻面作答的同一套。開始了沒有看那一篇的每一張，暫停、篩掉的也算（L2 第二輪）。
+  const groupKey = (path: string, keys: readonly string[]): string => JSON.stringify([path, ...[...keys].sort()]);
+  const groups = new Map<string, { ids: string[]; keys: readonly string[]; words: readonly SelfWord[] }>(), begun = new Set<string>();
+  for (const entry of new Set(items.map(item => item.entry))) {
+    for (const target of byPath.has(entry.path) ? entry.deck.targets : []) {
+      const keys = target.id !== null && started.has(target.id) ? comparedOf(target) : null;
+      if (keys) begun.add(groupKey(entry.path, keys));
+    }
+  }
   for (const item of items) {
     const near = byPath.get(item.entry.path);
     if (!near) continue;
@@ -118,18 +125,23 @@ export function notScheduled(items: readonly Eligible[], past: readonly ReviewEn
       if (!started.has(item.id) && mates.length && !mates.some(word => wordPassed(word, passed))) out.add(item.id);
       continue;
     }
-    const keys = target.direction === null && target.word ? comparedOf(item) : null;
+    const keys = target.direction === null && target.word ? comparedOf(target) : null;
     if (!keys) continue;
-    const key = JSON.stringify([item.entry.path, ...[...keys].sort()]);
+    const key = groupKey(item.entry.path, keys);
     const found = groups.get(key);
     if (found) found.ids.push(item.id);
     else groups.set(key, { ids: [item.id], keys, words: near });
   }
-  for (const { ids, keys, words: near } of groups.values()) {
-    if (ids.some(id => started.has(id))) continue;
-    if (near.some(word => !word.english && keys.includes(word.key) && !wordPassed(word, passed))) for (const id of ids) out.add(id);
+  for (const [key, { ids, keys, words: near }] of groups) {
+    if (!begun.has(key) && near.some(word => !word.english && keys.includes(word.key) && !wordPassed(word, passed))) for (const id of ids) out.add(id);
   }
   return out;
+}
+
+/** 這幾篇裡現在練得了的、要自己背的目標：背到一半改成一般題、暫停的，從這一批拿掉。 */
+export function selfIds(input: TodayInput, paths: readonly string[]): Set<string> {
+  const { items } = eligibleTargets({ ...input, decks: input.decks.filter(entry => paths.includes(entry.path)) });
+  return new Set(selfWords(items).flatMap(word => word.parts).filter(part => !part.stopped).map(part => part.id));
 }
 
 /** 退場的英翻中 → 接手的中翻英，看現在的紀錄：目錄的顏色與加深的記穩了跟著中翻英（§2-5、§2-6）。 */

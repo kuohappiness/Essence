@@ -78,7 +78,7 @@ const statsText = ({ count, minutes }: { count: number; minutes: number }): stri
 function selfView(pick: StudyPick, { name, words, left, next }: SelfBatch): DoneView {
   return {
     title: words ? `這 ${String(words)} 個都會了` : '都會了',
-    detail: left ? `${name}還有 ${String(left)} 個` : `${name}全部會了，之後排進每天的複習`,
+    detail: left ? `${name}還有 ${String(left)} 個` : `${name}沒有要背的了，會了的之後排進每天的複習`,
     buttons: [...(left ? [{ kind: 'next' as const, label: `再 ${String(next)} 個`, pick }] : []), { kind: 'close', label: '先到這裡' }],
   };
 }
