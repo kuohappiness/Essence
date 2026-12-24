@@ -46,6 +46,7 @@ export const TIPS = {
   blocked: '筆記已自動儲存；暫時無法把新目標加入複習，讀取完成後請再按一次存檔',
   // 需要新版的卡組（任務說明 2-2、syntax.md §2-1）：Cards 不寫它，也不說「都已加入複習」。
   needsUpdate: '這篇筆記需要新版的外掛才讀得懂；筆記已自動儲存，更新外掛之前不會加入複習',
+  broken: '這篇筆記的屬性區寫法有問題，讀不出來；筆記已自動儲存，改好屬性區之前不會加入複習',
   /** 受阻：這台電腦還沒有一份成功的備份（D-150 第 3 點，外掛內備份任務說明 §1-6）；按鈕說明與小視窗也用這一句。 */
   backup: '筆記已自動儲存；備份還沒成功，先不把新目標加入複習，到設定頁看原因',
   restore: '筆記已自動儲存；正在還原，先不把新目標加入複習，還原完再按一次',
@@ -147,14 +148,14 @@ function saveTip(result: WriteResult, text: string, malformed: readonly Malforme
   if (result.kind === 'unchanged') return doneTip(0, malformed, hints);
   if (result.kind === 'stale') return TIPS.stale;
   if (result.kind === 'failed') return TIPS.failed;
-  if (result.kind === 'blocked' && result.reason === 'needs-update') return TIPS.needsUpdate;
+  if (result.kind === 'blocked' && result.reason === 'needs-update') return hints.broken ? TIPS.broken : TIPS.needsUpdate;
   const blocked = blockedTip(result);
   if (blocked) return parseDeck(text).points.some(point => !point.id) ? blocked : null;
   return null;
 }
 
-/** 這一篇的提示（不算寫錯，卡照常複習）：屬性寫法有問題、看不懂的出處。 */
-interface DeckHints { properties: readonly { line: number; message: string }[]; sources: readonly UnreadableSource[] }
+/** 這一篇的提示（不算寫錯，卡照常複習）：屬性寫法有問題、看不懂的出處。broken 是屬性區壞到讀不出格式，整篇先停，更新外掛也沒用。 */
+interface DeckHints { broken?: boolean; properties: readonly { line: number; message: string }[]; sources: readonly UnreadableSource[] }
 const NO_HINTS: DeckHints = { properties: [], sources: [] };
 
 const KINDS = ['needs-update', 'done', 'missing', 'issues', 'malformed', 'properties', 'sources'] as const;
@@ -164,7 +165,7 @@ const KINDS = ['needs-update', 'done', 'missing', 'issues', 'malformed', 'proper
  * 比較卡的標記加不上時整篇都不寫（tasks/question-type-seam.md §3），排在需要新版後面，用屬性有問題的樣子。
  */
 function buttonLook(status: ReturnType<State['deckStatus']>, hints: DeckHints): { kind: (typeof KINDS)[number]; icon: string; tip: string } {
-  if (status.needsUpdate) return { kind: 'needs-update', icon: 'alert-circle', tip: TIPS.needsUpdate };
+  if (status.needsUpdate) return { kind: 'needs-update', icon: 'alert-circle', tip: hints.broken ? TIPS.broken : TIPS.needsUpdate };
   if (status.mark === 'refused') return { kind: 'properties', icon: 'alert-triangle', tip: TIPS.markRefused };
   if (status.issues.length) return { kind: 'issues', icon: 'alert-triangle', tip: TIPS.issues(status.issues.length) };
   if (status.malformed.length) return { kind: 'malformed', icon: 'alert-triangle', tip: TIPS.malformed(status.malformed.length) };
@@ -305,7 +306,7 @@ export function wireSave(host: SaveHost): Saver {
   /** 這一篇的提示，依 state 目前讀到的內容。 */
   function hintsOf(state: State, path: string): DeckHints {
     const deck = state.decks().find(entry => entry.path === path)?.deck;
-    return deck ? { properties: deck.props.issues, sources: unreadableSources(app, path, deck, (term, code) => state.unitMaterials(path, term, code)) } : NO_HINTS;
+    return deck ? { properties: deck.props.issues, sources: unreadableSources(app, path, deck, (term, code) => state.unitMaterials(path, term, code)) } : state.deckStatus(path).broken ? { ...NO_HINTS, broken: true } : NO_HINTS;
   }
 
   /** 存檔還沒結束的卡組：再按不另外排一份。 */

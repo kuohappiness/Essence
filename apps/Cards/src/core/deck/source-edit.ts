@@ -1,11 +1,13 @@
 import { expandTabs, linesOf, listTree, maskInline, questionSyntax, stripId } from './markdown.ts';
 import type { Item, Line } from './markdown.ts';
 import { needsNewer } from './need.ts';
+import { sourceHolders } from './points.ts';
+import type { SourceHolder } from './points.ts';
 import { FIELD_SEPARATOR, fieldStart } from './fields.ts';
 import { parseDeck, readProperties } from './parse.ts';
 import { isAiSupplement, readSourceParts, sourceLinks, splitOutsideLinks, tracedSplit } from './sources.ts';
 import type { SourceItem, SourceOwner, SourcePart } from './sources.ts';
-import type { Deck, SourceFieldLayout, Span, Target, TargetLayout } from './types.ts';
+import type { Deck, SourceFieldLayout, Span, TargetLayout } from './types.ts';
 
 // 出處的寫回（tasks/edit-markup.md §4-3）：家長在小表單按「套用」才寫，寫的是 syntax §2-5 本來就有的寫法（D-164 第 6 點）。
 // 編輯的單位是讀的時候切出的原文段（§3-3 的 SourcePart），不是按鈕。只有兩種動作：換掉一段（連同接在後面、同一個單元的位置）、加一段。
@@ -138,9 +140,9 @@ function diff(before: string, after: string): TextChange[] {
 // ── 一欄出處的改動 ──
 
 /** 一欄出處與它在檔案裡的樣子：field 是 null 時目標還沒有出處欄位。 */
-interface Field { doc: Doc; deck: LaidOut; target: Target; layout: TargetLayout; field: SourceFieldLayout | null; node: Item | null }
+interface Field { doc: Doc; deck: LaidOut; target: SourceHolder; layout: TargetLayout; field: SourceFieldLayout | null; node: Item | null }
 function fieldOf(doc: Doc, deck: LaidOut, target: number): Field | null {
-  const found = deck.targets.find(each => each.line === target), layout = deck.layout.get(target);
+  const found = sourceHolders(deck).find(each => each.line === target), layout = deck.layout.get(target);
   if (!found || !layout) return null;
   const field = layout.fields[0] ?? null;
   return { doc, deck, target: found, layout, field, node: field ? findItem(doc.tree, field.line) : null };
@@ -338,12 +340,11 @@ export function editSource(input: SourceEditInput): SourceEditResult {
 /** 一項的讀法：remark 可以變（同一欄有沒有讀懂別的，只影響提示）。 */
 const meaning = ({ remark: _remark, ...item }: SourceItem): Omit<SourceItem, 'remark'> => item;
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
-/** 目標的意思，出處以外：行號除外，題目照完整內容比。 */
-function targetMeaning({ line: _line, fields: { sources: _sources, ...fields }, prompts, ...rest }: Target): unknown {
-  return { ...rest, fields, prompts: prompts.map(({ line: _at, ...prompt }) => prompt) };
-}
+/** 一項的意思，出處以外：行號除外（格式 2 比較組的 key 帶著行號，它的字另外有一欄），展開的進度與題目照完整內容比；讀到一半的 source 不用比。 */
+const meaningKeys = (key: string, value: unknown): unknown => key === 'line' || key === 'sources' || key === 'key' || key === 'source' ? undefined : value;
+const holderMeaning = (holder: SourceHolder): string => JSON.stringify(holder, meaningKeys);
 /** 一段的原文（去掉前後空白）；切不出原文的用讀出的字。 */
-const rawOf = (target: Target, part: SourcePart): string =>
+const rawOf = (target: SourceHolder, part: SourcePart): string =>
   part.from !== null && part.to !== null ? target.fields.sources[part.entry].slice(part.from, part.to).trim() : part.items.map(item => item.text).join(' ');
 
 /**
@@ -358,27 +359,28 @@ const fail = (code: string): { reason: string; failure: string } => ({ reason: R
  * 出處以外的核對（第 6 點）：屬性、每個目標（出處以外；第 index 個照 expect 比，其他照原本）、別的目標的出處按鈕、問題。
  * 成立時回傳第 index 個目標的前後；不成立是原因。
  */
-function verifyOthers(old: LaidOut, now: LaidOut, index: number, expect: (target: Target) => unknown = targetMeaning): { reason: string; failure: string } | null {
+function verifyOthers(old: LaidOut, now: LaidOut, index: number, expect: (target: SourceHolder) => string = holderMeaning): { reason: string; failure: string } | null {
   if (!same(old.props, now.props)) return fail('props');
-  if (old.targets.length !== now.targets.length) return fail('targets');
+  const before = sourceHolders(old), after = sourceHolders(now);
+  if (before.length !== after.length) return fail('targets');
   if (index < 0) return fail('target');
   const own = ownerOf(old);
-  for (const [at, target] of old.targets.entries()) {
-    const next = now.targets[at];
-    if (!same(at === index ? expect(target) : targetMeaning(target), targetMeaning(next))) return fail('target:' + at);
+  for (const [at, target] of before.entries()) {
+    const next = after[at];
+    if ((at === index ? expect(target) : holderMeaning(target)) !== holderMeaning(next)) return fail('target:' + at);
     if (at !== index && !same(sourceLinks(target.fields.sources, own), sourceLinks(next.fields.sources, own))) return fail('sources:' + at);
   }
   // 問題：行號會因為插行改變，照所屬的目標與內容比。
-  const problems = (deck: Deck): unknown[] => deck.problems.map(({ line: _line, columns: _columns, targetLine, ...problem }) => ({ ...problem, target: deck.targets.findIndex(target => target.line === targetLine) }));
-  if (!same(problems(old), problems(now))) return fail('problems');
+  const problems = (deck: Deck, holders: readonly SourceHolder[]): unknown[] => deck.problems.map(({ line: _line, columns: _columns, targetLine, ...problem }) => ({ ...problem, target: holders.findIndex(target => target.line === targetLine) }));
+  if (!same(problems(old, before), problems(now, after))) return fail('problems');
   return null;
 }
 function verifyParsed(old: LaidOut, now: LaidOut, plan: SourceEditPlan): { reason: string; failure: string | null } | null {
-  const index = old.targets.findIndex(target => target.line === plan.target);
+  const index = sourceHolders(old).findIndex(target => target.line === plan.target);
   const others = verifyOthers(old, now, index);
   if (others) return others;
   const own = ownerOf(old);
-  const target = old.targets[index], next = now.targets[index];
+  const target = sourceHolders(old)[index], next = sourceHolders(now)[index];
   const oldParts = old.layout.get(target.line)?.parts ?? [], newParts = now.layout.get(next.line)?.parts ?? [];
   const added = newParts.length - plan.untouched.length;
   if (added < 1) return fail('count');
@@ -441,9 +443,10 @@ export function fieldFixes(text: string, laid?: LaidOut): FieldFix[] {
   const deck = laid ?? parseDeck(text, { layout: true });
   const lines = linesOf(text), own = ownerOf(deck);
   // 編輯器每次重新解析都要算（§1-5 的速度）：多數的卡組沒有寫錯的名稱，有可能時才重建清單樹。
-  const tree = MAYBE_MISNAMED.test(text) ? listTree(lines, readProperties(lines).start) : [];
+  // 格式 2 看開頭詞，寫成別的字就是說明（syntax.md §12-4），不猜。
+  const tree = deck.props.format !== 2 && MAYBE_MISNAMED.test(text) ? listTree(lines, readProperties(lines).start) : [];
   const fixes: FieldFix[] = [];
-  for (const target of deck.targets) {
+  for (const target of sourceHolders(deck)) {
     const root = findItem(tree, target.line);
     // 改名之後子項目會變成出處的值、接續行會併進值、行尾的 ID 會變成出處的一部分：意思會變，這些不標。
     for (const item of root ? looseItems(root, target.implicit) : []) {
@@ -487,7 +490,8 @@ export function fixField(input: { text: string; fix: FieldFixAction; version: st
     const changes = colons.map(fix => { const colon = fix.spans[fix.spans.length - 1], at = offset(doc, colon.line, colon.to - 1); return { from: at, to: at + 1, insert: '：' }; });
     const text = applyChanges(input.text, changes);
     // 核對：全文只有那幾個字不同（長度相同）；重新解析之後和改之前完全一樣。
-    if (!same({ props: deck.props, points: deck.points, targets: deck.targets, problems: deck.problems }, parseDeck(text))) return { ok: false, reason: REASON.failed, failure: 'verify:colon action:冒號' };
+    const { layout: _layout, ...before } = deck;
+    if (!same(before, parseDeck(text))) return { ok: false, reason: REASON.failed, failure: 'verify:colon action:冒號' };
     return { ok: true, text, changes: diff(input.text, text), written: '' };
   }
   const line = input.fix.line;
@@ -554,17 +558,19 @@ const removeLine = (doc: Doc, line: number): TextChange => removeLines(doc, line
  * 讀起來和單獨讀這一項相同（remark 除外）；其他照 §4-3 第 6 點。
  */
 function verifyRename(old: LaidOut, now: LaidOut, fix: Rename, parent: number, loose: number): { reason: string; failure: string } | null {
-  const index = old.targets.findIndex(target => target.line === fix.target);
-  const expect = (target: Target): unknown => {
+  const index = old.points.findIndex(point => point.line === fix.target);
+  const expect = (point: SourceHolder): string => {
+    // 改名只有舊格式有：一個知識點剛好一個目標。
+    const target = old.points[index].faces[0];
     const shared = [...target.shared], prompts = target.prompts.map(prompt => ({ ...prompt, extras: [...prompt.extras] }));
     // 這一項的上一層是題目（含直接寫成題目的目標）時在那一題的 extras，否則在 shared。
     const list = prompts.find(prompt => prompt.line === parent)?.extras ?? shared;
     list.splice(loose, 1);
-    return targetMeaning({ ...target, shared, prompts });
+    return holderMeaning({ ...point, faces: [{ ...target, shared, prompts }] } as SourceHolder);
   };
   const others = verifyOthers(old, now, index, expect);
   if (others) return others;
-  const own = ownerOf(old), target = old.targets[index], next = now.targets[index];
+  const own = ownerOf(old), target = old.points[index], next = now.points[index];
   const before = (old.layout.get(target.line)?.parts ?? []).map(part => ({ raw: rawOf(target, part), items: part.items.map(meaning) }));
   const after = (now.layout.get(next.line)?.parts ?? []).map(part => ({ raw: rawOf(next, part), items: part.items.map(meaning) }));
   const alone = readSourceParts(fix.sources, own).map(part => part.items.map(meaning));

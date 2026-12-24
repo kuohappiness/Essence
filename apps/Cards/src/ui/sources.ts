@@ -1,5 +1,5 @@
 import type { App, TFile } from 'obsidian';
-import { headingKey, readSourceParts, SOURCE_PROBLEM_TEXT, splitSource } from '../review/index.ts';
+import { headingKey, readSourceParts, SOURCE_PROBLEM_TEXT, sourceHolders, splitSource } from '../review/index.ts';
 import type { SourceItem, SourceLink, SourceOwner, SourcePart, SourceScope, Span, TargetLayout } from '../review/index.ts';
 
 // 出處的 Obsidian 層（W6 §3-8）：出處的每一項由純函式（core/deck）變成連結的目標；這裡用 metadataCache 判斷
@@ -74,11 +74,10 @@ export function firstMaterial(app: App, deckPath: string, materials: readonly st
  * 寫回時一起換掉；whole 是那一段連同它們的原文（表單上的「原文」）；scope 是那一段跟著哪個單元（表單預選單元用，L2 第一輪 R3）。
  */
 export interface UnreadableSource { line: number; name: string; text: string; tip: string; item: SourceItem; at: Span | null; part: number; follows: SourceItem[]; whole: string; scope: SourceScope }
-interface SourceDeck {
+type SourceDeck = Parameters<typeof sourceHolders>[0] & {
   props: SourceOwner & { materials: readonly string[] };
-  targets: readonly { line: number; name: string; fields: { sources: readonly string[] } }[];
   layout?: ReadonlyMap<number, Pick<TargetLayout, 'entries' | 'parts'>>;
-}
+};
 
 /** 一段的原文；切不出來時用讀出的字。 */
 const partText = (sources: readonly string[], part: SourcePart): string =>
@@ -157,7 +156,7 @@ export function unreadableSources(app: App, deckPath: string, deck: SourceDeck, 
     if (!found.some(each => each !== 'term')) return null;
     return ORDER.find(each => found.includes(each)) ?? null;
   }
-  return deck.targets.flatMap(({ line, name, fields }) => {
+  return sourceHolders(deck).flatMap(({ line, name, fields }) => {
     // 有 layout 時段已經讀好了（編輯器每次重新解析都要算，不讀第二次，§1-5 的速度）。
     const layout = deck.layout?.get(line);
     const parts = layout?.parts ?? readSourceParts(fields.sources, deck.props);

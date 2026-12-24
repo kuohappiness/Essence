@@ -234,6 +234,7 @@ void test('退回：現有資料需要比那一版新的版本時拒絕，列出
     [{ 'Essence Cards/壞.md': '---\n科目: [\n需要版本: 0.0.1\n---\n' + goal }, /Essence Cards\/壞\.md：需要版本的寫法讀不懂/],
     [{ 'Essence Cards/格式2.md': '---\n格式: 2\n---\n' + goal }, /Essence Cards\/格式2\.md：格式 2 需要版本 0\.8\.0/],
     [{ 'Essence Cards/格式新.md': '---\n格式: 新\n---\n' + goal }, /Essence Cards\/格式新\.md：格式的寫法讀不懂/],
+    [{ 'Essence Cards/考試範圍/段考一.md': '- 國二上英文 L1\n- 國二上英文 主題：所有格\n' }, /Essence Cards\/考試範圍\/段考一\.md：選了「主題：」的單元，需要版本 0\.8\.0/],
     [{ [log]: JSON.stringify({ t: '2026-10-28T10:00:00.000+08:00', need: '0.2.0', lt: 'aaaaaa', r: 'good', v: '12345678' }) + '\n' }, /複習紀錄：1 個學習目標的紀錄需要比 0\.1\.0 新的版本（aaaaaa）/],
     [{ [log]: JSON.stringify({ t: '2026-10-28T10:00:00.000+08:00', need: 'v0.1.0', set: 'cap', val: 20 }) + '\n' }, /複習紀錄：有讀不懂的行，辨認不出影響哪些學習目標/],
   ];
@@ -242,7 +243,7 @@ void test('退回：現有資料需要比那一版新的版本時拒絕，列出
     await assert.rejects(installVault({ vault, release: '0.1.0', local }), (error: Error) => /需要比 0\.1\.0 新的版本才讀得懂，不能退回這一版/.test(error.message) && message.test(error.message));
     assert.deepEqual(await plugin(vault), [], Object.keys(files)[0]);
   }
-  const vault = await makeVault(t, { 'Essence Cards/舊.md': '---\n需要版本: 0.1.0\n---\n' + goal,
+  const vault = await makeVault(t, { 'Essence Cards/舊.md': '---\n需要版本: 0.1.0\n---\n' + goal, 'Essence Cards/考試範圍/段考一.md': '- 國二上英文 L1\n- 國二上國文 L4 主題：友情\n',
     [log]: JSON.stringify({ t: '2026-10-28T10:00:00.000+08:00', need: '0.0.9', lt: 'aaaaaa', r: 'good', v: '12345678' }) + '\n' }, { plugin: false });
   assert.equal((await installVault({ vault, release: '0.1.0', local })).version, '0.1.0');
   assert.deepEqual(await plugin(vault), ['main.js', 'manifest.json', 'styles.css']);

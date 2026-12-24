@@ -90,11 +90,11 @@ function kindOf(entry: EntryInfo, questions: readonly ReadQuestion[], note: Para
     }
     case 'group': {
       const { texts, values, group } = style.choices;
-      // 同一篇可以有兩筆比較同一組字，各記各的：組的身分加上是哪一筆，不會併成一張。
-      return { id: 'group', group: { word: texts[style.at], members: texts, key: group + '@' + String(entry.line), title: entry.name, wordKey: values[style.at], memberKeys: values, ...(texts.length === 2 ? { twice: true as const } : {}) } };
+      // 同一篇可以有兩筆比較同一組字，各記各的：組的身分加上是哪一筆，不會併成一張。名稱可能就寫了道理，不放在卡上（和翻面、單選一樣）。
+      return { id: 'group', group: { word: texts[style.at], members: texts, key: group + '@' + String(entry.line), title: '', wordKey: values[style.at], memberKeys: values, ...(texts.length === 2 ? { twice: true as const } : {}) } };
     }
     case 'sentence': {
-      const { sentence, problems } = sentenceOf(entry.name, questions.map(each => each.prompt), entry.english);
+      const { sentence, problems } = sentenceOf('', questions.map(each => each.prompt), entry.english, true);
       problems.forEach(note);
       if (!sentence) throw TypeError('排序的題目讀不成：' + entry.name);
       return { id: 'order', order: { style: 'sentence', ...sentence } };

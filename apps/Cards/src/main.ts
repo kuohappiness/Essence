@@ -582,7 +582,7 @@ export default class EssenceCardsPlugin extends Plugin {
       // 出處的欄位名稱寫錯、半形冒號（§1-4）：後面的字要每一段都讀得懂，和看不懂的出處同一個判斷；點了問一句。
       readable: (state, deck, sources) => {
         const path = pathOf(state);
-        return !path || !unreadableSources(this.app, path, { props: deck.props, targets: [{ line: 0, name: '', fields: { sources } }] }, (term, code) => this.state?.unitMaterials(path, term, code) ?? []).length;
+        return !path || !unreadableSources(this.app, path, { props: deck.props, points: [{ line: 0, name: '', implicit: false, fields: { sources } }] }, (term, code) => this.state?.unitMaterials(path, term, code) ?? []).length;
       },
       onFix: (view, fix, from) => { openFieldFix(view, from, sourceEntry(view), fix.kind); },
     });

@@ -205,7 +205,7 @@ void test('§12-5：題目底下自己的選項優先；同一組照比對值看
 void test('§12-5：比較的組：成員照這一行寫的，兩筆同一組的字不會併成一張', () => {
   const deck = parseDeck(head('國語') + '- 甲 ^aaaaaa\n    - 比較：測;;側;;廁\n    - ==測==量\n    - 右==側==\n- 乙 ^bbbbbb\n    - 比較：側;;測;;廁\n    - ==測==驗\n');
   const groups = deck.targets.map(face => face.kind?.id === 'group' ? face.kind.group : null);
-  assert.deepEqual(groups.map(group => [group?.word, group?.members, group?.title]), [['測', ['測', '側', '廁'], '甲'], ['側', ['測', '側', '廁'], '甲'], ['測', ['側', '測', '廁'], '乙']]);
+  assert.deepEqual(groups.map(group => [group?.word, group?.members, group?.title]), [['測', ['測', '側', '廁'], ''], ['側', ['測', '側', '廁'], ''], ['測', ['側', '測', '廁'], '']]);
   assert.equal(groups[0]?.key, groups[1]?.key);
   assert.notEqual(groups[0]?.key, groups[2]?.key);
 });

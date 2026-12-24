@@ -192,7 +192,7 @@ export function wireDeckActions(host: DeckActionsHost): { refresh: () => void } 
     if (!alive) return;
     const text = view.editor.getValue();
     const feedback = previewFeedback.get(app) ? host.feedback?.(path, text) : undefined;
-    const session = createPreview({ path, deck: parseDeck(text), reveal: previewReveal.get(app), ...feedback ? { feedback } : {} });
+    const session = createPreview({ path, deck: host.state()?.preview(path, text) ?? parseDeck(text), reveal: previewReveal.get(app), ...feedback ? { feedback } : {} });
     if (session) host.preview(session);
     else host.notify(NO_PREVIEW);
   }

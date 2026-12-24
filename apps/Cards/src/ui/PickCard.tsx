@@ -1,6 +1,6 @@
-import { anchorParts, extraLabel, questionOf, RATING_LABELS, singleExtras, singleQuestion } from '../review/index.ts';
+import { anchorParts, pickNotes, questionOf, RATING_LABELS, singleQuestion } from '../review/index.ts';
 import type { CardView, PickView } from '../review/index.ts';
-import { Icon } from './Icon.tsx';
+import { Extras } from './Extras.tsx';
 import { Markdown } from './Markdown.tsx';
 import { Rates, type BodyProps, type BottomProps, type Screen } from './screen.tsx';
 
@@ -59,6 +59,7 @@ function PickBody({ view, app, act, onPainted, onFail }: BodyProps): React.JSX.E
   // 對照（D-203）：整組都沒有記憶錨點時只剩一排字，不放（D-266 第 3 點）；有的有、有的沒有照舊列整組。多音字底下其他的補充照舊。
   const anchored = group.rows.some(row => row.anchor !== null && row.anchor.trim() !== '');
   const rest = group.choice?.rest.length ? group.choice.rest : null;
+  const notes = pick.stage === 'result' ? pickNotes(card) : null;
   /** 一格的內容：一格一個字的卡是一顆按鈕；一列可以放好幾個的卡（tasks/matching-many.md §6）是容器，裡面每個小塊是自己的按鈕（能改的列才能點）。 */
   const slotOf = (cell: PickView['cells'][number], index: number, movable: boolean): React.JSX.Element => {
     if (!many) return <button type="button" className="ec-pick-slot is-text" data-state={cell.state} data-index={index} aria-label={`第 ${String(index + 1)} 格`}><span className="ec-pick-fill">{cell.state === 'retry' ? <s>{cell.text}</s> : cell.wrong ? <><s aria-label={`選錯了：${cell.wrong}`}>{cell.wrong}</s> {cell.text}</> : cell.text || '　'}</span></button>;
@@ -75,25 +76,16 @@ function PickBody({ view, app, act, onPainted, onFail }: BodyProps): React.JSX.E
     <ul className="ec-pick-rows">{card.blanks.map((blank, index) => {
       const cell = pick.cells[index];
       const movable = pick.stage === 'answer' || (pick.stage === 'retry' && cell.state === 'retry');
-      const extras = single && pick.stage === 'result' ? singleExtras(blank) : [];
+      // 題目寫在別篇的「沿用」底下時，連結與圖照那一篇的找（syntax.md §12-8）。
+      const path = blank.prompt.from?.path ?? card.deck;
       return <li key={blank.prompt.fingerprint + String(index)} className={'ec-pick-row' + (index === pick.cursor ? ' is-on' : '') + (movable ? '' : ' is-locked')} onClick={() => { act({ kind: 'row', index }); }}>
         <span className="ec-pick-mark" data-state={cell.state}>{MARKS[cell.state] ?? ''}</span>
         <div className="ec-pick-text">
-          <Markdown app={app} text={single ? singleQuestion(blank) : questionOf(blank.prompt)} sourcePath={card.deck} mode="pick"
+          <Markdown app={app} text={single ? singleQuestion(blank) : questionOf(blank.prompt)} sourcePath={path} mode="pick"
             slotNode={slotOf(cell, index, movable)}
             onReady={index === 0 ? onPainted : undefined} onFail={(error, path) => { onFail('front', error, path); }} />
         </div>
-        {extras.length > 0 && <div className="ec-single-back ec-answer">{extras.map((extra, at) => {
-          const { label, body } = extraLabel(extra);
-          if (label === '記憶錨點') return <div key={at} className="ec-ex-item is-anchor">
-            <span className="ec-bulb" role="img" aria-label="記憶提示"><Icon type="bulb" /></span>
-            <div className="ec-ex-body"><div className="ec-ex-row">{back(body)}</div></div>
-          </div>;
-          return <div key={at} className="ec-ex-item">
-            {label && <div className="ec-ex-label">{label}：</div>}
-            <div className="ec-ex-row">{back(body)}</div>
-          </div>;
-        })}</div>}
+        {notes && <Extras items={notes.rows[index]} app={app} sourcePath={path} className="ec-single-back" onFail={onFail} />}
       </li>;
     })}</ul>
     {/* 對照（D-203）：上下排、不標結果；這次考到的照句子的順序排前面 */}
@@ -109,6 +101,7 @@ function PickBody({ view, app, act, onPainted, onFail }: BodyProps): React.JSX.E
     })}
     {rest !== null && <div className="ec-cmp-rest">{rest.map((text, i) => note(text, i, 'ec-cmp-line'))}</div>}
     </div>}
+    {notes && <Extras items={notes.rest} app={app} sourcePath={card.deck} className="ec-ex" onFail={onFail} />}
   </article>;
 }
 

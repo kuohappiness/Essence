@@ -157,8 +157,9 @@ export interface SentenceOrder { title: string; lang?: 'zh-Hant'; prompts: reado
  */
 /**
  * lower：句首那塊寫成大寫、出卡時照小寫出（D-266 第 4 點，parse.ts 讀完整份英文卡組才標）；沒有時不帶這一欄。
+ * false 只有格式 2 有：另一種排法把它放在句中也寫大寫，是名字，照留（syntax.md §12-4）。
  */
-export interface SentenceCells { head: string; words: readonly string[]; tails: readonly string[]; starts: readonly boolean[]; others?: readonly SentenceAlt[]; lower?: true }
+export interface SentenceCells { head: string; words: readonly string[]; tails: readonly string[]; starts: readonly boolean[]; others?: readonly SentenceAlt[]; lower?: boolean }
 /** 一種另一種排法：詞塊（和題目那一行同一組，順序不同）、每一格後面的字，source 是那一行補充的原文（畫面照它跳過那一行，§5）。 */
 export interface SentenceAlt { words: readonly string[]; tails: readonly string[]; source: string }
 /**

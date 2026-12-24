@@ -1,4 +1,4 @@
-import { codeKey, partName, sourceLinks, termKey, termRank } from '../deck/index.ts';
+import { brokenLines, codeKey, partName, sourceLinks, termKey, termRank } from '../deck/index.ts';
 import type { Deck, SourceItem, Target } from '../deck/index.ts';
 import type { MemoryColor, WeakDeck } from '../study/index.ts';
 import { compareCode, compareTerm } from './order.ts';
@@ -101,7 +101,7 @@ function problemsOf(entries: readonly CatalogDeck[]): UnitProblem[] {
   const add = (kind: UnitProblem['kind'], found: { path: string; line: number }[]): void => {
     if (found.length) list.push({ kind, count: found.length, path: found[0].path, line: found[0].line });
   };
-  add('target', entries.flatMap(({ path, deck }) => deck.targets.filter(target => !target.ok).map(target => ({ path, line: target.line }))));
+  add('target', entries.flatMap(({ path, deck }) => brokenLines(deck).map(line => ({ path, line }))));
   add('property', entries.flatMap(({ path, deck }) => deck.props.issues.map(issue => ({ path, line: issue.line }))));
   return list;
 }

@@ -11,8 +11,8 @@ import type { ChoiceLine, Report, Row } from './rows.ts';
 // 鍵只看這一題自己：看不出來的標錯誤、不出題，不猜。
 
 export type EntryKind = 'general' | 'word' | 'compare' | 'couplet';
-/** 判斷一題要看的：這一筆的種類、同一層的選項；word 是有英文單字那一行（沒有中文的句子畫面會接上意思）；english 是英文的卡組。 */
-export interface EntryContext { kind: EntryKind; choices: Choices | null; word: boolean; english: boolean }
+/** 判斷一題要看的：這一筆的種類、同一層的選項；meaning 是英文單字那一行的意思，沒有中文的句子畫面在後面接上它，名稱不是那種寫法時是 null；english 是英文的卡組。 */
+export interface EntryContext { kind: EntryKind; choices: Choices | null; meaning: string | null; english: boolean }
 
 /** 讀一行選項；讀不成時回傳原因。 */
 export function readChoices({ body, nested }: ChoiceLine): Choices | string {
@@ -27,7 +27,13 @@ export function readChoices({ body, nested }: ChoiceLine): Choices | string {
   return { texts, keys: keys as string[], values: values as string[], group: JSON.stringify([...values].sort()) };
 }
 
-export function judgeRows(rows: readonly Row[], { kind, choices, word, english }: EntryContext, report: Report): ReadQuestion[] {
+/** 要寫的字也出現在意思裡（`go｜v. 去 (go-went-gone)`）：接上去就是把答案寫在題目上。整個字才算。 */
+function shows(meaning: string, answers: readonly string[]): boolean {
+  const words = (text: string): string => ` ${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+  return answers.some(answer => words(meaning).includes(words(answer)));
+}
+
+export function judgeRows(rows: readonly Row[], { kind, choices, meaning, english }: EntryContext, report: Report): ReadQuestion[] {
   const wrong = (at: { line: number }, message: string, code: Parameters<Report>[1] = 'question-invalid'): void => { report(at, code, message, 'error'); };
   const ignored = (at: { line: number }, message: string): void => { report(at, 'row-ignored', message, 'error'); };
   const questions: ReadQuestion[] = [];
@@ -75,8 +81,10 @@ export function judgeRows(rows: readonly Row[], { kind, choices, word, english }
     if (hasSeparator(read.answer)) { wrong(row, '打字的題目不能用 ;;；好幾種說法都算對時，用一條直線 | 隔開'); return; }
     const { typed, problem } = typedAnswer(read.answer, row.word ?? '打字');
     if (problem) { wrong(row, problem.message, problem.code); return; }
-    if (part && !word && !hasHan(read.question)) report(row, 'row-note', '這一行沒有中文，畫面上看不出要寫哪個字；在後面補上中文意思');
-    accept(row, part, { id: 'typing' }, qa(row, read, typed));
+    const bare = part !== '' && !hasHan(read.question);
+    const added = bare && meaning && !shows(meaning, typed ?? []) ? `${read.question}（${meaning}）` : null;
+    if (bare && added === null) report(row, 'row-note', meaning ? '名稱那一行的意思裡有這一題的答案，不接在題目後面；在這一行後面補上中文意思' : '這一行沒有中文，畫面上看不出要寫哪個字；在後面補上中文意思');
+    accept(row, part, { id: 'typing' }, { ...qa(row, read, typed), ...added === null ? {} : { front: added } });
   }
 
   /** 一聯詩（§12-3）：剛好一個空格，而且只有一邊有字；字在後面是上句。 */
@@ -130,7 +138,8 @@ export function judgeRows(rows: readonly Row[], { kind, choices, word, english }
     if (row.word === '打字') { typedQuestion(row, ''); return; }
     if (row.word === '排序' || row.word === '全詩') {
       const prompt = flip(row);
-      if (row.word === '全詩' ? !poemOf('', prompt, []) : !sentenceOf('', [prompt], english).sentence) { wrong(row, `「${row.word}」要在一行裡挖兩格以上，每一格是純文字：==甲==、==乙==`); return; }
+      const read = row.word === '全詩' ? { sentence: poemOf('', prompt, []), problems: [] } : sentenceOf('', [prompt], english, true);
+      if (!read.sentence) { wrong(row, read.problems.at(0)?.message ?? `「${row.word}」要在一行裡挖兩格以上，每一格是純文字：==甲==、==乙==`); return; }
       accept(row, '', { id: row.word === '全詩' ? 'poem' : 'sentence' }, prompt);
       return;
     }

@@ -9,7 +9,7 @@ import { facesOf } from './faces.ts';
 import type { Choices, EntryInfo, ReadQuestion } from './faces.ts';
 import { judgeRows, readChoices } from './judge.ts';
 import type { EntryContext, EntryKind } from './judge.ts';
-import { hasHan, openingOf, PARTS } from './lines.ts';
+import { hasHan, meaningOf, openingOf, PARTS } from './lines.ts';
 import { collectRows, FIELDS } from './rows.ts';
 
 // 讀格式 2 的一篇（syntax.md §12）：清單最上層的一項是一筆。先收每一行是什麼，再看這一筆是哪一種、每一題算哪一份，寫錯的標出來。
@@ -33,7 +33,7 @@ function wordLine(name: string): { left: string; right: string; near: boolean } 
 export function readFormat2(lines: readonly Line[], start: number, props: DeckProps, options: { subject: string | null; problems: Problem[]; layouts: Map<number, TargetLayout> | null }): { points: Point[]; carries: Carry[] } {
   const points: Point[] = [], carries: Carry[] = [], seenIds = new Set<string>();
   for (const root of listTree(lines as Line[], start)) {
-    if (isCarry(root)) { carries.push(readCarry(lines, root, props, options.problems)); continue; }
+    if (isCarry(root)) { carries.push(readCarry(lines, root, props, options)); continue; }
     const entry = readEntry(lines, root, options.subject, props.selfPaced === true);
     if (entry.point === null) { options.problems.push(...entry.problems.filter(problem => problem.code === 'entry-note')); continue; }
     options.problems.push(...entry.problems);
@@ -95,7 +95,7 @@ function readEntry(lines: readonly Line[], root: Item, subject: string | null, s
   if (named.problem === 'misplaced-id') report(root, named.problem, 'ID 跑到名稱中間；照樣認得，存檔時移回行尾');
   if (named.problem === 'ambiguous-id') { stopped = true; report(root, named.problem, '名稱那一行有兩個以上的 ID，先不出題，等家長選要用哪一個', 'error'); }
   if (lostName) stop(root, '少縮了一層：這一行要放在某一筆底下；要自成一筆，就在上面寫一行名稱');
-  const context: EntryContext = { kind, choices, word: word !== null, english };
+  const context: EntryContext = { kind, choices, meaning: bar && !bar.near ? meaningOf(bar.right) : null, english };
   const questions: ReadQuestion[] = [];
   if (!stopped) {
     if (word) questions.push({ part: '.read', word: null, prompt: { kind: 'qa', line: root.line, question: word.left, answer: word.right, extras: [], typed: null, fingerprint: wordPrint! }, style: { id: 'flip' } });

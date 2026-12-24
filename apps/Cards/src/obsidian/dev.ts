@@ -2,6 +2,7 @@ import { entryCheck, entryUnread, type EntryDevHost } from './dev-entry.ts';
 import { examDev } from './dev-exam.ts';
 import { practiceDev } from './dev-practice.ts';
 import { selfDev } from './dev-self.ts';
+import { format2Dev } from './dev-format2.ts';
 import { aiCardsDev } from './dev-ai.ts';
 import { aiProbe } from './dev-ai-probe.ts';
 import { quizDev, quizProbe } from './dev-quiz.ts';
@@ -103,6 +104,8 @@ const commands: Record<string, DevCommand> = {
   exam: { name: 'Essence 開發：考試範圍（截圖）', run: (host, _ids, params) => examDev(hostFor(host), params.do, `${W6_ROOT}/結果/考試 ${stampOf(new Date())}`), desktop: true, root: W6_ROOT },
   // 小考前的密集複習（tasks/quiz-practice.md §6）：目錄的單篇入口、練一輪、完成畫面、暫停與恢復、小考檔。
   'quiz-practice': { name: 'Essence 開發：小考前的密集複習（截圖）', run: host => practiceDev(hostFor(host), `${W6_ROOT}/結果/練習 ${stampOf(new Date())}`), desktop: true, root: W6_ROOT },
+  // 新筆記格式（tasks/format-2-reader.md §5 PR 5）：按存檔補 ID 與需要版本、沿用、每一種題型答一次、以前分開記的先停與恢復、摺疊全部。
+  'format-2': { name: 'Essence 開發：新筆記格式（截圖）', run: host => format2Dev(hostFor(host), `${W6_ROOT}/結果/格式二 ${stampOf(new Date())}`), desktop: true, root: W6_ROOT },
   // 背單字、學字詞（tasks/self-study-words.md §2-3、§2-4）：背到一半離開、再進來、背完一批、答錯就離開、明天的份、目錄的按鈕。
   'self-words': { name: 'Essence 開發：背單字、學字詞（截圖）', run: host => selfDev(hostFor(host), `${W6_ROOT}/結果/背單字 ${stampOf(new Date())}`, host.device), desktop: true, root: W6_ROOT },
   // 小考標記（tasks/quiz-mark.md §6）：目錄設小考、入口那一列、日期過了、取消、段考同時生效、連結。

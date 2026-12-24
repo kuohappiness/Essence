@@ -1,5 +1,5 @@
 import type { Files } from '../core/files.ts';
-import { codeKey, isDeckPath, isOutside, needsNewer, occupiedIds, parseDeck, relate, setDeckStatus as setStatusLine, withoutPoints } from '../core/deck/index.ts';
+import { codeKey, isDeckPath, isOutside, needsNewer, occupiedIds, parseDeck, previewDeck, relate, setDeckStatus as setStatusLine, withoutPoints } from '../core/deck/index.ts';
 import type { Deck } from '../core/deck/index.ts';
 import { buildIndex, compareCode, compareTerm, decksInScope, editScope, SNAPSHOT_FOLDER, newScopeText, paintCatalog, parseScope, scopeCheck, scopeDate, scopeDay, scopePeriod, scopeUnitKeys, targetsInScope, unitInScope } from '../core/catalog/index.ts';
 import type { Catalog, CatalogIndex, QuizInput, QuizResolved, QuizRow, ScopeCheck, ScopeFile, ScopePeriod, ScopeUnit, UnitNode } from '../core/catalog/index.ts';
@@ -240,6 +240,8 @@ export interface State {
   selfBatch(pick: StudyPick): SelfBatch | null;
   /** 卡組筆記的全部卡的目標（D-146）：這一篇啟用中、可以出的目標 ID；草稿、暫停、轉錄稿、還沒讀完是空的。 */
   deckTargets(path: string): readonly string[];
+  /** 預覽要的這一篇：text 是編輯器目前的文字；格式 2 的 `沿用` 照現在讀到的其他卡組找原來那一筆。什麼都不寫，手上的卡組不變。 */
+  preview(path: string, text: string): Deck;
   /** 跨單元的出處要在哪裡找（§10）：那個單元的每一篇，照路徑，各自的材料照原順序；對不到單元是空的。科目算 path 這一篇的。 */
   unitMaterials(path: string, term: string, code: string): readonly { path: string; materials: readonly string[]; name: string }[];
   /**
@@ -304,7 +306,7 @@ export interface State {
    * 存檔按鈕用。malformed 只涵蓋寫法的問題，不代表其餘的目標都會出題（還沒到期、別篇需要新版、草稿、暫停等）。
    * 需要新版的卡組只回 needsUpdate（沒有要補的、沒有可以處理的問題：Cards 不寫它）。
    */
-  deckStatus(path: string): { missing: number; issues: IdIssue[]; malformed: Malformed[]; needsUpdate?: true; /** 這篇有比較卡（tasks/question-type-seam.md §3）：標記還沒寫（missing，按鈕不是「沒有要做的」），或屬性區加不上（refused，要家長改）。 */ mark?: 'missing' | 'refused' };
+  deckStatus(path: string): { missing: number; issues: IdIssue[]; malformed: Malformed[]; needsUpdate?: true; /** 需要新版的是因為屬性區寫壞、讀不出格式：要改屬性區，更新外掛沒有用。 */ broken?: true; /** 這篇有比較卡（tasks/question-type-seam.md §3）：標記還沒寫（missing，按鈕不是「沒有要做的」），或屬性區加不上（refused，要家長改）。 */ mark?: 'missing' | 'refused' };
   /** 存檔（開著的筆記）：排進寫入的那一列，補 ID、歸位、改縮排，寫進磁碟並核對後才採用。 */
   save(editor: EditorHandle): Promise<WriteResult>;
   /**
@@ -402,6 +404,8 @@ export interface State {
 
 /** 第一次載入最多等範圍檔多久（毫秒，tasks/exam-scope.md §4）。 */
 const EXAM_WAIT = 2000;
+/** 屬性區寫壞、讀不出格式或需要版本（parse.ts 的 markedIn）；讀得出來、只是這一版不認得的值不算。 */
+const unreadableProps = (deck: Deck | undefined): boolean => deck !== undefined && deck.props.statusRead === 'invalid' && (deck.props.format === false || deck.props.need === false);
 const EMPTY_HISTORY: History = { reviews: [], changes: [], problems: [], cancelled: [], seen: [], held: [], split: [], incomplete: false };
 const byPath = (a: DeckEntry, b: DeckEntry): number => a.path < b.path ? -1 : a.path > b.path ? 1 : 0;
 /** 兩篇單元的先後，和目錄同一個順序（年級學期、編號）；不用目錄的索引，它是照併好「沿用」之後的卡組建的。 */
@@ -1099,6 +1103,7 @@ export function createState(options: StateOptions): State {
     const found = deckList.flatMap(entry => entry.deck.points.filter(point => point.id === id).map(point => ({ path: entry.path, point })));
     if (!found.length) return { why: EXISTING_WHY.noTarget };
     if (found.length > 1) return { why: WHY.takenId(id) };
+    if (found[0].point.source) return { why: EXISTING_WHY.format2 };
     return found[0].point.ok && !found[0].point.implicit ? { path: found[0].path } : { why: EXISTING_WHY.targetBroken };
   }
   /** 一次寫入的結果裡只能說「失敗」的那幾種，對一篇的每一項的原因；逾時記進 locked。 */
@@ -1300,7 +1305,7 @@ export function createState(options: StateOptions): State {
     addLocked: path => addLocks.has(path),
     deckStatus(path) {
       if (!life.loaded) return { missing: 0, issues: [], malformed: [] };
-      if (gated.includes(path)) return { missing: 0, issues: [], malformed: [], needsUpdate: true };
+      if (gated.includes(path)) return { missing: 0, issues: [], malformed: [], needsUpdate: true, ...unreadableProps(deckMap.get(path)) ? { broken: true } : {} };
       const status = tracker.status(path, relatedProblems.get(path));
       // 手機不寫卡組（D-134），不用算。
       const mark = options.fillIds ? markOf(tracker.text(path), version) : null;
@@ -1337,7 +1342,7 @@ export function createState(options: StateOptions): State {
       if (!life.loaded || tracker.isDuplicate(id) || gatedIds.has(id)) return { kind: 'unusable' };
       const found = deckList.flatMap(entry => entry.deck.points.filter(point => point.id === id).map(point => ({ path: entry.path, point })));
       if (!found.length) return { kind: 'none' };
-      return found.length === 1 && found[0].point.ok ? { kind: 'one', path: found[0].path, name: found[0].point.name } : { kind: 'unusable' };
+      return found.length === 1 && found[0].point.ok && !found[0].point.source ? { kind: 'one', path: found[0].path, name: found[0].point.name } : { kind: 'unusable' };
     },
     aiStopped(path) {
       const skip = life.loaded ? tracker.lines(path) : new Set<number>();
@@ -1459,6 +1464,7 @@ export function createState(options: StateOptions): State {
     },
     selfRows: () => life.loaded ? selfRows() : [],
     selfBatch: pick => life.loaded ? selfBatch(pick) : null,
+    preview: (path, text) => previewDeck(path, parseDeck(text), deckList, compareDecks),
     deckTargets: path => life.loaded ? catalogIndex().deckTargets(path) : [],
     unitMaterials(path, term, code) {
       const subject = deckMap.get(path)?.props.subject ?? null;

@@ -1,4 +1,4 @@
-import { expandTabs, frontmatterLines, GROUP_DERIVED_KEYS, headingKey, linesOf, listTree, markNeed, nameIds, needsOf, parseDeck } from '../deck/index.ts';
+import { expandTabs, frontmatterLines, GROUP_DERIVED_KEYS, headingKey, linesOf, listTree, markNeed, nameIds, needsOf, parseDeck, readProperties } from '../deck/index.ts';
 import type { Deck, Line } from '../deck/index.ts';
 import { canRead, PICK_NEEDS } from '../version/index.ts';
 import { findItem, introBoxes } from './intro.ts';
@@ -27,6 +27,7 @@ export const WHY = {
   takenId: (id: string): string => `學習目標 ID「${id}」和別的學習目標重複，請先改掉其中一個`,
   need: '有比較卡，卡組的屬性區加不上「需要版本」，請手動搬',
   verify: '搬出來會改到別的內容，請手動搬',
+  format2: '這一篇是新格式（格式: 2），框裡的項目是舊的寫法，還不能直接加入',
 } as const;
 
 const REASON = /^理由\s*[：:]/;
@@ -307,8 +308,9 @@ function moveOneDeepen(text: string, ref: ItemRef, context: MoveContext): { text
   return { text: next };
 }
 
-/** 一次加入的項目分兩種搬法：候選（含「候選卡片（加深）」）照 §2 一起搬，加深的學習目標照 §3-3 一項一項搬。 */
+/** 一次加入的項目分兩種搬法：候選（含「候選卡片（加深）」）照 §2 一起搬，加深的學習目標照 §3-3 一項一項搬。格式 2 的卡組一項都不搬。 */
 export function moveItems(text: string, refs: readonly ItemRef[], context: MoveContext): MovePlan {
+  if (readProperties(linesOf(text)).props.format === 2) return { text: null, moved: [], left: refs.map(ref => ({ ref, why: WHY.format2 })) };
   const deepen = refs.filter(ref => ref.kind === 'deepen'), plain = refs.filter(ref => ref.kind !== 'deepen');
   const first = plain.length ? moveCandidates(text, plain, context) : { text: null, moved: [], left: [] };
   if (!deepen.length) return first;

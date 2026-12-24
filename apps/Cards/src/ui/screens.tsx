@@ -150,9 +150,12 @@ function FlipBody(props: BodyProps): React.JSX.Element {
   const { card, revealed } = view;
   const prompt = card.prompt;
   const answer = prompt.kind === 'qa' ? prompt.answer : null;
+  // 正面改放例句的（syntax.md §12-6）：背面先寫是哪一個字，連同分意思的括號。
+  const word = prompt.kind === 'qa' && prompt.front !== undefined ? prompt.question : null;
+  const back = (text: string): React.JSX.Element => <div className="ec-a"><Markdown app={app} text={text} sourcePath={prompt.from?.path ?? card.deck} revealed tail={<Speaker texts={speakWith(view)(text)} say={sayWith(speech)} />} onFail={(error, path) => { onFail('back', error, path); }} /></div>;
   return <QaCard props={props} parts={{
     mode: prompt.kind === 'cloze' ? 'cloze' : 'plain', revealedQuestion: revealed, lines: 0, words: [], spoken: questionOf(prompt), copying: false, middle: null, last: null,
-    head: answer !== null && <div className="ec-a"><Markdown app={app} text={answer} sourcePath={prompt.from?.path ?? card.deck} revealed tail={<Speaker texts={speakWith(view)(answer)} say={sayWith(speech)} />} onFail={(error, path) => { onFail('back', error, path); }} /></div>,
+    head: answer !== null && <>{word !== null && back(word)}{back(answer)}</>,
   }} />;
 }
 

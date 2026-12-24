@@ -1,7 +1,7 @@
 import { movingTails, otherSentences, shownTails } from '../core/deck/index.ts';
-import { extraLabel, orderNotes } from '../review/index.ts';
+import { orderNotes } from '../review/index.ts';
 import type { PickView } from '../review/index.ts';
-import { Icon } from './Icon.tsx';
+import { Extras } from './Extras.tsx';
 import { Markdown } from './Markdown.tsx';
 import { MARKS, partsOf, pickScreen } from './PickCard.tsx';
 import { slotMark, stripSlotMarks, tailMark } from './rendered.ts';
@@ -46,28 +46,19 @@ function SentenceBody({ view, app, act, onPainted, onFail }: BodyProps): React.J
       onClick={event => { event.stopPropagation(); act({ kind: 'row', index }); }}>{cell.state === 'retry' ? <s>{shown}</s> : shown || '　'}</button>;
   });
   const mark = worstState(pick.cells);
-  const extras = pick.stage === 'result' ? [...ownExtras(card.prompt.extras, group, pick.orders), ...card.target.shared] : [];
+  const result = pick.stage === 'result';
   return <article className={'ec-card ec-pick is-sentence' + (lang ? '' : ' is-english')} lang={lang ?? 'en'}>
     <div className="ec-meta" lang="zh-Hant">{card.isNew && <span className="ec-new">新</span>}<span>{view.crumb}</span></div>
-    <p className="ec-pick-title" lang="zh-Hant">{group.title}</p>
+    {group.title && <p className="ec-pick-title" lang="zh-Hant">{group.title}</p>}
     <ul className="ec-pick-rows"><li className={'ec-pick-row' + (pick.stage === 'result' ? ' is-locked' : '')}>
       <span className="ec-pick-mark" data-state={mark}>{MARKS[mark] ?? ''}</span>
       <div className="ec-pick-text">
-        <Markdown app={app} text={text} sourcePath={card.deck} mode="pick" english={!lang} slotNodes={slots} breakFirst={starts[0]} {...(marks.length ? { tailTexts } : {})} onReady={onPainted} onFail={(error, path) => { onFail('front', error, path); }} />
+        <Markdown app={app} text={text} sourcePath={card.prompt.from?.path ?? card.deck} mode="pick" english={!lang} slotNodes={slots} breakFirst={starts[0]} {...(marks.length ? { tailTexts } : {})} onReady={onPainted} onFail={(error, path) => { onFail('front', error, path); }} />
       </div>
     </li></ul>
-    {extras.length > 0 && <div className="ec-ex ec-answer">{extras.map((extra, index) => {
-      const { label, body } = extraLabel(extra);
-      const content = <Markdown app={app} text={body} sourcePath={card.deck} revealed onFail={(error, path) => { onFail('back', error, path); }} />;
-      if (label === '記憶錨點') return <div key={index} className="ec-ex-item is-anchor">
-        <span className="ec-bulb" role="img" aria-label="記憶提示"><Icon type="bulb" /></span>
-        <div className="ec-ex-body"><div className="ec-ex-row">{content}</div></div>
-      </div>;
-      return <div key={index} className="ec-ex-item">
-        {label && <div className="ec-ex-label" lang="zh-Hant">{label}：</div>}
-        <div className="ec-ex-row">{content}</div>
-      </div>;
-    })}</div>}
+    {/* 這一題自己的補充照寫題目的那一篇找連結，整筆的說明照原來那一篇 */}
+    {result && <Extras items={ownExtras(card.prompt.extras, group, pick.orders)} app={app} sourcePath={card.prompt.from?.path ?? card.deck} className="ec-ex" onFail={onFail} />}
+    {result && <Extras items={card.target.shared} app={app} sourcePath={card.deck} className="ec-ex" onFail={onFail} />}
   </article>;
 }
 
@@ -94,6 +85,8 @@ function PoemBody({ view, app, act, onPainted, onFail }: BodyProps): React.JSX.E
   const { pick, group } = partsOf(view);
   const { order } = group;
   if (!order) throw Error('排序卡沒有句子的位置');
+  // 題目寫在別篇的「沿用」底下時，連結與圖照那一篇的找（syntax.md §12-8）。
+  const path = card.prompt.from?.path ?? card.deck;
   const notes = pick.stage === 'result' ? orderNotes((card.target.kind?.id === 'order' && card.target.kind.order.style === 'poem' ? card.target.kind.order.notes : undefined) ?? [], card.blanks.length) : null;
   // 全詩順序卡的空格先撐到最長那一句的寬度，填進去時句子不跳（D-204 第 1 點）。
   const width = Math.max(...group.members.map(line => [...line].length));
@@ -112,7 +105,7 @@ function PoemBody({ view, app, act, onPainted, onFail }: BodyProps): React.JSX.E
       return <li key={blank.prompt.fingerprint + String(index)} className={'ec-pick-row' + (pair ? ' is-pair' : '') + (index === pick.cursor ? ' is-on' : '') + (movable ? '' : ' is-locked')} onClick={() => { act({ kind: 'row', index }); }}>
         <span className="ec-pick-mark" data-state={cell.state}>{MARKS[cell.state] ?? ''}</span>
         <div className="ec-pick-text">
-          <Markdown app={app} text={text} sourcePath={card.deck} mode="pick"
+          <Markdown app={app} text={text} sourcePath={path} mode="pick"
             slotNode={<button type="button" className="ec-pick-slot" data-state={cell.state} data-index={index} aria-label={`第 ${String(index + 1)} 格`}>{cell.state === 'retry' ? <s>{cell.text}</s> : cell.text || '　'}</button>}
             onReady={index === 0 ? onPainted : undefined} onFail={(error, path) => { onFail('front', error, path); }} />
         </div>
@@ -120,6 +113,11 @@ function PoemBody({ view, app, act, onPainted, onFail }: BodyProps): React.JSX.E
       </li>;
     })}</ul>
     {notes && notes.rest.length > 0 && <div className="ec-order-rest">{notes.rest.map((text, i) => note(text, i, 'ec-order-line'))}</div>}
+    {/* 格式 2（只有它的目標有 order）：這一題的詳解與整筆的說明（syntax.md §12-4） */}
+    {pick.stage === 'result' && card.target.order !== undefined && <>
+      <Extras items={card.prompt.extras} app={app} sourcePath={path} className="ec-ex" onFail={onFail} />
+      <Extras items={card.target.shared} app={app} sourcePath={card.deck} className="ec-ex" onFail={onFail} />
+    </>}
   </article>;
 }
 
