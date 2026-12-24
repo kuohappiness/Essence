@@ -93,7 +93,7 @@ void test('沿用好幾處：照單元先後（不照路徑）；原來那篇暫
   assert.deepEqual([active.path, texts(active.target), active.target.homes!.map(home => home.path)], [ORIGIN, [OWN, NEW, '船為什麼會浮？'], [CARRIER, 'Essence Cards/A.md']]);
   const paused = related({ ...vault, [ORIGIN]: head('1-3', '狀態: 暫停\n') + DENSITY });
   const moved = paused.find('p5t9xc')!;
-  assert.deepEqual([moved.path, moved.target.line, moved.target.fields.sources, texts(moved.target), moved.target.prompts.map(prompt => prompt.from?.path)], [CARRIER, 6, ['p.143'], [NEW, '船為什麼會浮？'], [undefined, 'Essence Cards/A.md']]);
+  assert.deepEqual([moved.path, moved.target.line, moved.target.fields.sources, texts(moved.target), moved.target.prompts.map(prompt => prompt.from?.path)], [CARRIER, 6, ['p.143'], [NEW, '船為什麼會浮？'], [CARRIER, 'Essence Cards/A.md']]);
   assert.deepEqual(paused.decks.find(({ path }) => path === ORIGIN)!.deck.points, [], '原來那篇不再有這一筆，不然會當成重複');
   // 沿用那一篇也暫停時換下一個；都沒有題目時照舊停著。
   assert.equal(related({ ...vault, [ORIGIN]: head('1-3', '狀態: 暫停\n') + DENSITY, [CARRIER]: head('5-3', '狀態: 暫停\n') + CARRY }).find('p5t9xc')!.path, 'Essence Cards/A.md');

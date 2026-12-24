@@ -61,7 +61,7 @@ export function relate<T extends Entry>(decks: T[], order: (a: Deck, b: Deck) =>
     if (paused && active.every(each => !each.questions.length)) continue;
     const homes = new Map<string, Place>();
     for (const { entry: { path }, carry } of active) if (path !== home.path && !homes.has(path)) homes.set(path, { path, line: carry.line, sources: carry.sources });
-    const carried = active.flatMap(({ entry: { path }, carry, questions }, at): ReadQuestion[] => paused && at === 0 ? [...questions] : questions.map(question => ({ ...question, prompt: { ...question.prompt, from: { path, line: carry.line, sources: carry.sources } } })));
+    const carried = active.flatMap(({ entry: { path }, carry, questions }): ReadQuestion[] => questions.map(question => ({ ...question, prompt: { ...question.prompt, from: { path, line: carry.line, sources: carry.sources } } })));
     const info = { ...source.info, homes: [...homes.values()], ...(paused ? { line: active[0].carry.line, fields: { ...source.info.fields, sources: [...active[0].carry.sources] } } : {}) };
     const next: Point = { ...point, line: info.line, fields: info.fields, faces: facesOf(info, paused ? carried : [...source.questions, ...carried], () => {}) };
     if (!paused) { changed.set(point, next); continue; }
