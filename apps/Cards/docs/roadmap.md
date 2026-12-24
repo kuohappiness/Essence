@@ -20,6 +20,7 @@ v1 開發中（2026-10-20 開始寫程式）。開工只讀這一節；還沒開
 | 驗證卡片評估機制（先確定 AI 評審判得出好卡片，才比規則） | 實作中 | Codex 補跑完，Fable 與 Codex 合起來第 2 層仍沒過、判錯也沒過（§6-5）；判錯改成只報告（D-264），比較測試工具照改；第 3 層等孩子的複習紀錄 | Claude | [討論稿](<Claude Codex Discussion/2026-11-27-validate-evaluation.md>) |
 | 北極星的評估工具（什麼才能判斷製卡系統對準北極星） | 討論中 | 12-21 起使用者把手機給孩子做一次 U3 抽測（§6，手機頁已做好，01-04 前）；做完 Claude 讀結果，和 U3 的紀錄與 §5 的指標表對照 | 使用者 | [討論稿](<Claude Codex Discussion/2026-11-29-north-star-evaluation.md>) |
 | 製卡規則重整的比較測試 | 實作中 | 國小社會改用三層（[D-259](../../../docs/decisions.md#d-259-國小社會改用三層優化好後重做五上後半)），優化三層的社會回歸 2026-11-30 過了，外掛施工（[另一份任務說明](tasks/rule-restructure-plugin.md) §5）在 PR #183 等審查與合併；英文照 §7 維持現行，下一版照 §9 與[三層架構檢討](<Claude Codex Discussion/2026-11-25-three-layer-review.md>)測試 1 改，用[比較測試工具](tasks/rule-test-tool.md)跑 | Claude | [任務說明](tasks/rule-restructure-test.md) |
+| 發 0.8.0：背單字、學字詞（新的字由孩子自己背）、縮寫和全寫都算對、讀得懂格式 2 | 實作中 | 電腦上先測，再請使用者在 iPhone 一次測完；過了才用發版 PR 問要不要升 | 使用者 | [上線前清單](tasks/release-0.8.0.md) |
 | 使用說明書 | 討論中 | 使用者看〈自己寫卡組〉的內容；其他部分已定案，正文等 v1 的功能都合併才寫 | 使用者 | [規畫](plans/manual.md) |
 
 正式使用的兩個 vault 現在是 `0.7.1`（2026-12-20，[清單](../../../history/apps/Cards/docs/tasks/release-0.7.1.md)），換版時外掛做了備份；更新與相容的下一步見〈等觸發點〉。
@@ -39,7 +40,6 @@ v1 開發中（2026-10-20 開始寫程式）。開工只讀這一節；還沒開
 | 第二次里程碑的品質檢查 | R8 剩下的「只刪自己建的」入口，照技術債表的觸發點 | [報告](<Claude Codex Discussion/2026-11-10-milestone-2-review.md>) |
 | 更新與相容 | 下一版發布時 | [規畫](plans/updates.md) |
 | AI 製卡最小版：Claude 網頁補試 | Claude 網頁額度夠時再試 §8 第 3 點 | [任務說明](tasks/ai-cards-mvp.md) |
-| 發 0.8.0：背單字、學字詞（新的字由孩子自己背）與讀得懂格式 2 的程式一起上線 | 用新規則做英文卡的程式做好時（使用者 2026-12-24 選「等英文製卡做好再一起發」）：照 [release.md](release.md) 發，先問兩個孩子各先背哪一課，裝好後看 iPhone 畫面 | [背單字](tasks/self-study-words.md)、[格式 2](tasks/format-2-reader.md) |
 
 ## 路線圖
 

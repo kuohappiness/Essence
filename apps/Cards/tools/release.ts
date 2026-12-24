@@ -1,4 +1,4 @@
-import { exec, spawn, spawnSync } from 'node:child_process';
+import { exec, spawnSync } from 'node:child_process';
 import { access, mkdir, readFile, readdir, realpath, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -182,10 +182,29 @@ async function install(root: string, vaults: string[], examOk: boolean, open: bo
   console.log('iPhone 等 iCloud 同步完後，把 Obsidian 完全關掉再開，才會換成新版（電腦也一樣）。之後跑 --status 確認。');
 }
 
-/** 在 Windows 用 obsidian:// 打開每個 vault，讓電腦這一台載入新版並回報版本；Obsidian 已經開著那個 vault 時要完全關掉再開。 */
-function openVaults(vaults: string[]): void {
-  if (process.platform !== 'win32') { console.log('--open 只在 Windows 有用'); return; }
-  for (const vault of vaults) spawn(join(process.env.SystemRoot ?? 'C:\\Windows', 'explorer.exe'), ['obsidian://open?path=' + encodeURIComponent(vault)], { detached: true, stdio: 'ignore' }).unref();
+/** 打開一個 vault 的網址。 */
+const vaultUrl = (vault: string): string => 'obsidian://open?path=' + encodeURIComponent(vault);
+
+/** 用 PowerShell 的 Start-Process 開網址；網址放環境變數，路徑裡的引號不會被當成指令。回傳錯誤訊息，成功是 null。 */
+function startUrl(url: string): string | null {
+  const powershell = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32/WindowsPowerShell/v1.0/powershell.exe');
+  const run = spawnSync(powershell, ['-NoProfile', '-NonInteractive', '-Command', "$ErrorActionPreference = 'Stop'; Start-Process -FilePath $env:ESSENCE_OPEN_URL"],
+    { env: { ...process.env, ESSENCE_OPEN_URL: url }, encoding: 'utf8', timeout: 60_000, windowsHide: true });
+  if (run.status === 0) return null;
+  return run.error?.message ?? (run.stderr.trim().split('\n')[0] || `結束碼 ${run.status}`);
+}
+
+/**
+ * 在 Windows 用 obsidian:// 打開每個 vault，讓電腦這一台載入新版並回報版本；Obsidian 已經開著那個 vault 時要完全關掉再開。
+ * 0.7.1 用 explorer.exe 開沒有反應、也沒有錯誤，改成當時手動成功的 Start-Process；打不開時印出網址，安裝不受影響。
+ */
+export function openVaults(vaults: string[], platform: string = process.platform, start: (url: string) => string | null = startUrl): void {
+  if (platform !== 'win32') { console.log('--open 只在 Windows 有用'); return; }
+  for (const [i, vault] of vaults.entries()) {
+    const url = vaultUrl(vault);
+    const problem = start(url);
+    console.log(problem === null ? `已請 Windows 打開第 ${i + 1} 個 vault` : `沒打開第 ${i + 1} 個 vault（${problem}）；從 PowerShell 跑：Start-Process '${url.replaceAll("'", "''")}'`);
+  }
 }
 
 async function status(root: string, vaults: string[]): Promise<void> {

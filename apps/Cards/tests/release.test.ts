@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { gitEnv } from '../tools/git.ts';
 import { registerTestVault } from '../tools/install.ts';
 import { hashBytes } from '../src/core/backup/index.ts';
-import { addReleaseVault, alreadyInstalled, latestTag, needsAsking, releaseVaults, sameBuild } from '../tools/release.ts';
+import { addReleaseVault, alreadyInstalled, latestTag, needsAsking, openVaults, releaseVaults, sameBuild } from '../tools/release.ts';
 import { makeVault, tempFolder } from './helpers/vault.ts';
 
 void test('正式 vault 清單：登錄存實際路徑、不重複；測試 vault 不收；沒有清單是空的', async t => {
@@ -58,4 +58,13 @@ void test('已經裝好：三個檔都和這一版的正式產物相同才算；
   await writeFile(join(vault, '.obsidian/plugins/essence-cards/styles.css'), files['styles.css']);
   assert.equal(await alreadyInstalled(vault, local, '0.2.0', commit), true);
   assert.equal(await alreadyInstalled(vault, local, '0.2.0', 'ffffff'), false, '別的 commit 的產物');
+});
+
+void test('--open：每個 vault 各開一次，中文與符號編進網址；一個打不開，下一個照開；不是 Windows 不開', () => {
+  const opened: string[] = [];
+  const start = (url: string): string | null => { opened.push(url); return opened.length === 1 ? '找不到程式' : null; };
+  openVaults(['D:\\筆記 & 卡片', 'D:\\b'], 'linux', start);
+  assert.deepEqual(opened, []);
+  openVaults(['D:\\筆記 & 卡片', 'D:\\b'], 'win32', start);
+  assert.deepEqual(opened, ['obsidian://open?path=D%3A%5C%E7%AD%86%E8%A8%98%20%26%20%E5%8D%A1%E7%89%87', 'obsidian://open?path=D%3A%5Cb']);
 });
