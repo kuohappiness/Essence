@@ -17,8 +17,8 @@ import type { Life, Texts } from './reads.ts';
 import { createWrites, REFUSE, WriteTimeout } from './writes.ts';
 import type { CreateResult, EditorHandle, WriteBlock, WriteResult } from './writes.ts';
 export type { CreateResult, EditorHandle, WriteBlock, WriteResult } from './writes.ts';
-import { CLEAR_WHY, clearExisting, existingTargets, EXISTING_WHY, findItem, hasOutsideItem, learnedWords, moveItems, planExisting, WHY } from '../core/ai/index.ts';
-import type { AppendWrite, ClearItem, DeepenStop, Endpoint, ExistingNow, ExistingTarget, ItemRef, Left, MovePlan, SnapshotDeck } from '../core/ai/index.ts';
+import { CLEAR_WHY, clearExisting, existingTargets, EXISTING_WHY, findItem, hasOutsideItem, knownPoints, learnedWords, moveItems, planExisting, propsMatch, WHY } from '../core/ai/index.ts';
+import type { AppendWrite, CardForm, ClearItem, DeepenStop, Endpoint, ExistingNow, ExistingTarget, ItemRef, KnownPoint, Left, MovePlan, PromptSubject, SnapshotDeck } from '../core/ai/index.ts';
 import type { IdIssue, Malformed, Prepared } from './ids.ts';
 import { markOf, withNeed } from './need.ts';
 import { createObserver } from './observe.ts';
@@ -352,6 +352,8 @@ export interface State {
   aiExisting(subject: string | null, term: string): readonly ExistingTarget[];
   /** 英文的已有單字（D-210 第 4 點）：和 aiExisting 同一批目標、同樣跳過不能用的 ID。 */
   aiWords(subject: string, term: string): readonly string[];
+  /** 格式 2 的卡組裡連得到的每一筆（tasks/english-cards-v2.md PR 3）：同樣跳過不能用的 ID，也跳過同一課還沒啟用的草稿（重做時不連到上一次做的）。還沒 ready 是空的。 */
+  aiKnown(form: CardForm, subject: PromptSubject): KnownPoint[];
   /** 這個學習目標 ID 現在的樣子（§5 加進已有的學習目標轉成連結）：剛好一個讀得懂的目標才是 one；重複、需要新版、寫法有問題是 unusable。 */
   aiTarget(id: string): ExistingNow;
   /** 這一篇的目標會不會被正式排程停出（§7 啟用確認的計數，R2-8）：待處理的行、重複的 ID、和需要新版的卡組同 ID、紀錄讀不懂或不完整。 */
@@ -1338,6 +1340,7 @@ export function createState(options: StateOptions): State {
       if (!life.loaded) return [];
       return learnedWords(deckList, subject, term, new Set([...tracker.duplicates().map(each => each.id), ...gatedIds]));
     },
+    aiKnown: (form, subject) => life.loaded ? knownPoints(deckList.filter(({ deck: { props } }) => props.status !== 'draft' || !propsMatch(props, form, subject)), new Set([...tracker.duplicates().map(each => each.id), ...gatedIds])) : [],
     aiTarget(id) {
       if (!life.loaded || tracker.isDuplicate(id) || gatedIds.has(id)) return { kind: 'unusable' };
       const found = deckList.flatMap(entry => entry.deck.points.filter(point => point.id === id).map(point => ({ path: entry.path, point })));

@@ -8,6 +8,7 @@ export function desktopOnly(root?: string): import('esbuild').Plugin;
 export function desktopViolations(metafile: import('esbuild').Metafile): string[];
 /** AI 製卡的規則檔（tasks/ai-cards-mvp.md §1）。 */
 export function ruleFiles(): string[];
+export const LESSON_RULES: string[];
 /** 規則檔從 Cards 的根往上的相對路徑（D-208 第二步 §A5）。 */
 export const RULES_FROM_ROOT: string;
 export function embedRules(rulesRoot?: string): Promise<Record<string, { name: string; version: string; text: string; sha256: string }[]>>;

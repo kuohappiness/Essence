@@ -44,8 +44,8 @@ function resolve(ref: Ref, self: string | null, drafted: readonly KnownPoint[], 
   return { found, note: agrees ? null : `代號 ${found.id} 是「${found.name}」，AI 寫的是「${rest}」` };
 }
 
-/** 拿掉 AI 寫的屬性區（`格式`、`需要版本` 都由程式寫）與頭尾的空行。 */
-function bodyLines(body: string): string[] {
+/** 拿掉 AI 寫的屬性區（`格式`、`需要版本` 都由程式寫）與頭尾的空行。整理過的再整理一次不變。 */
+export function bodyLines(body: string): string[] {
   const lines = linesOf(body.replace(/^﻿/, '')), first = lines.findIndex(line => line.raw.trim() !== '');
   const kept = lines.slice(Math.max(first, 0)), bounds = frontmatterLines(kept);
   return kept.slice(bounds === null || bounds === 'unclosed' ? 0 : bounds.close + 1).map(line => line.raw).join('\n').replace(/^(?:[ \t]*\n)+|\s+$/g, '').split('\n');

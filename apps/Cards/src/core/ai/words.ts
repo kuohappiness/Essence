@@ -71,19 +71,25 @@ function nameOf({ word, pos, meaning, second }: Word, again: boolean): string {
 }
 const noteOf = ({ label, text, details }: WordRow): Note => ({ text: `${label}：${text}`, children: details.map(each => ({ text: `詳解：${each}` })) });
 
+/** 照分枝排好：筆記裡的順序。沒有分枝的只能寫在最前面，不然會算進上一枝。 */
+export function branchesOf(words: readonly Word[]): { heading: string | null; words: Word[] }[] {
+  const branches: { heading: string | null; words: Word[] }[] = [];
+  for (const word of words) {
+    const found = branches.find(each => each.heading === word.branch);
+    if (found) found.words.push(word); else branches.push({ heading: word.branch, words: [word] });
+  }
+  return [...branches.filter(({ heading }) => heading === null), ...branches.filter(({ heading }) => heading !== null)];
+}
+
 /** 組成單字那一篇的內文。later 是「以後再做」，remarks 是備註那一段（照 AI 寫的）。 */
 export function writeWords(words: readonly Word[], later: readonly ListedWord[], remarks: string): string {
-  const sections: { heading: string | null; notes: Note[] }[] = [], seen = new Set<string>();
-  for (const word of words) {
-    let section = sections.find(each => each.heading === word.branch);
-    if (!section) sections.push(section = { heading: word.branch, notes: [] });
-    if (word.carry !== null) { section.notes.push({ text: `沿用：${word.carry} ${word.word}`, children: word.rows.map(noteOf) }); continue; }
-    const key = word.word.toLowerCase(), forms = verbForms(word.word, word.pos);
-    section.notes.push({ text: nameOf(word, seen.has(key)), children: [...forms === null ? [] : [{ text: `動詞變化：${forms}` }], ...word.rows.map(noteOf)] });
-    seen.add(key);
-  }
-  // 沒有標題的只能寫在最前面，不然會算進上一枝。
-  const ordered: NoteSection[] = [...sections.filter(({ heading }) => heading === null), ...sections.filter(({ heading }) => heading !== null)];
+  const seen = new Set<string>();
+  const again = new Map(words.filter(({ carry }) => carry === null).map(word => { const key = word.word.toLowerCase(), before = seen.has(key); seen.add(key); return [word, before]; }));
+  const ordered: NoteSection[] = branchesOf(words).map(branch => ({ heading: branch.heading, notes: branch.words.map((word): Note => {
+    if (word.carry !== null) return { text: `沿用：${word.carry} ${word.word}`, children: word.rows.map(noteOf) };
+    const forms = verbForms(word.word, word.pos);
+    return { text: nameOf(word, again.get(word) ?? false), children: [...forms === null ? [] : [{ text: `動詞變化：${forms}` }], ...word.rows.map(noteOf)] };
+  }) }));
   // 「以後再做」不寫 ｜：英文單字那一行本身就是題目，寫了就會排進複習（syntax.md §12-2、§12-9）。
   if (later.length) ordered.push({ heading: '以後再做', notes: later.map(({ word, pos, meaning }) => ({ text: `${word}（${pos} ${meaning}）` })) });
   const lines = contentOf(remarks).map(plain).filter(Boolean);

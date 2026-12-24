@@ -1,5 +1,5 @@
-import { abandonJob, beginSave, buildPrompt, directJob, inspectReply, NEWER_SAVE, planDraft, publish, publishedElsewhere, readJobs, rebuildDeck, reservedIds, RULE_SUBJECTS, sha256Hex, skipDeck, stamp, unitCode, withCode } from '../core/ai/index.ts';
-import type { CardForm, CardJob, DeckStop, DirectEvidence, DirectJob, EmbeddedRules, Inspection, PromptSubject, PublishIo, PublishResult, SavedDeck, SentFile } from '../core/ai/index.ts';
+import { abandonJob, beginSave, buildPrompt, directJob, inspectReply, NEWER_SAVE, planDraft, planNotes, publish, publishedElsewhere, readJobs, rebuildDeck, reservedIds, RULE_SUBJECTS, sha256Hex, skipDeck, stamp, unitCode, withCode } from '../core/ai/index.ts';
+import type { CardForm, CardJob, DeckStop, DirectEvidence, DirectJob, EmbeddedRules, Inspection, KnownPoint, NotesPiece, PlannedDraft, PromptSubject, PublishIo, PublishResult, SavedDeck, SentFile } from '../core/ai/index.ts';
 import { blockIds, codeKey, newId, parseDeck, termKey } from '../core/deck/index.ts';
 import { directRequest, evidenceOf, failureLog, materialProblem, modelOf, providerName, providerProblem, reasoningOf, sendDirect, sendingLine, sentFiles } from '../core/connect/index.ts';
 import type { AiClient, Connection, DirectFailure, DirectLog, DirectProgress, KeyLookup, Material, ProviderSpec } from '../core/connect/index.ts';
@@ -184,6 +184,18 @@ export function createAiCards(deps: AiCardsDeps) {
       deps.onError(error);
       return { kind: 'stop', message: '存到一半出了問題，這次停在一半；按「繼續」會從停下的地方接著做' };
     }
+  }
+
+  /** 存成草稿的第 1、2 步（§5）：配 ID、做出每一篇、恢復資料先存進這台電腦，再照它寫檔。 */
+  function place(state: State, job: CardJob, reply: string, service: string | null, evidence: DirectEvidence | undefined, count: number, avoid: Iterable<string>, plan: (next: () => string, date: string) => PlannedDraft): Promise<Outcome> | Outcome {
+    const ids = state.aiIds(count, avoid, true);
+    if (typeof ids === 'string') return { kind: 'stop', message: firstSave(BLOCKED[ids]) };
+    const at = deps.now(), started = stamp(at.ms, at.offset);
+    let n = 0;
+    const saved = beginSave(job, reply, service, plan(() => ids[n++], started.slice(0, 10)), started, evidence);
+    // 第 2 步：恢復資料先存進這台電腦，存不進去就不碰 vault。
+    try { put(saved); } catch (error) { deps.onError(error); return { kind: 'stop', message: '存不進這台電腦，這次沒有寫任何檔；請再按一次' }; }
+    return run(saved);
   }
 
   /**
@@ -453,21 +465,32 @@ export function createAiCards(deps: AiCardsDeps) {
       if (inspection.errors.length) return { kind: 'stop', message: '還有擋住的地方，先改好再存' } satisfies Outcome;
       if (shown !== undefined && inspectionKey(inspection) !== shown) return { kind: 'stop', message: '存之前再檢查一次，結果和剛才看到的不同（可能剛同步來新的卡組）；這次沒有存。回上一步再按「檢查」，看過新的結果再存' } satisfies Outcome;
       const count = inspection.pieces.reduce((sum, piece) => sum + piece.names.length, 0);
-      // 題目、答案與其他行的區塊 ID 會原樣存進卡組（§4）：配號要避開，新目標的連結才不會指到別行（L2-12）。
-      const ids = state.aiIds(count, blockIds(inspection.normalized.lines.join('\n')), true);
-      if (typeof ids === 'string') return { kind: 'stop', message: firstSave(BLOCKED[ids]) } satisfies Outcome;
-      const at = deps.now(), started = stamp(at.ms, at.offset);
-      let n = 0;
-      const planned = planDraft(inspection, latest.form, subjectOf(latest), latest.existing, id => state.aiTarget(id), () => ids[n++], deps.names(), started.slice(0, 10), deps.phone === true ? latest.id : null);
       // 證據只用存著的那一份，而且要和畫面拿的是同一次：重送收到的那一刻存不進這台電腦時，存著的還是上一次的，
       // 配上去快照就對不上這一份回覆；照 R14 當成複製貼上（L2 第三輪 T1）。
       const kept = received ? directJob(latest)?.received ?? undefined : undefined;
       const evidence = kept && JSON.stringify(kept) === JSON.stringify(directJob(job)?.received) ? kept : undefined;
-      const saved = beginSave(latest, reply, evidence ? null : service, planned, started, evidence);
-      // 第 2 步：恢復資料先存進這台電腦，存不進去就不碰 vault。
-      try { put(saved); } catch (error) { deps.onError(error); return { kind: 'stop', message: '存不進這台電腦，這次沒有寫任何檔；請再按一次' } satisfies Outcome; }
-      return run(saved);
+      // 題目、答案與其他行的區塊 ID 會原樣存進卡組（§4）：配號要避開，新目標的連結才不會指到別行（L2-12）。
+      return place(state, latest, reply, evidence ? null : service, evidence, count, blockIds(inspection.normalized.lines.join('\n')),
+        (next, date) => planDraft(inspection, latest.form, subjectOf(latest), latest.existing, id => state.aiTarget(id), next, deps.names(), date, deps.phone === true ? latest.id : null));
     }),
+    /**
+     * 存成格式 2 的草稿（tasks/english-cards-v2.md PR 5）：pieces 是檢查過的內文，和貼回的走同一條路（配 ID、恢復資料、寫檔）；存到一半停下的，
+     * 工作留在清單，照 resume 接著存。reply 是 AI 每一步的回覆，存進快照的原文。
+     */
+    async saveNotes(form: CardForm, pieces: readonly NotesPiece[], known: readonly KnownPoint[], checklist: string, reply: string, service: string): Promise<Outcome> {
+      const made = compose(form), state = deps.state();
+      if ('error' in made || !state) return { kind: 'stop', message: 'error' in made ? made.error : BLOCKED.loading };
+      const { job } = made;
+      return exclusive(job.id, async () => {
+        const block = state.writeBlock(true);
+        if (block) return { kind: 'stop', message: BLOCKED[block] } satisfies Outcome;
+        if (await state.aiWhere([]) === null) return { kind: 'stop', message: BLOCKED[state.writeBlock(true) ?? 'changing'] } satisfies Outcome;
+        const plan = (next: () => string, date: string): PlannedDraft => planNotes(pieces, form, subjectOf(job), known, next, deps.names(), date, deps.phone === true ? job.id : null, checklist);
+        let tries = 0;
+        const count = plan(() => 'z' + String(tries++).padStart(5, '0'), '2000-01-01').decks.reduce((sum, deck) => sum + deck.ids.length, 0);
+        return place(state, job, reply, service, undefined, count, blockIds(pieces.map(({ body }) => body).join('\n')), plan);
+      });
+    },
     /** 繼續存上一次的結果（§5〈中斷與重試〉）：不用再貼一次。 */
     resume: (job: CardJob): Promise<Outcome> => exclusive(job.id, () => {
       const latest = current(job);

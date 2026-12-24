@@ -373,7 +373,7 @@ export default class EssenceCardsPlugin extends Plugin {
     if (DEV) {
       ({ files, calls } = countFiles(files));
       const onloadMs = performance.now() - loadedAt;
-      void import('./obsidian/dev.ts').then(dev => { dev.registerDev(this, { loadedAt, onloadMs, beforeLayoutReady: () => beforeLayoutReady }); });
+      void import('./obsidian/dev.ts').then(dev => { dev.registerDev(this, { loadedAt, onloadMs, beforeLayoutReady: () => beforeLayoutReady, lesson: () => ({ app: this.app, ai: this.ai, state: this.state, live: this.live, openNote: path => { this.openNote(path); } }) }); });
     }
   }
 
