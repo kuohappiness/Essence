@@ -54,6 +54,12 @@ interface Pending {
   provisional: boolean;
 }
 
+/**
+ * 讀不出格式之前的那一版（L2 的 F1）：那一段時間看不出哪些行是目標，不能拿來比，也不能蓋掉上一份讀得出來的；讀得出來時和這一份比。
+ * glimpsed 是那段時間才第一次在這一篇看到的 ID：照樣占用，但恢復時還算沒見過，不然換掉的 ID 會被當成原本就有的。
+ */
+interface Held { deck: Deck | undefined; present: Set<string>; glimpsed: Set<string> }
+
 /** 用了重複 ID 的目標的問題（D-157）；key 是那個目標這一版的全部內容，含行號、名稱、題目指紋與 ID，一變就換新的問題物件。 */
 interface Conflicted { issue: IdIssue; key: string }
 
@@ -104,6 +110,8 @@ export function createIdTracker(options: IdTrackerOptions) {
   /** 這一版還留在筆記裡的 ID：每一行行尾的區塊 ID，加上目標行中被認得的與 ambiguous 的候選。 */
   const present = new Map<string, Set<string>>();
   const pending = new Map<string, Pending[]>();
+  /** 現在讀不出格式的那幾篇；待處理的問題留在 pending 不動，恢復時再延續。 */
+  const held = new Map<string, Held>();
   /** 這次載入在任何卡組看過的 ID，以及自己配出的：不再配出，重新出現也不算沒見過。 */
   const seen = new Set<string>();
   /** 刻意拿掉的：removedInEditor 報的（restoredInEditor 報回來時取消），以及自己寫回時拿掉的。 */
@@ -176,14 +184,17 @@ export function createIdTracker(options: IdTrackerOptions) {
    * 跨檔搬移不因通知的先後被當成弄丟（Codex 審查第二部分的 F5）。
    */
   function observe(entries: readonly { path: string; text: string; deck: Deck }[], detect: boolean): void {
-    const batch = entries.map(entry => ({ ...entry, prev: versions.get(entry.path), prevPresent: present.get(entry.path) ?? new Set<string>(), now: presentOf(entry.text, entry.deck) }));
+    const batch = entries.map(entry => {
+      const last = held.get(entry.path) ?? { deck: versions.get(entry.path), present: present.get(entry.path) ?? new Set<string>(), glimpsed: new Set<string>() };
+      return { ...entry, last, now: presentOf(entry.text, entry.deck) };
+    });
     for (const entry of batch) present.set(entry.path, entry.now);
     // 這一批之前、之後各篇讀得懂的目標：ID 共用和重複 ID 看的範圍一樣，不分同篇別篇，也不因通知的先後而不同（Codex 第三次審查的 R2）。
     const readablePoints = (decks: Iterable<Deck>): Point[] => [...decks].filter(deck => options.readable(deck)).flatMap(deck => deck.points);
-    const before = readablePoints([...versions.values(), ...forgotten]);
+    const before = readablePoints([...new Map([...versions, ...batch.flatMap(({ path, last }) => last.deck ? [[path, last.deck] as const] : [])]).values(), ...forgotten]);
     forgotten = [];
     const after = readablePoints(new Map([...versions, ...entries.map(({ path, deck }) => [path, deck] as const)]).values());
-    for (const entry of batch) observeOne(entry, detect, after, before);
+    for (const entry of batch) if (entry.deck.unread) hold(entry); else observeOne(entry, detect, after, before);
     if (entries.length) stale = true;
     if (stale) refreshDuplicates();
   }
@@ -209,7 +220,15 @@ export function createIdTracker(options: IdTrackerOptions) {
     conflicted.clear();
     for (const [path, items] of next) conflicted.set(path, items);
   }
-  function observeOne({ path, text, deck, prev, prevPresent, now }: { path: string; text: string; deck: Deck; prev: Deck | undefined; prevPresent: Set<string>; now: Set<string> }, detect: boolean, after: readonly Point[], before: readonly Point[]): void {
+  interface Observed { path: string; text: string; deck: Deck; last: Held; now: Set<string> }
+  /** 讀不出格式的一版：只更新占用與現在的文字。 */
+  function hold({ path, text, deck, last, now }: Observed): void {
+    for (const id of now) if (!seen.has(id)) { seen.add(id); last.glimpsed.add(id); }
+    held.set(path, last);
+    versions.set(path, deck);
+    texts.set(path, text);
+  }
+  function observeOne({ path, text, deck, last: { deck: prev, present: prevPresent, glimpsed }, now }: Observed, detect: boolean, after: readonly Point[], before: readonly Point[]): void {
     const old = pending.get(path) ?? [];
     const oldLines = new Set(old.map(item => item.issue.line));
     const used = new Set<Point>();
@@ -252,7 +271,7 @@ export function createIdTracker(options: IdTrackerOptions) {
           const same = pool.findIndex(t => t.name === point.name) >= 0 ? pool.findIndex(t => t.name === point.name) : pool.findIndex(t => sharesPrompt(point, t.prints));
           if (same >= 0) pool.splice(same, 1);
           else appeared.push([point, 'lost']);
-        } else if (!seen.has(point.id) && !others.has(point.id) && !logs.has(point.id)) appeared.push([point, 'changed']);
+        } else if ((!seen.has(point.id) || glimpsed.has(point.id)) && !others.has(point.id) && !logs.has(point.id)) appeared.push([point, 'changed']);
       }
       // 兩者都有才是問題；證據也包括這次認不出來的待處理問題（那個目標可能被改得認不出來）。
       const evidence = missing.length + unmatched.length;
@@ -267,6 +286,7 @@ export function createIdTracker(options: IdTrackerOptions) {
     const next = [...kept, ...fresh].sort((a, b) => a.issue.line - b.issue.line);
     if (next.length !== old.length || unmatched.length || fresh.length) revision++;
     if (next.length) pending.set(path, next); else pending.delete(path);
+    held.delete(path);
     versions.set(path, deck);
     texts.set(path, text);
     for (const id of now) seen.add(id);
@@ -306,12 +326,12 @@ export function createIdTracker(options: IdTrackerOptions) {
       if (pending.delete(path)) revision++;
       const deck = versions.get(path);
       if (deck) forgotten.push(deck);
-      texts.delete(path); versions.delete(path); present.delete(path);
+      texts.delete(path); versions.delete(path); present.delete(path); held.delete(path);
       stale = true;
     },
     /** 改名：上一版與待處理的問題搬到新路徑，再照一般的重讀比對。 */
     move(from: string, to: string): void {
-      for (const map of [texts, versions, present, pending, conflicted] as Map<string, unknown>[]) {
+      for (const map of [texts, versions, present, held, pending, conflicted] as Map<string, unknown>[]) {
         if (map.has(from)) { map.set(to, map.get(from)); map.delete(from); }
       }
       for (const item of [...pending.get(to) ?? [], ...conflicted.get(to) ?? []]) item.issue.path = to;

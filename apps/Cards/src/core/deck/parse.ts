@@ -3,7 +3,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { readSourceParts, splitOutsideLinks, splitUnit, tracedSplit } from './sources.ts';
 import type { TracedPiece } from './sources.ts';
-import { expandTabs, linesOf, listTree, nameIds, questionSyntax, removeMiddle, stripId, TRAILING_ID } from './markdown.ts';
+import { expandTabs, linesOf, listTree, nameIds, questionSyntax, removeMiddle, stripId } from './markdown.ts';
 import type { Item, Line } from './markdown.ts';
 import { ALT_LIKE, altMentions, bareOptionProblems, comparedWith, markLowerHeads, hasOptionSeparator, optionsTaken, leadWordOf, pairWordOf, readKind, readTyping, typedAnswer } from './question-types.ts';
 import type { OptionLine } from './question-types.ts';
@@ -64,6 +64,9 @@ export function frontmatterLines(lines: readonly Line[]): { close: number } | 'u
   return close < 0 ? 'unclosed' : { close };
 }
 
+/** 屬性區讀不出來時怎麼做：原文有「格式」的整篇停（§12-1），要改好的是屬性區，不是更新外掛。 */
+const broken = (props: DeckProps): string => props.format === false ? '這一篇先不出題、不改它，請改好屬性區' : '先使用預設值';
+
 export function readProperties(lines: Line[]): { props: DeckProps; start: number; problems: Problem[] } {
   const props = defaultProps();
   const problems: Problem[] = [];
@@ -72,10 +75,10 @@ export function readProperties(lines: Line[]): { props: DeckProps; start: number
   const hint = (line: number, message: string): void => { problems.push({ line, level: 'hint', code: 'unknown-property-value', message, targetLine: null }); };
   // 沒有結束的屬性區，Obsidian 當成一般文字，底下的清單照樣顯示（W5 對照）。
   if (bounds === 'unclosed') {
-    hint(0, '屬性區塊沒有結束，Obsidian 把它當成一般文字；先使用預設值');
     props.statusRead = 'invalid';
     // 沒有結束就看到檔尾（syntax.md §2-1）。
     Object.assign(props, markedIn(lines.slice(1).map(line => line.raw).join('\n')));
+    hint(0, '屬性區塊沒有結束，Obsidian 把它當成一般文字；' + broken(props));
     return { props, start: 0, problems };
   }
   const start = bounds.close + 1;
@@ -120,8 +123,9 @@ export function readProperties(lines: Line[]): { props: DeckProps; start: number
       else if (status !== '啟用') hint(lineOf('狀態'), '屬性「狀態」的值認不得，先當作啟用');
     }
   } catch {
-    hint(0, '屬性區塊寫法有問題，先使用預設值');
-    return { props: { ...defaultProps(), statusRead: 'invalid', ...markedIn(raw) }, start, problems };
+    const read: DeckProps = { ...defaultProps(), statusRead: 'invalid', ...markedIn(raw) };
+    hint(0, '屬性區塊寫法有問題，' + broken(read));
+    return { props: read, start, problems };
   }
   return { props, start, problems };
 }
@@ -165,7 +169,7 @@ export function parseDeck(text: string, options?: { layout?: boolean; subject?: 
   const layouts = options?.layout ? new Map<number, TargetLayout>() : null;
   const result = (points: Point[]): Deck & { layout?: Map<number, TargetLayout> } => ({ props, points, targets, problems, ...(layouts ? { layout: layouts } : {}) });
   if (props.isTranscript) return result([]);
-  if (props.format !== 1) return result(unreadPoints(lines));
+  if (props.format !== 1) return { ...result(unreadPoints(lines)), unread: true };
   // 文法、變化與句子排序只在英文的卡組（§1-1）：結尾的詞別科也會用。
   const subject = (props.subject ?? options?.subject ?? null)?.trim();
   const english = subject === '英文';
@@ -497,11 +501,12 @@ const pointOfTarget = (target: Target): Point => ({
   fields: target.fields, ok: target.ok, prints: target.prompts.map(prompt => prompt.fingerprint), faces: [target],
 });
 
-/** 讀不懂格式的一篇：看不出哪些行是知識點，行尾有 ID 的都算占用（和 blockIds 同一個認法）。 */
+/** 讀不懂格式的一篇：看不出哪些行是知識點，每一行的 ID 都算占用（行尾的和 blockIds 同一個認法，行中的和名稱行同一個認法）。 */
 function unreadPoints(lines: readonly Line[]): Point[] {
   return lines.flatMap((line, at) => {
-    const id = TRAILING_ID.exec(line.raw)?.[1];
-    return id === undefined ? [] : [{ id, line: at, name: line.raw.trim(), implicit: false, fields: defaultFields(), ok: false, prints: [], faces: [] }];
+    const { trailing, middle } = nameIds(line.raw);
+    const ids = new Set([...trailing ? [trailing.id] : [], ...middle.map(each => each.id)]);
+    return [...ids].map((id): Point => ({ id, line: at, name: line.raw.trim(), implicit: false, fields: defaultFields(), ok: false, prints: [], faces: [] }));
   });
 }
 

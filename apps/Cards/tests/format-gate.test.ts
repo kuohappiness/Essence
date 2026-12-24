@@ -1,6 +1,7 @@
 import test from 'node:test';
 import type { TestContext } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { planRestore } from '../src/core/backup/index.ts';
 import { assignIds, canEditSource, editSource, fixField, needsNewer, occupiedIds, parseDeck, setTargetId } from '../src/core/deck/index.ts';
 import { FORMAT2_NEEDS } from '../src/core/version/index.ts';
@@ -137,6 +138,86 @@ void test('拿掉「格式」：照舊格式恢復出題，原本的 ID 不變�
   h.write(NEW, properties() + text);
   await h.settle();
   assert.deepEqual([h.share(), h.state.blocked().decks, h.state.deckStatus(NEW).issues], [['aaaaaa', 'bbbbbb'], [], []]);
+});
+
+// L2 的 F1：讀不出格式的那一段時間看不出哪些行是目標。恢復時和「最後一次讀得出來的那一版」比，結果要和沒有經過那一段一樣。
+const card = (name: string, id: string | null, answer = '答案 ' + name) => `- ${name}${id === null ? '' : ' ^' + id}\n    - 題目 ${name} :: ${answer}\n`;
+const FROM = card('甲', 'bbbbbb') + card('乙', 'cccccc') + card('丙', null);
+const EDITS: [string, string][] = [
+  ['沒有改', FROM],
+  ['甲的 ID 不見', card('甲', null) + card('乙', 'cccccc') + card('丙', null)],
+  ['甲換成沒見過的 ID', card('甲', 'dddddd') + card('乙', 'cccccc') + card('丙', null)],
+  ['甲換成沒見過的、乙不見', card('甲', 'dddddd') + card('乙', null) + card('丙', null)],
+  ['甲、乙都不見', card('甲', null) + card('乙', null) + card('丙', null)],
+  ['甲那一行多一個 ID', card('甲 ^bbbbbb', 'dddddd') + card('乙', 'cccccc') + card('丙', null)],
+  ['甲刪掉、多一個沒有 ID 的丁', card('丁', null) + card('乙', 'cccccc') + card('丙', null)],
+  ['甲、乙對調位置', card('乙', 'cccccc') + card('甲', 'bbbbbb') + card('丙', null)],
+  ['乙多一份副本', FROM + card('乙', 'cccccc')],
+  ['甲改名又不見', card('甲（改過）', null, '答案 甲') + card('乙', 'cccccc') + card('丙', null)],
+  ['丙有了沒見過的 ID', card('甲', 'bbbbbb') + card('乙', 'cccccc') + card('丙', 'dddddd')],
+];
+/** 原本就有的待處理問題：甲弄丟了 ID、還沒選。 */
+const LOST = card('甲', null) + card('乙', 'cccccc') + card('丙', null);
+for (const [name, head] of [['格式 3', properties('格式: 3')], ['屬性區寫壞，原文有格式', properties('單元: "3 書信的格式')], ['屬性區沒有結束', '---\n格式: 新\n\n']]) {
+  void test(`經過讀不出格式的一段（${name}）再恢復：待處理的問題、還原的選項、存檔補的 ID 都和沒有經過一樣`, async t => {
+    for (const [edit, to] of EDITS) for (const lost of [false, true]) {
+      const result = async (between: string[]) => {
+        const h = await setup(t, { [P]: properties() + FROM });
+        for (const body of [...lost ? [properties() + LOST] : [], ...between, properties() + to]) { h.write(P, body); await h.settle(); }
+        const { issues, missing } = h.state.deckStatus(P);
+        const share = h.share(), filled = await h.state.fillIds(P);
+        return { issues, missing, share, filled, text: h.texts.get(P) };
+      };
+      const direct = await result([]);
+      for (const between of [[head + FROM], [head + to], [head + (lost ? LOST : FROM), head + to], [head + '- 只剩一行 ^eeeeee']]) {
+        assert.deepEqual(await result(between), direct, `${edit}，${lost ? '原本有弄丟的' : '原本沒有問題'}，中間 ${JSON.stringify(between)}`);
+      }
+    }
+  });
+}
+
+void test('弄丟的 ID 還在待處理，屬性區暫時寫壞再改好：問題還在，存檔不會悄悄配新的', async t => {
+  const unit = (quote: string) => properties('單元: "3 書信的格式' + quote);
+  const h = await setup(t, { [P]: unit('"') + card('甲', 'bbbbbb') + card('乙', 'cccccc') });
+  const body = card('甲', null) + card('乙', 'cccccc');
+  h.write(P, unit('"') + body);
+  await h.settle();
+  const issue = h.state.deckStatus(P).issues[0];
+  assert.deepEqual([issue.kind, issue.restore], ['lost', 'bbbbbb']);
+  h.write(P, unit('') + body);
+  await h.settle();
+  assert.deepEqual([h.state.deckStatus(P).needsUpdate, h.share()], [true, []]);
+  h.write(P, unit('"') + body);
+  await h.settle();
+  assert.deepEqual(h.state.deckStatus(P).issues, [issue]);
+  assert.equal(await h.state.fillIds(P), false);
+  assert.equal(h.texts.get(P), unit('"') + body);
+  const editor = createMemoryEditor(h, P, unit('"') + body);
+  assert.equal((await h.state.resolve(h.state.deckStatus(P).issues[0], 'restore', editor)).kind, 'done');
+  assert.equal(editor.value, unit('"') + card('甲', 'bbbbbb') + card('乙', 'cccccc'));
+});
+
+void test('讀不出格式的一篇，行中的 ID 和一行兩個 ID 也都算占用', async t => {
+  const text = properties('格式: 3') + '- 名稱 ^aaaaaa 多打的字\n- 兩個 ^aaaaab ^aaaaac\n- 連結 [[別篇#^zzzzzz]] 不算\n';
+  assert.deepEqual(occupiedIds(parseDeck(text)), ['aaaaaa', 'aaaaac', 'aaaaab']);
+  const h = await setup(t, { [NEW]: text, [P]: goal('aaaaaa') + goal('aaaaab') + goal('bbbbbb') + '- 新目標\n    - Q :: A\n' });
+  assert.deepEqual(h.share(), ['bbbbbb']);
+  assert.equal(await h.state.fillIds(P), true);
+  assert.match(h.texts.get(P)!, /- 新目標 \^aaaaad\n/);
+});
+
+void test('屬性區讀不出來的提示：有「格式」的寫整篇停、要改好屬性區，沒有的照舊用預設值', () => {
+  const hint = (text: string) => parseDeck(text).problems.map(problem => problem.message);
+  assert.deepEqual(hint(properties('單元: [', '格式: 2') + BODY), ['屬性區塊寫法有問題，這一篇先不出題、不改它，請改好屬性區']);
+  assert.deepEqual(hint('---\n格式: 2\n' + BODY), ['屬性區塊沒有結束，Obsidian 把它當成一般文字；這一篇先不出題、不改它，請改好屬性區']);
+  assert.deepEqual(hint(properties('單元: [')), ['屬性區塊寫法有問題，先使用預設值']);
+});
+
+void test('格式 2 的讀法還沒全部合併：三個檔的版號都比打開的那一版小（PR 5 升版時拿掉這一條）', () => {
+  for (const file of ['package.json', 'package-lock.json', 'manifest.json']) {
+    const { version } = JSON.parse(readFileSync(new URL('../' + file, import.meta.url), 'utf8')) as { version: string };
+    assert.equal(needsNewer(parseDeck(properties('格式: 2')).props, version), true, file);
+  }
 });
 
 void test('還原：備份那份或現在那份是這一版不讀的格式，都不寫', () => {

@@ -7,6 +7,8 @@ export interface Deck {
   /** 每個 point 的 faces 照順序接起來。 */
   targets: Target[];
   problems: Problem[];
+  /** 這一篇的格式讀不出來：points 只有占用的 ID，不是知識點。不能拿來和讀得出來的一版比（state/ids.ts）。 */
+  unread?: true;
 }
 export interface DeckProps {
   term: string | null;

@@ -619,8 +619,14 @@ export function createState(options: StateOptions): State {
       return entry.deck.targets.some(drop) ? { path: entry.path, deck: withoutTargets(entry.deck, drop), whole: entry.deck.targets } : entry;
     });
   }
+  // 讀不懂的紀錄行停掉哪些：一個一個問的地方很多，照 history 物件的身分快取一個。
+  let stops: { of: History; stopped: (lt: string) => boolean } | null = null;
+  function stopped(lt: string): boolean {
+    if (stops?.of !== history) stops = { of: history, stopped: stoppedBy(history) };
+    return stops.stopped(lt);
+  }
   /** 這個目標的紀錄讀得懂：不是讀不懂的紀錄行停掉的、紀錄不是不完整、那一筆不在需要新版的卡組裡（§5-2、§2-1）。 */
-  const readableLog = (lt: string): boolean => !stoppedBy(history)(lt) && !gatedIds.has(pointOf(lt));
+  const readableLog = (lt: string): boolean => !stopped(lt) && !gatedIds.has(pointOf(lt));
   /** 能寫這個目標新的作答與狀態變更：上面的門檻，加上它的 ID 沒有重複（D-157）。 */
   const answerable = (lt: string): boolean => readableLog(lt) && !tracker.isDuplicate(pointOf(lt));
   /**
