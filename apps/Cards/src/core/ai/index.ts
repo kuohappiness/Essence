@@ -21,6 +21,8 @@ export type { ExistingNow, Inspection, PlannedDraft } from './draft.ts';
 export { knownPoints, planNotes } from './notes-draft.ts';
 export type { KnownPoint, NotesDraft, NotesPiece } from './notes-draft.ts';
 export { checkNotes } from './notes-check.ts';
+export { notesView } from './notes-view.ts';
+export type { NoteRow, NotesView } from './notes-view.ts';
 export { readList, readWords, writeWords } from './words.ts';
 export { checkWords, compareWords } from './words-check.ts';
 export { nextLesson } from './lesson.ts';

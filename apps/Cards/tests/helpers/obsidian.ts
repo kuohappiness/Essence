@@ -413,6 +413,7 @@ export function createObsidianStub(options: StubOptions = {}): ObsidianStub {
     registerEditorExtension() { extensions++; }
     registerMarkdownPostProcessor() {}
     registerEvent() {}
+    registerView() {}
     register(cleanup: () => void) { this.cleanups.push(cleanup); }
     registerInterval(id: number) { timers.registerInterval++; return id; }
     addSettingTab(tab: unknown) { settingTabs.push(tab); }
@@ -439,6 +440,7 @@ export function createObsidianStub(options: StubOptions = {}): ObsidianStub {
     open() { modals.push(this); this.isOpen = true; this.onOpen?.(); }
     close() { this.isOpen = false; this.onClose?.(); }
   }
+  class ItemView { leaf: unknown; contentEl = new FakeEl(); constructor(leaf: unknown) { this.leaf = leaf; } }
   class SuggestModal extends Modal {}
   class PluginSettingTab {
     app: unknown; plugin: unknown; containerEl = new FakeEl();
@@ -453,7 +455,7 @@ export function createObsidianStub(options: StubOptions = {}): ObsidianStub {
     return true;
   };
   const obsidian = {
-    Plugin, Notice, Component, Modal, SuggestModal, PluginSettingTab, Setting: FakeSetting, FileSystemAdapter, TFile, TFolder, TAbstractFile,
+    Plugin, Notice, Component, Modal, ItemView, SuggestModal, PluginSettingTab, Setting: FakeSetting, FileSystemAdapter, TFile, TFolder, TAbstractFile,
     MarkdownView: FakeMarkdownView,
     MarkdownRenderer: { render: (_app: unknown, markdown: string, el: { textContent: string }) => { el.textContent = markdown; return Promise.resolve(); } },
     setIcon: () => {}, editorInfoField: {}, apiVersion: options.apiVersion ?? '1.15.1',

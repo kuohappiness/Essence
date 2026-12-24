@@ -17,7 +17,7 @@ declare const LESSON_RULES: string;
 const RUN = 'essence-cards-dev-lesson';
 const TERMS = ['國一上', '國一下', '國二上', '國二下', '國三上', '國三下'];
 
-export interface LessonHost { app: App; ai: AiCards | null; state: State | null; live: LiveModels | null; openNote(path: string): void }
+export interface LessonHost { app: App; ai: AiCards | null; state: State | null; live: LiveModels | null; openNote(path: string): void; check(): void }
 
 const useLine = (use: LessonUse): string => `✓ ${STEP_NAMES[use.step]}：${use.model}，${String(Math.round(use.ms / 1000))} 秒，寫 ${String(use.output ?? '?')} token，${use.cost === null ? '不知道多少錢' : `約 US$${use.cost.toFixed(3)}`}`;
 
@@ -95,6 +95,7 @@ class LessonModal extends Modal {
     for (const use of result.run.uses) this.contentEl.createEl('p', { text: useLine(use) });
     this.contentEl.createEl('p', { text: `存成草稿了：${saved.decks.join('、')}` });
     for (const path of saved.decks) this.host.openNote(path);
+    this.host.check();
   }
 }
 

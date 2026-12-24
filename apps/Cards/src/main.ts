@@ -38,6 +38,7 @@ import { wireFolderGuard } from './obsidian/folder-host.ts';
 import { idLock, type IdToken } from './obsidian/lock.ts';
 import { markup, sourceFieldTarget, targetAt, type Markup } from './obsidian/markup.ts';
 import { openBlankSourceForm, openFieldFix, openUnreadableSourceForm, type SourceEntry } from './obsidian/source-entry.ts';
+import { wireNotesPanel, type NotesPanelWiring } from './obsidian/notes-panel.ts';
 import { closeSourceForm } from './obsidian/source-form.ts';
 import { quizLinkResolver } from './obsidian/quiz-links.ts';
 import { wireSave, type Saver } from './obsidian/save.ts';
@@ -125,6 +126,8 @@ export default class EssenceCardsPlugin extends Plugin {
   review: ReviewHandle | null = null;
   /** 開著的入口與目錄（D-163）；同時只有一個，複習畫面蓋在上面。 */
   entry: EntryHandle | null = null;
+  /** 右側欄的「檢視卡組」（tasks/english-cards-v2.md PR 6）。 */
+  private notesPanel: NotesPanelWiring | null = null;
   /** 標題列的全部卡與預覽（D-146、D-161）。 */
   private deckActions: { refresh: () => void } | null = null;
   /** 系統資料夾的防呆（tasks/system-folder-guard.md）。 */
@@ -223,8 +226,10 @@ export default class EssenceCardsPlugin extends Plugin {
     this.addRibbonIcon('graduation-cap', 'Essence Cards：打開入口', () => { this.openEntry(); });
     this.addCommand({ id: 'open-entry', name: '打開入口', callback: () => { this.openEntry(); } });
     this.addCommand({ id: 'open-catalog', name: '目錄', callback: () => { this.openEntry('catalog'); } });
+    const notes = wireNotesPanel({ plugin: this, state: () => this.state, openNote: (path, line) => { this.openNote(path, line); } });
+    this.notesPanel = notes;
     this.deckActions = wireDeckActions({
-      plugin: this, state: () => this.state,
+      plugin: this, state: () => this.state, notes,
       start: pick => { this.startReview(pick); },
       preview: session => { this.startPreview(session); },
       notify: message => { new Notice(message); },
@@ -373,7 +378,7 @@ export default class EssenceCardsPlugin extends Plugin {
     if (DEV) {
       ({ files, calls } = countFiles(files));
       const onloadMs = performance.now() - loadedAt;
-      void import('./obsidian/dev.ts').then(dev => { dev.registerDev(this, { loadedAt, onloadMs, beforeLayoutReady: () => beforeLayoutReady, lesson: () => ({ app: this.app, ai: this.ai, state: this.state, live: this.live, openNote: path => { this.openNote(path); } }) }); });
+      void import('./obsidian/dev.ts').then(dev => { dev.registerDev(this, { loadedAt, onloadMs, beforeLayoutReady: () => beforeLayoutReady, lesson: () => ({ app: this.app, ai: this.ai, state: this.state, live: this.live, openNote: path => { this.openNote(path); }, check: () => { notes.open(); } }) }); });
     }
   }
 
@@ -752,13 +757,13 @@ export default class EssenceCardsPlugin extends Plugin {
     // 離開筆記的備援：記下現在開著哪些（只記，不補）。
     this.ids?.saver.start();
     // 卡組重讀之後更新存檔按鈕的樣子。
-    this.state.onChange(() => { this.ids?.saver.refresh(); this.ids?.refreshMarks(); this.deckActions?.refresh(); this.updateReminders(); this.warnUpdate(); this.refreshDeepen(); });
+    this.state.onChange(() => { this.ids?.saver.refresh(); this.ids?.refreshMarks(); this.deckActions?.refresh(); this.notesPanel?.refresh(); this.updateReminders(); this.warnUpdate(); this.refreshDeepen(); });
     // unread() 變了不經 onChange（§8）：這裡只更新狀態列，入口開著時自己也有訂。
     this.state.onUnread(() => { this.updateReminders(); this.refreshDeepen(); });
     this.entry?.refresh();
     // 能讀到的讀完就完成：讀不到的那一篇先跳過，state 自己隔一段時間重試，恢復後自動納入（unread()；每次失敗都經過 onError）。
     // 只有列不出來時整個重試；停用外掛（close()）或程式本身的錯才會讓它 reject。程式本身的錯已經經過 onError（read 或 init，
     // tasks/error-log.md §2-3），停用不是故障，所以這裡只接住。
-    this.state.ready().then(() => { this.ids?.saver.refresh(); this.deckActions?.refresh(); this.intro?.refresh(); this.updateReminders(); this.warnUpdate(); this.refreshDeepen(0); }, () => {});
+    this.state.ready().then(() => { this.ids?.saver.refresh(); this.deckActions?.refresh(); this.notesPanel?.refresh(); this.intro?.refresh(); this.updateReminders(); this.warnUpdate(); this.refreshDeepen(0); }, () => {});
   }
 }

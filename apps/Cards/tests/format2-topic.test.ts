@@ -3,6 +3,7 @@ import type { TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildIndex, decksInScope, editScope, newScopeText, paintCatalog, parseScope, scopeAfter, scopeLabels, scopeRows, scopeWritable, unitInScope } from '../src/core/catalog/index.ts';
 import type { ScopeUnit } from '../src/core/catalog/index.ts';
+import type { MemoryColor } from '../src/core/study/index.ts';
 import { parseDeck, readSourceParts, relate } from '../src/core/deck/index.ts';
 import { createState } from '../src/state/index.ts';
 import { createMemoryFiles } from './helpers/memory-files.ts';
@@ -57,15 +58,15 @@ void test('考試範圍手寫的一行：清單符號、半形冒號、行尾標
   assert.equal(read('分類：主題：A'), 'category');
 });
 
-void test('目錄：主題排在有編號的課後面；同名的好幾篇是同一個；每一份進度的名稱寫是哪一份', () => {
+void test('目錄：主題排在有編號的課後面；同名的好幾篇是同一個；一筆一列，顏色合起來算', () => {
   const decks = [
     ['1.md', head('主題：Ａ') + card('aaaaaa')], ['2.md', head('主題：a') + '- go｜v. 去 ^bbbbbb\n    - 拼字：I ==go== home.\n    - 過去式：I ==went== home.\n'],
     ['3.md', head('複習一') + card('cccccc')], ['4.md', head('L10') + '- 上車 ^dddddd\n    - 比較：on;;in\n    - ＿＿ the bus :: on\n    - ＿＿ the car :: in\n'], ['5.md', head('L2') + card('eeeeee')],
   ].map(([path, text]) => ({ path, deck: parseDeck(text) }));
-  const { units } = buildIndex(decks);
-  assert.deepEqual(units.map(({ name, targets }) => [name, targets.map(target => target.name)]), [
-    ['L2', ['eeeeee']], ['L10', ['上車（on）', '上車（in）']], ['複習一', ['cccccc']], ['主題：Ａ', ['aaaaaa', 'go｜v. 去（認字）', 'go｜v. 去（拼字）', 'go｜v. 去（過去式）']],
-  ]);
+  const index = buildIndex(decks), rows = (colors: [string, MemoryColor][] = []) => paintCatalog(index, new Map(colors), new Set()).terms[0].subjects[0].units.map(({ name, rows }) => [name, rows.map(row => `${row.name} ${row.color}`)]);
+  assert.deepEqual(rows(), [['L2', ['eeeeee new']], ['L10', ['上車 new']], ['複習一', ['cccccc new']], ['主題：Ａ', ['aaaaaa new', 'go｜v. 去 new']]]);
+  const go = (read: MemoryColor, spell: MemoryColor, past: MemoryColor): unknown => (rows([['bbbbbb.read', read], ['bbbbbb.spell', spell], ['bbbbbb.past', past]])[3][1] as string[])[1];
+  assert.deepEqual([go('easy', 'new', 'new'), go('good', 'near', 'easy'), go('easy', 'good', 'easy'), go('easy', 'easy', 'easy')].map(each => String(each).split(' ').at(-1)), ['near', 'near', 'good', 'easy']);
 });
 
 void test('別篇的出處寫主題看不懂，要提示；主題自己的頁碼照常', () => {
