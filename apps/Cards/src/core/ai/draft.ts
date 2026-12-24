@@ -1,7 +1,8 @@
 import { stringify } from 'yaml';
 import { needsOf, parseDeck, readSourceParts, SOURCE_PROBLEM_ORDER, SOURCE_PROBLEM_TEXT, splitUnit, TRAILING_ID } from '../deck/index.ts';
+import type { DeckProps } from '../deck/index.ts';
 import { laterRelease } from '../version/index.ts';
-import { sha256Hex, titlePrefix } from './prompt.ts';
+import { sha256Hex } from './prompt.ts';
 import type { CardForm, ExistingTarget, PromptSubject } from './prompt.ts';
 import { checkPiece, nameLineIds, normalizeReply, pieceText, quoteLine, safeFileName, segmentReply, splitReply, unglue } from './reply.ts';
 import type { Normalized, Piece, ReplyIssue } from './reply.ts';
@@ -150,7 +151,7 @@ export function activationCounts(text: string, stopped: (target: { id: string; l
 }
 
 /** 卡組放在哪（§5，D-040 的預設編排）：學業卡組 `Essence Cards/學業/<年級學期>/<科目>/`，一般知識 `Essence Cards/`。 */
-function deckFolder(form: Pick<CardForm, 'term'>, subject: Pick<RuleSubject, 'subject'>): string {
+export function deckFolder(form: Pick<CardForm, 'term'>, subject: Pick<RuleSubject, 'subject'>): string {
   return subject.subject === null ? 'Essence Cards' : `Essence Cards/學業/${form.term.trim()}/${subject.subject}`;
 }
 export const SNAPSHOT_FOLDER = 'Essence Cards/紀錄/AI 輸出';
@@ -179,16 +180,24 @@ export interface PlannedDraft {
   edits: string[];
 }
 
-/** 屬性用 YAML 序列化寫（§5）：`L3 Sports: Week 1` 這種值才會加引號。 */
-function properties(form: CardForm, subject: PromptSubject, need: string | null): string {
+/** 屬性用 YAML 序列化寫（§5）：`L3 Sports: Week 1` 這種值才會加引號。more 是格式 2 多的那幾項（notes-draft.ts）。 */
+export function properties(form: CardForm, subject: PromptSubject, need: string | null, more: Record<string, string | number> = {}): string {
   const unit = form.unit.trim().replace(/[ \t　]+/g, ' ');
-  const props: Record<string, string> = subject.subject === null ? { 狀態: '草稿' } : { 年級學期: form.term.trim(), 科目: subject.subject, 單元: unit, 狀態: '草稿' };
+  const props: Record<string, string | number> = { ...subject.subject === null ? { 狀態: '草稿' } : { 年級學期: form.term.trim(), 科目: subject.subject, 單元: unit, 狀態: '草稿' }, ...more };
   if (need !== null) props['需要版本'] = need;
   return '---\n' + stringify(props, { lineWidth: 0 }) + '---\n';
 }
 
+/** 寫好的屬性讀回來和要寫的一樣（§5）：狀態是草稿，年級學期、科目、單元相同。 */
+export function propsMatch(props: DeckProps, form: CardForm, subject: PromptSubject): boolean {
+  const unit = splitUnit(form.unit);
+  return props.status === 'draft' && (subject.subject === null
+    ? props.term === null && props.subject === null
+    : props.term === form.term.trim() && props.subject === subject.subject && props.unit?.code === unit.code && props.unit.name === unit.name.replace(/[ \t　]+/g, ' '));
+}
+
 /** 指到已有學習目標的連結：`[[卡組檔名#^ID|現在的名稱]]`。 */
-function linkOf(id: string, found: { path: string; name: string }): string {
+export function linkOf(id: string, found: { path: string; name: string }): string {
   const file = found.path.slice(found.path.lastIndexOf('/') + 1).replace(/\.md$/, '');
   return `[[${file}#^${id}|${found.name.replace(/[|\]]/g, char => char === '|' ? '｜' : '］')}]]`;
 }
@@ -240,22 +249,20 @@ export function planDraft(inspection: Inspection, form: CardForm, subject: Promp
     while (body.length && body[0].trim() === '') body.shift();
     while (body.length && body[body.length - 1].trim() === '') body.pop();
     const text = properties(form, subject, piece.need) + '\n' + body.join('\n') + '\n';
-    const deck = parseDeck(text);
-    const unit = splitUnit(form.unit);
-    const props = deck.props;
+    const props = parseDeck(text).props;
     // 寫之前先讀回來核對（§5）：狀態是草稿、屬性和要寫的相同、每個新 ID 都在某一行的行尾。
-    const same = props.status === 'draft' && (subject.subject === null
-      ? props.term === null && props.subject === null
-      : props.term === form.term.trim() && props.subject === subject.subject && props.unit?.code === unit.code && props.unit.name === unit.name.replace(/[ \t　]+/g, ' '));
+    const same = propsMatch(props, form, subject);
     const trailing = new Set(text.split('\n').map(line => TRAILING_ID.exec(line)?.[1]).filter((id): id is string => !!id));
     if (!same || (piece.need !== null && props.need !== piece.need) || !ids.every(id => trailing.has(id))) throw Error(`做出來的卡組讀回來和要寫的不同：${piece.name}`);
     const base = withCode(piece.name, code);
     decks.push({ path: `${folder}/${freeName(base, taken)}.md`, base, text, sha256: sha256Hex(text), ids });
   }
-  const prefix = titlePrefix(form, subject);
-  const label = prefix === null ? form.unit.trim() : `${form.term.trim()}${subject.subject ?? ''} ${form.unit.trim()}`;
-  const snapshotBase = withCode(safeFileName(`${date} ${label}`.replace(/[ 	　]+/g, ' ')), code);
-  const snapshot = freeName(snapshotBase, taken);
-  return { decks, snapshotBody: edited.join('\n'), snapshotPath: `${SNAPSHOT_FOLDER}/${snapshot}.md`, snapshotBase, edits };
+  return { decks, snapshotBody: edited.join('\n'), ...snapshotAt(form, subject, taken, date, code), edits };
 }
 
+/** 快照的檔名與位置（§5）：日期加這一課；撞名往後加號碼，用掉的加進 taken。 */
+export function snapshotAt(form: CardForm, subject: PromptSubject, taken: Set<string>, date: string, code: string | null): Pick<PlannedDraft, 'snapshotPath' | 'snapshotBase'> {
+  const label = subject.subject === null ? form.unit.trim() : `${form.term.trim()}${subject.subject} ${form.unit.trim()}`;
+  const snapshotBase = withCode(safeFileName(`${date} ${label}`.replace(/[ \t　]+/g, ' ')), code);
+  return { snapshotPath: `${SNAPSHOT_FOLDER}/${freeName(snapshotBase, taken)}.md`, snapshotBase };
+}

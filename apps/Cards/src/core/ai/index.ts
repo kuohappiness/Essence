@@ -18,6 +18,12 @@ export type { CardForm, ExistingTarget, PromptSubject, Purpose } from './prompt.
 export { checkPiece, FENCE_OPEN, groupHints, issueText, normalizeReply, pieceText } from './reply.ts';
 export { activationCounts, freeName, inspectReply, planDraft, rawPath, SNAPSHOT_FOLDER, UNENDED_HINT, withCode } from './draft.ts';
 export type { ExistingNow, Inspection } from './draft.ts';
+export { knownPoints, planNotes } from './notes-draft.ts';
+export type { NotesDraft, NotesPiece } from './notes-draft.ts';
+export { checkNotes } from './notes-check.ts';
+export { readList, readWords, writeWords } from './words.ts';
+export { checkWords, compareWords } from './words-check.ts';
+export { verbForms } from './verb-forms.ts';
 export { directJob, isJob, readJobs, reservedIds } from './job.ts';
 export type { CardJob, DirectEvidence, DirectJob, SavedDeck, SentFile } from './job.ts';
 export { abandonJob, beginSave, NEWER_SAVE, publish, publishedElsewhere, rebuildDeck, skipDeck } from './publish.ts';

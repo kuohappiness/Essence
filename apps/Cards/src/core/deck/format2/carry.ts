@@ -12,6 +12,11 @@ import type { Report } from './rows.ts';
 
 const CARRY = new RegExp(`^\\s*(?:\\*\\*\\s*沿用\\s*(?:\\*\\*\\s*${COLON}|${COLON}\\s*\\*\\*)|沿用\\s*${COLON})\\s*`);
 export const isCarry = (root: Item): boolean => CARRY.test(shownLead(root.text));
+/** `沿用：` 後面的內容；不是沿用那一行的是 null。 */
+export function carryBody(text: string): string | null {
+  const shown = shownLead(text), match = CARRY.exec(shown);
+  return match && shown.slice(match[0].length);
+}
 
 export function readCarry(lines: readonly Line[], root: Item, props: DeckProps, { problems, layouts }: { problems: Problem[]; layouts: Map<number, TargetLayout> | null }): Carry {
   let ok = true;
@@ -26,7 +31,7 @@ export function readCarry(lines: readonly Line[], root: Item, props: DeckProps, 
   if (hasOutside(fields.sources, props)) stop(root, '「沿用」的出處不能寫「課外：」，底下的題目先不出；超出範圍的在「以後再做」底下另外寫一筆，用「要先會」連回來');
   for (const row of choices) report(row, 'row-ignored', `「沿用」底下不寫「${row.compare ? '比較' : '選項'}」，這一行不採用；要改就改原來那一筆`, 'error');
   for (const row of links) report(row, 'row-ignored', '「沿用」底下不寫連結，這一行和它底下的題目不採用；要改就改原來那一筆', 'error');
-  const name = shownLead(stripId(root.text).text).replace(CARRY, '').split('\n')[0].trim();
+  const name = (carryBody(stripId(root.text).text) ?? '').split('\n')[0].trim();
   // 排序的題目把「另一種排法」那幾行當成對的順序；寫在這一層的不算（rows.ts 提示過），不接到排序那一題後面。
   const plain = notes.filter(note => !note.startsWith(noteLine('另一種排法', '')));
   return {
