@@ -409,6 +409,25 @@ void test('T12 D-158 打字卡：彎的單引號當成 \'，空白字元與 Tab 
   ] as const) assert.equal(checkTyped(prompt(id), text), false, `${id} 打 ${text}`);
 });
 
+void test('打字卡：縮寫和全寫互相算對；\'s、\'d 有兩種全寫，照舊不同（tasks/english-cards-v2.md PR 2）', () => {
+  const ok = (answer: string, text: string): boolean => {
+    const deck = parseDeck(`---\n科目: 英文\n---\n- x 中翻英 ^c1\n    - 題目 :: ${answer}\n`);
+    return checkTyped(deck.targets[0].prompts[0], text);
+  };
+  for (const [short, full] of [
+    ["don't", 'do not'], ["didn't go", 'did not go'], ["won't", 'will not'], ["can't", 'cannot'], ["shan't", 'shall not'],
+    ["I'm", 'I am'], ["they're", 'they are'], ["'ve known", 'have known'], ["we'll go", 'we will go'], ["shouldn't've", 'should not have'],
+  ]) {
+    assert.equal(ok(short, full), true, `答案 ${short}，打 ${full}`);
+    assert.equal(ok(full, short), true, `答案 ${full}，打 ${short}`);
+    assert.equal(ok(full, short.replaceAll("'", '’')), true, `答案 ${full}，打彎引號的 ${short}`);
+  }
+  for (const [answer, text] of [
+    ["he's", 'he is'], ["he's", 'he has'], ["I'd", 'I would'], ["I'd", 'I had'], ["Tom's", 'Tom is'],
+    ["don't", 'dont'], ["don't", 'does not'], ["I'm", 'I are'], ["we're", 'were'], ["we'll", 'well'], ["o'clock", 'o clock'],
+  ]) assert.equal(ok(answer, text), false, `答案 ${answer}，打 ${text}`);
+});
+
 void test('T13 固定性：卡組與紀錄來源的順序不影響結果，planToday 不改輸入', () => {
   const extra = deckEntry('國二上/自然/2-1 物質.md', { 科目: '自然' }, [goal('x1'), goal('x2', ['重要性：低']), goal('x3')]);
   const decks = [natural, kept(), extra];

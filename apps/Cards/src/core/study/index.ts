@@ -12,7 +12,7 @@ export { pointOf, stoppedBy, unreadableBy } from './keys.ts';
 export { masteryOf, missCount, STABLE_DAYS, WEAK_MISSES } from './mastery.ts';
 export type { Mastery } from './mastery.ts';
 export type { DuplicateId, DuplicateTarget } from './duplicates.ts';
-export { nextCard, progress, scopeCount, todayLeft, checkTyped, typedKey, typedUnits } from './session.ts';
+export { nextCard, progress, scopeCount, todayLeft, checkTyped, matchTyped, typedKey, typedUnits } from './session.ts';
 export { lastCard, memoryColors } from './practice.ts';
 export { cardOf, choiceCardOf, choicePreviewCards, singleCardKey, singlePreviewCards, pickPreviewCards, questionType } from './compose.ts';
 export type { QuestionType } from './compose.ts';
