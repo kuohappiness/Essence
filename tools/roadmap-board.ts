@@ -176,12 +176,20 @@ export function headline(text: string): string {
 }
 
 /**
- * 正式 vault 的版本：Cards roadmap 裡「正式使用的（兩個）vault 現在是 `x`（日期」那一句；中間可以有量詞，版本可以帶 +commit。
- * 沒寫或寫法不同時是 null，白板顯示「roadmap 沒寫版本」。
+ * 正式 vault 的版本：Cards roadmap〈現在在哪裡〉一般段落裡「正式使用的（兩個）vault 現在是 `x`（日期」那一句；中間可以有量詞，版本可以帶 +commit。
+ * 只看這一節的段落：程式碼區塊、表格與〈已完成〉裡同樣句型的舊例子不算（第一輪 L2 R2）。沒寫或寫法不同時是 null，白板顯示「roadmap 沒寫版本」。
  */
 export function parseVault(source: string): Vault | null {
-  const match = /正式使用的[^`\n]{0,12}?vault 現在是\s*`v?(\d+\.\d+\.\d+[^`]*)`\s*[（(](\d{4}-\d{2}-\d{2})/.exec(source);
-  return match ? { version: match[1], date: match[2] } : null;
+  const tokens = markdown.parse(source, {});
+  let inNow = false;
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+    if (token.type === 'heading_open' && token.tag === 'h2') inNow = tokens[i + 1].content.trim() === '現在在哪裡';
+    if (!inNow || token.type !== 'inline' || tokens[i - 1]?.type !== 'paragraph_open') continue;
+    const match = /正式使用的[^`\n]{0,12}?vault 現在是\s*`v?(\d+\.\d+\.\d+[^`]*)`\s*[（(](\d{4}-\d{2}-\d{2})/.exec(token.content);
+    if (match) return { version: match[1], date: match[2] };
+  }
+  return null;
 }
 
 /** 等誰寫了「使用者」的排到最上面的「等你」。 */
@@ -249,10 +257,14 @@ const PRIVATE: [RegExp, string][] = [
   [/[\w.+-]+@(?!users\.noreply\.github\.com)[\w-]+\.[\w.-]+/, '電子郵件'],
 ];
 
+/** 查 HTML 原始碼與畫面上看得到的文字：行內格式（粗體、程式碼）切開的信箱，拿掉標籤後也查得到（第一輪 L2 R1）。 */
 export function findPrivate(html: string): string | null {
-  for (const [pattern, kind] of PRIVATE) {
-    const hit = pattern.exec(html);
-    if (hit) return `${kind}「${hit[0]}」`;
+  const visible = html.replace(/<[^>]*>/g, '').replace(/&(amp|lt|gt|quot|#39);/g, (_, name: string) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" })[name] ?? '');
+  for (const text of [html, visible]) {
+    for (const [pattern, kind] of PRIVATE) {
+      const hit = pattern.exec(text);
+      if (hit) return `${kind}「${hit[0]}」`;
+    }
   }
   return null;
 }

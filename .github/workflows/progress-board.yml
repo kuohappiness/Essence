@@ -16,7 +16,9 @@ on:
       - tools/progress-board*.ts
       - tools/roadmap-board.ts
       - tools/apps.ts
+      - tools/package.json
       - tools/package-lock.json
+      - .githooks/**
       - .github/workflows/progress-board.yml
   workflow_dispatch:
 

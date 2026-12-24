@@ -1,6 +1,6 @@
 # L2 審查請求：文件檢查只查連結、退役 roadmap-sync、白板只讀 roadmap（D-274）
 
-狀態：待審｜下一步：Codex 審查第一輪｜等誰：Codex
+狀態：待審｜下一步：Codex 再審第二輪（只看〈第一輪的處理〉）｜等誰：Codex
 
 來自：[D-274](../decisions.md#d-274-roadmap-手動維護文件檢查只查連結)
 
@@ -40,3 +40,17 @@
 ## 回報與權限
 
 照 code-quality 的 `review.md`〈審查請求範本〉〈回報與權限〉：只審查、不改產品程式；每項發現寫觸發條件、預期／實際、影響、位置與證據，標「已重現／靜態推斷／待驗證」與真實路徑會不會發生。
+
+## 第一輪的處理
+
+第一輪（gpt-6.2-sol high，待審 `994c4809`）五項全修，回報原文在專案串。這一輪只讀：本節、〈審查對象〉與下列檔案的差異。
+
+| 發現 | 處理 | 位置 |
+|---|---|---|
+| R1 行內格式切開的信箱 | `findPrivate` 除了 HTML 原始碼，也查拿掉標籤、解開實體後看得到的文字；測試加粗體切開的信箱與程式碼切開的本機路徑 | `tools/roadmap-board.ts` 的 `findPrivate`；`tools/tests/roadmap-board.test.ts` |
+| R2 舊例句蓋掉版本 | `parseVault` 只看〈現在在哪裡〉這一節的一般段落；程式碼區塊、表格、〈已完成〉裡的同句型不算，現行那句前面有舊例子也不會被蓋掉 | `tools/roadmap-board.ts` 的 `parseVault`；同上的測試 |
+| R3 原生 HTML 連結 | `linksOf` 也取 `html_block` 與 `html_inline` 的 `href`、`src`（解開 `&amp;` 等實體），照一般連結的規則查；現有 repo 沒有因此多報 | `tools/check-docs.ts` 的 `linksOf`；`tools/tests/check-docs.test.ts` 最後一項 |
+| R4 Pages 觸發漏安裝輸入 | paths 加 `tools/package.json` 與 `.githooks/**` | `.github/workflows/progress-board.yml` |
+| R5 現行文件的舊說法 | `quality.md` 的 pre-commit 那段改成「roadmap 讀得出來、白板不帶出私人資訊」、〈補完與留到第二階段〉不再說工具產生；backlog 技術債刪掉四列只關完成列核對的 | `docs/agents/quality.md`、`docs/backlog.md` |
+
+請特別看：R1 拿掉標籤時不補空白，會不會把相鄰兩段的字接成假的信箱而誤擋（誤擋只是不發布，可接受，但請說明會不會在現行 roadmap 發生）；R2 的範圍會不會漏掉現行寫法；R3 會不會把 `<a id>`、`name` 或 HTML 註解裡的字當成連結。

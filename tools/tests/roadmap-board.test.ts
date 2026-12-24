@@ -51,12 +51,18 @@ void test('最上層的入口不需要「已完成」：沒有那一節時已完
   assert.deepEqual(parseDone(top, ROADMAP), []);
 });
 
-void test('正式 vault 只看「正式使用的…vault 現在是 `x`（日期」那一句：中間可以有量詞，版本可以帶 +commit；沒寫是 null', () => {
-  assert.deepEqual(parseVault(SAMPLE), { version: '0.5.0', date: '2026-11-14' });
-  assert.deepEqual(parseVault('正式使用的兩個 vault 現在是 `0.7.1`（2026-12-20，[清單](x.md)）'), { version: '0.7.1', date: '2026-12-20' });
-  assert.deepEqual(parseVault('正式使用的 vault 現在是 `v0.7.0+88c9ec8b`（2026-12-16）'), { version: '0.7.0+88c9ec8b', date: '2026-12-16' });
-  // 已完成裡的「升正式版」不算：版本只寫在那一句（D-274，不再從已完成猜）。
-  assert.equal(parseVault(SAMPLE.replace('正式使用的 vault 現在是 `0.5.0`（2026-11-14，見已完成）', '照舊')), null);
+void test('正式 vault 只看〈現在在哪裡〉段落裡「正式使用的…vault 現在是 `x`（日期」那一句：中間可以有量詞，版本可以帶 +commit；沒寫是 null', () => {
+  const section = (line: string) => `# R\n\n## 現在在哪裡\n\n${line}\n`;
+  assert.deepEqual(parseVault(section('正式使用的 vault 現在是 `0.5.0`（2026-11-14，見已完成）')), { version: '0.5.0', date: '2026-11-14' });
+  assert.deepEqual(parseVault(section('正式使用的兩個 vault 現在是 `0.7.1`（2026-12-20，[清單](x.md)）')), { version: '0.7.1', date: '2026-12-20' });
+  assert.deepEqual(parseVault(section('正式使用的 vault 現在是 `v0.7.0+88c9ec8b`（2026-12-16）')), { version: '0.7.0+88c9ec8b', date: '2026-12-16' });
+  // 已完成裡的「升正式版」與狀態板表格裡的那句都不算：版本只寫在那一句（D-274，不再從已完成猜）。
+  assert.equal(parseVault(SAMPLE), null);
+  // 只看〈現在在哪裡〉的一般段落：程式碼區塊、表格與〈已完成〉裡的舊句不算，前面有舊例子也不會蓋掉現行那一句（L2 R2）。
+  const now = '正式使用的兩個 vault 現在是 `0.7.1`（2026-12-20）';
+  const old = '正式使用的兩個 vault 現在是 `0.6.0`（2026-11-20）';
+  assert.deepEqual(parseVault(['# R', '', '```', old, '```', '', '## 現在在哪裡', '', '```', old, '```', '', now, ''].join('\n')), { version: '0.7.1', date: '2026-12-20' });
+  assert.equal(parseVault(['# R', '', '## 現在在哪裡', '', '| 工作 |', '|---|', `| ${old} |`, '', '## 已完成', '', old, ''].join('\n')), null);
 });
 
 void test('格子裡跳脫的 \| 留在同一格，反引號裡的也是', () => {
@@ -122,6 +128,9 @@ void test('等你：等誰寫到「使用者」的排最前、不另標等誰；
   assert.match(findPrivate('寫到 C:\\Users\\someone\\x') ?? '', /本機路徑/);
   assert.match(findPrivate('聯絡 someone@example.com') ?? '', /電子郵件/);
   assert.equal(findPrivate('12345+bot@users.noreply.github.com'), null);
+  // 行內格式切開的信箱：原始碼看不出來，畫面上連在一起（L2 R1）。信箱是自編的，拆開寫本檔才不會被掃到。
+  assert.match(findPrivate('<p>聯絡 <strong>learner</strong>' + '@' + 'example.test</p>') ?? '', /電子郵件/);
+  assert.match(findPrivate('<p>寫到 <code>C:</code>\\Users\\x</p>') ?? '', /本機路徑/);
 });
 
 // D-208 第一步 §8：外掛的 roadmap（自編的，放在暫存資料夾）。
