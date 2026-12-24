@@ -34,6 +34,7 @@ import { activateDeck, changeDeckStatus } from './obsidian/deck-status.ts';
 import { wireSettings } from './obsidian/settings.ts';
 import { createObsidianFiles } from './obsidian/files.ts';
 import type { FolderGuard } from './obsidian/folder-guard.ts';
+import type { DirectLog } from './core/connect/index.ts';
 import { wireFolderGuard } from './obsidian/folder-host.ts';
 import { idLock, type IdToken } from './obsidian/lock.ts';
 import { markup, sourceFieldTarget, targetAt, type Markup } from './obsidian/markup.ts';
@@ -244,7 +245,7 @@ export default class EssenceCardsPlugin extends Plugin {
     // AI 製卡：電腦一直有，手機在設定頁打開才有（D-226 第 1 點）。待貼回的工作在建立 state 之前就讀好：state 第一次配號時，未完成工作的預留一定已經載入（§5〈ID 的預留〉）。
     const app = this.app;
     // 直接製作只在電腦（tasks/ai-direct.md §4：手機照舊複製提示）：製卡與加深共用同一份連線。送不成的記進錯誤紀錄（§8，多記服務、模型、狀態碼、請求編號、次數）；家長按取消的不記。
-    const direct = this.live ? directHost(app, ({ msg, ...ai }) => { console.error('Essence Cards', 'ai', msg); this.errors.record('ai', msg, { ai }); }, this.live) : null;
+    const direct = this.live ? directHost(app, this.aiFailed, this.live) : null;
     this.ai = createAiCards({
       rules: JSON.parse(CARD_RULES) as EmbeddedRules,
       state: () => this.state,
@@ -378,7 +379,7 @@ export default class EssenceCardsPlugin extends Plugin {
     if (DEV) {
       ({ files, calls } = countFiles(files));
       const onloadMs = performance.now() - loadedAt;
-      void import('./obsidian/dev.ts').then(dev => { dev.registerDev(this, { loadedAt, onloadMs, beforeLayoutReady: () => beforeLayoutReady, lesson: () => ({ app: this.app, ai: this.ai, state: this.state, live: this.live, openNote: path => { this.openNote(path); }, check: () => { notes.open(); } }) }); });
+      void import('./obsidian/dev.ts').then(dev => { dev.registerDev(this, { loadedAt, onloadMs, beforeLayoutReady: () => beforeLayoutReady, lesson: () => ({ app: this.app, ai: this.ai, state: this.state, live: this.live, onFailure: this.aiFailed, openNote: path => { this.openNote(path); }, check: () => { notes.open(); } }) }); });
     }
   }
 
@@ -635,6 +636,9 @@ export default class EssenceCardsPlugin extends Plugin {
     this.registerEditorExtension(ViewPlugin.define(view => { saver.opened(pathOf(view.state)); return {}; }));
     return { tokens: lock.tokens, saver, markup: marks, refreshMarks };
   }
+
+  /** 直接製作送不成的一行：印在 console，再記進錯誤紀錄（製卡、加深與開發用的製卡視窗共用）。 */
+  private readonly aiFailed = ({ msg, ...ai }: DirectLog): void => { console.error('Essence Cards', 'ai', msg); this.errors.record('ai', msg, { ai }); };
 
   /** 這個外掛自己的錯：照舊印在 console，再交給錯誤紀錄（where 照 syntax.md §9）。 */
   private fail(where: ErrorWhere, error: unknown, path?: string): void {

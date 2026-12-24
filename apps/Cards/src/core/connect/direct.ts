@@ -176,7 +176,7 @@ const SETTINGS_NEXT = '到設定頁的「AI 連線」重貼金鑰，按「測試
 const FAILURES: Partial<Record<DirectFailure['kind'], { text: string; next: string; settings?: boolean }>> = {
   auth: { text: '金鑰不對，或這把金鑰不能用這個模型。', next: SETTINGS_NEXT, settings: true },
   permission: { text: '金鑰不對，或這把金鑰不能用這個模型。', next: SETTINGS_NEXT, settings: true },
-  quota: { text: '這一家的額度或餘額用完了。', next: '明天再送、到那一家儲值，或改用複製貼上。' },
+  quota: { text: '這一家的額度或餘額用完了。', next: '到那一家儲值，或調高自己設的花費上限；也可以改用複製貼上。' },
   rate_limit: { text: '一下子送太多次，AI 那邊請你等一下。', next: '等幾分鐘再送。' },
   network: { text: '連不上，請確認網路。', next: '確認網路之後重送。' },
   // 整體逾時（30 分鐘）與先回標頭的服務等不到標頭（約 2 分鐘）都是 timeout，不寫死分鐘數（L2 第一輪 R6）。
