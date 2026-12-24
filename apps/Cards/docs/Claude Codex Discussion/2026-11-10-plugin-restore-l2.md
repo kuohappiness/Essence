@@ -2,7 +2,7 @@
 
 狀態：第四輪完成，R24～R26 仍擋合併，交使用者決定（2026-11-10）。
 
-審查 worktree 的分支為 `claude/competent-driscoll-58f746`。程式以 `0452a3b576df1260120d702b1f1762b00257611e` 為準，與共同祖先 `a33c7d5fc136abbe173470c11f1c1f2dfaae7c2f` 比較。實際執行於 `08c8e40ad300e446f98f992fc782796b229fada2`，兩者之間只有文件差異。規格以使用者同意的 `1859de7319018958d66b60ebc86fafb8f14f06db` 為準，另讀之後的 Windows 結果及 syntax §9 的 `restore` 欄位補充。查核範圍為任務 §1～§8、三個小選擇，以及審查請求所列的 D-ID 和格式。程式行號均指待審版。 [審查請求](../tasks/plugin-restore-l2.md) · [任務規格](../tasks/plugin-restore.md)
+審查 worktree 的分支為 `claude/competent-driscoll-58f746`。程式以 `0452a3b576df1260120d702b1f1762b00257611e` 為準，與共同祖先 `a33c7d5fc136abbe173470c11f1c1f2dfaae7c2f` 比較。實際執行於 `08c8e40ad300e446f98f992fc782796b229fada2`，兩者之間只有文件差異。規格以使用者同意的 `1859de7319018958d66b60ebc86fafb8f14f06db` 為準，另讀之後的 Windows 結果及 syntax §9 的 `restore` 欄位補充。查核範圍為任務 §1～§8、三個小選擇，以及審查請求所列的 D-ID 和格式。程式行號均指待審版。 [審查請求](../../../../history/apps/Cards/docs/tasks/plugin-restore-l2.md) · [任務規格](../tasks/plugin-restore.md)
 
 ## 擋合併
 
@@ -164,7 +164,7 @@
 
 實機沒有走到：逾時（做不出 30 秒不回的寫入）、還原途中關掉或切換分頁、未存的文字先存下來、設定頁的「還原…」按鈕（`RestoreModal` 的動態載入只有接線測試；`createRestore` 的動態載入實機走過，開發命令靠它才有流程）、Windows 以外的平台。
 
-下一輪審查請求在 [審查請求](../tasks/plugin-restore-l2.md)〈第二輪〉。
+下一輪審查請求在 [審查請求](../../../../history/apps/Cards/docs/tasks/plugin-restore-l2.md)〈第二輪〉。
 
 ## Codex 審查（第二輪，2026-11-10）
 
@@ -280,7 +280,7 @@
 
 實機沒有走到：上面三個待驗問題、還原途中關掉或切換分頁、未存的文字先存下來、設定頁的「還原…」按鈕、Windows 以外的平台。
 
-下一輪審查請求在 [審查請求](../tasks/plugin-restore-l2.md)〈第三輪〉。
+下一輪審查請求在 [審查請求](../../../../history/apps/Cards/docs/tasks/plugin-restore-l2.md)〈第三輪〉。
 
 ## Codex 審查（第三輪，2026-11-10）
 
@@ -399,7 +399,7 @@
 
 實機沒有走到：上面的待驗問題、還原途中關掉或切換分頁、未存的文字先存下來、設定頁的「還原…」按鈕、Windows 以外的平台。
 
-下一輪審查請求在 [審查請求](../tasks/plugin-restore-l2.md)〈第四輪〉。
+下一輪審查請求在 [審查請求](../../../../history/apps/Cards/docs/tasks/plugin-restore-l2.md)〈第四輪〉。
 
 ## 第三輪之後改了做法（2026-11-10）
 
@@ -445,7 +445,7 @@
 
 第 3 輪重整之後**還是沒有收斂的把握**：每一輪都在「放棄之後舊工作還能做什麼」這條鏈上補洞。這次沒有再補，換掉前提（不放棄會碰 vault 或編輯器的等待）。這個判斷來自獨立的機率評估，不是第四輪的審查。總輪數維持 4 輪，第 4 輪是最後一輪；改做法花的是一次評估、一次 Fable 來回、兩個 commit，src 淨減少，測試大致持平。
 
-下一輪審查請求在 [審查請求](../tasks/plugin-restore-l2.md)〈第四輪〉。
+下一輪審查請求在 [審查請求](../../../../history/apps/Cards/docs/tasks/plugin-restore-l2.md)〈第四輪〉。
 
 ## Codex 審查（第四輪，2026-11-10）
 

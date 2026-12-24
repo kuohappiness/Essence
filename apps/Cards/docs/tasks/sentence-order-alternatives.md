@@ -261,7 +261,7 @@ PR #73 在 2026-11-27 合併（squash，`8433d5f6`），使用者在決定卡選
 - **檢查**：`1cc68213` 在雲端跑 Cards 的 `npm run check`，3219 項，3215 通過、0 失敗、4 略過；之後每個 commit 的 pre-commit 都跑了完整檢查，CI 綠燈。
 - **比較工具**（§8）：兩個正式 vault 的 `compare-versions`（`23d084ee` 對各輪的 head）四次都是零差異。
 - **畫面**：Windows 版 Obsidian 1.15.1 看過。答對、答錯、再選都不閃（改成只換標點之後），96 種寬度下逗號都黏著前一格；圖片替代文字的案例也看過。
-- **L2**：Codex 四輪，都沒有 P1（[審查紀錄](<../Claude Codex Discussion/2026-11-27-sentence-order-alternatives-l2.md>)）。第三輪照 D-207 收窄，兩項記成[已知的限制](../backlog.md#已知的限制)：寫在一行中間的標籤不提示、少見的字元參照名稱整題不認。第四輪判可以合併，剩下的兩項 P3 合併前修完。
+- **L2**：Codex 四輪，都沒有 P1（[審查紀錄](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-27-sentence-order-alternatives-l2.md>)）。第三輪照 D-207 收窄，兩項記成[已知的限制](../backlog.md#已知的限制)：寫在一行中間的標籤不提示、少見的字元參照名稱整題不認。第四輪判可以合併，剩下的兩項 P3 合併前修完。
 - **還沒做**：iPhone 實機併進 0.7.0 那一次。
 
 延後的測試：「補測：英文句子排序的另一種排法在 iPhone 的畫面」（[backlog 的技術債](../backlog.md#技術債)），併進 0.7.0 那一次 iPhone 實機。

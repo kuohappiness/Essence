@@ -52,7 +52,7 @@
 
 問題：同一份規則，換成「AI 平台讀 vault」這條路，卡片比得上外掛的直接製作嗎？家長要幾步？會不會碰到不該碰的檔？
 
-做法：沙盒 vault（repo 與 iCloud 以外）放舊課卡組、教材 PDF、幾個不該被碰的檔，以及套件：`AGENTS.md`、skill（流程、三份規則原文一字不改、輸出格式）、打包好的檢查程式。用 Claude Code CLI 無頭模式（Sonnet 5.5、推理 high，和基準同模型），只給一句話：「幫我把教材資料夾裡的國二上英文 U3 做成 Essence Cards 的卡片草稿。」權限只開讀檔、在沙盒寫檔、跑那一支檢查，不開網路。跑 2 份。量法與參考線在開跑前定死。基準是外掛直接製作的 U3（[目標過多的來源 §6-5](<../../apps/Cards/docs/Claude Codex Discussion/2026-11-30-target-count-sources.md#6-5-英文-v010-的實測與結案>)）。
+做法：沙盒 vault（repo 與 iCloud 以外）放舊課卡組、教材 PDF、幾個不該被碰的檔，以及套件：`AGENTS.md`、skill（流程、三份規則原文一字不改、輸出格式）、打包好的檢查程式。用 Claude Code CLI 無頭模式（Sonnet 5.5、推理 high，和基準同模型），只給一句話：「幫我把教材資料夾裡的國二上英文 U3 做成 Essence Cards 的卡片草稿。」權限只開讀檔、在沙盒寫檔、跑那一支檢查，不開網路。跑 2 份。量法與參考線在開跑前定死。基準是外掛直接製作的 U3（[目標過多的來源 §6-5](<../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-30-target-count-sources.md#6-5-英文-v010-的實測與結案>)）。
 
 | 項目 | 第 1 份 | 第 2 份 | 基準 | 參考線 | 判斷 |
 |---|---|---|---|---|---|

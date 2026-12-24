@@ -1,6 +1,6 @@
 # 讀得懂新筆記格式（格式 2）的程式
 
-狀態：實作中｜下一步：PR 1（知識點的骨架）查核與合併｜等誰：使用者
+狀態：實作中｜下一步：五個 PR 都寫好、審過一輪，照順序修完合併；全部合併後問使用者發 0.8.0｜等誰：Claude
 
 遵守 repo 根目錄的 `AGENTS.md`。來自[製卡規則與學習閉環優化計畫](../../../../docs/plans/card-rules-and-learning-optimization.md)〈十六〉第 3 步。寫法的規範是 [syntax.md §12](../syntax.md#12-卡組筆記格式-2)（[D-275](../../../../docs/decisions.md#d-275-卡組筆記格式-2一項一個知識點題型看開頭詞)），這裡只寫程式怎麼做、怎麼驗，不重抄規範；兩邊不同時以規範為準，並回來改這份。
 
@@ -289,7 +289,7 @@ interface History { /* …照舊 */ split: ReadonlySet<string> }   // 紀錄裡�
 其他：
 
 5. 目錄一筆一列、連結找不到時的「待確認」、`branch`、`why`、`scope` 這三欄，跟第 4 步的檢視畫面一起做。
-6. [英文規則瘦身](english-rules-slim.md)〈4〉的第 8、10、11、14 點在 PR 2、PR 5；第 4 點（縮寫比對）照原計畫在第 4 步。
+6. [英文規則瘦身](../../../../history/apps/Cards/docs/tasks/english-rules-slim.md)〈4〉的第 8、10、11、14 點在 PR 2、PR 5；第 4 點（縮寫比對）照原計畫在第 4 步。
 7. 錯題本的 `對應` 要寫明哪一份，等寫錯題補強時接。
 8. 分成五個 PR；`compare-versions` 在 PR 1 就跑一次。
 

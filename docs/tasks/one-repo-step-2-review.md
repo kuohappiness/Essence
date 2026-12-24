@@ -30,8 +30,8 @@
 
 ## 規格與優先順序
 
-- 主要規格：[tasks/one-repo-step-2.md](one-repo-step-2.md) 的〈A｜程式〉（§A0～§A8）、〈驗收〉A1～A19、〈平台事實〉。開工前 Codex 查核四輪後雙方一致（[報告與回應](<../Claude Codex Discussion/2026-11-19-one-repo-step-2-plan-review.md>)）。
-- 依據：D-208 第 1、2、4、8、9、10 點；第一步的[任務說明](one-repo-step-1.md)與 [L2](one-repo-step-1-review.md)（分派表、hook、CI 的原設計）。相關：D-117、D-149、D-195、D-212。查法：`node experiments/tools/decisions-index.mjs D-xxx`。
+- 主要規格：[tasks/one-repo-step-2.md](one-repo-step-2.md) 的〈A｜程式〉（§A0～§A8）、〈驗收〉A1～A19、〈平台事實〉。開工前 Codex 查核四輪後雙方一致（[報告與回應](<../../history/docs/Claude Codex Discussion/2026-11-19-one-repo-step-2-plan-review.md>)）。
+- 依據：D-208 第 1、2、4、8、9、10 點；第一步的[任務說明](one-repo-step-1.md)與 [L2](../../history/docs/tasks/one-repo-step-1-review.md)（分派表、hook、CI 的原設計）。相關：D-117、D-149、D-195、D-212。查法：`node experiments/tools/decisions-index.mjs D-xxx`。
 - 規格互相衝突或有漏洞時列成問題，不挑容易通過的那份。
 
 ## 行為與風險

@@ -20,8 +20,8 @@ Essence Cards 是一個 Obsidian 外掛：把筆記變成閃卡，讓學生用�
 | AI 怎麼製卡、怎麼試用 | [製卡規則](docs/card-rules/README.md) |
 | 給使用者看的說明書 | [使用說明書的正本](docs/manual/README.md)（才開始寫；規畫在 [plans/manual.md](docs/plans/manual.md)） |
 | 現在推薦用哪個 AI 服務 | [AI 模型推薦](../../docs/ai-models.md) |
-| 參考過哪些軟體 | [參考軟體研究](docs/research/software.md)、[舊外掛分析](docs/research/old-flashcard-plugin.md) |
-| 過去的討論與舊規劃 | [封存區](../../docs/archive/README.md) |
+| 參考過哪些軟體 | [參考軟體研究](../../history/apps/Cards/docs/research/software.md)、[舊外掛分析](../../history/apps/Cards/docs/research/old-flashcard-plugin.md) |
+| 過去的討論與舊規劃 | [封存區](../../history/docs/archive/README.md) |
 | AI 協作者的工作規則 | [Cards 的 AGENTS.md](AGENTS.md)（全專案的在[最上層](../../AGENTS.md)） |
 | 怎麼升正式版 | [升正式版的步驟](docs/release.md) |
 | 寫程式、檢查、建置與安裝的做法 | [Cards 的程式品質設定](docs/quality.md)（全專案的在[最上層](../../docs/agents/quality.md)） |

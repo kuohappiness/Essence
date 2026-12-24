@@ -4,9 +4,9 @@
 
 遵守 repo 根目錄的 `AGENTS.md`。建議模型與推理等級：**Opus、高**（這份說明是規劃，xhigh）。改的是寫進使用者檔案的格式、更新與備份還原、跨模組的接線，屬於高風險範圍：合併前做 Codex L2（[quality.md](../../../../docs/agents/quality.md#高風險範圍要做-l2)）。
 
-依據：[D-199](../../../../docs/decisions.md#d-199-040-帶著電腦設定檔的衝突上線下一版先修)、[討論稿](<../Claude Codex Discussion/2026-11-12-settings-icloud-conflict.md>)〈Claude 回應 Codex 第二輪〉（使用者 2026-11-12 同意「先做 A」）、[D-104](../../../../docs/decisions.md#d-104-設定頁)、[D-149](../../../../docs/decisions.md#d-149-更新與相容版本紀錄讀取閘門與正式安裝) 第 3、7 點、[D-150](../../../../docs/decisions.md#d-150-備份與還原)、[D-154](../../../../docs/decisions.md#d-154-雲端佔位檔讀不到時預防當下說清楚先實測)、[D-195](../../../../docs/decisions.md#d-195-測試分兩類改不回來的做足其餘延後但不漏)；格式照 [syntax §8](../syntax.md#8-備份檔)、[§10](../syntax.md#10-設定)。先前的做法見 [settings-page.md](settings-page.md)、[plugin-restore.md](plugin-restore.md) §4。
+依據：[D-199](../../../../docs/decisions.md#d-199-040-帶著電腦設定檔的衝突上線下一版先修)、[討論稿](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-12-settings-icloud-conflict.md>)〈Claude 回應 Codex 第二輪〉（使用者 2026-11-12 同意「先做 A」）、[D-104](../../../../docs/decisions.md#d-104-設定頁)、[D-149](../../../../docs/decisions.md#d-149-更新與相容版本紀錄讀取閘門與正式安裝) 第 3、7 點、[D-150](../../../../docs/decisions.md#d-150-備份與還原)、[D-154](../../../../docs/decisions.md#d-154-雲端佔位檔讀不到時預防當下說清楚先實測)、[D-195](../../../../docs/decisions.md#d-195-測試分兩類改不回來的做足其餘延後但不漏)；格式照 [syntax §8](../syntax.md#8-備份檔)、[§10](../syntax.md#10-設定)。先前的做法見 [settings-page.md](settings-page.md)、[plugin-restore.md](plugin-restore.md) §4。
 
-**格式查核：要**（[quality.md](../../../../docs/agents/quality.md#開工前的格式查核)），範圍是 §1、§4、§5，請求在 [settings-vault-file-format-review.md](settings-vault-file-format-review.md)。已完成：[查核報告](<../Claude Codex Discussion/2026-11-12-settings-vault-file-format-review.md>)，每一項的處理在報告最後的〈Claude 整合〉，正文已照改。
+**格式查核：要**（[quality.md](../../../../docs/agents/quality.md#開工前的格式查核)），範圍是 §1、§4、§5，請求在 [settings-vault-file-format-review.md](../../../../history/apps/Cards/docs/tasks/settings-vault-file-format-review.md)。已完成：[查核報告](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-12-settings-vault-file-format-review.md>)，每一項的處理在報告最後的〈Claude 整合〉，正文已照改。
 
 **D-ID 等驗證結果再寫**：§8 的 V1～V4 都過才選 A，寫 D-ID（補充 D-104、D-149 第 7 點、D-150）並改 syntax §10、§8；有一項沒過就停，討論稿記結果，改做 B2。
 

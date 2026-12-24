@@ -4,13 +4,13 @@
 
 來自：[D-246](../../../../docs/decisions.md#d-246-單張卡的回饋有空才留先給開發者拿來改製卡規則與評分說明)（第 4-3 點預覽畫面每張卡一列回饋、第 5 點存法、第 7 點還沒定的欄位與品測模組）、[驗證卡片評估機制](<../Claude Codex Discussion/2026-11-27-validate-evaluation.md>) §7 與 §8-7（兩批回饋頁的經驗）。使用者 2026-11-28：「開新討論串做家長回饋模組」。
 
-遵守 repo 根目錄的 `AGENTS.md`。建議模型與推理等級：**Opus、高**（規劃與兩件選擇已在這份寫好，實作是照做）。新的寫進 vault 的紀錄檔與還原分類的例外屬於[高風險範圍](../../../../docs/agents/quality.md#高風險範圍要做-l2)：§2 開工前做[格式查核](../../../../docs/agents/quality.md#開工前的格式查核)（[請求](card-feedback-format-review.md)），合併前做 L2，預設在使用者電腦用 Codex（[D-212](../../../../docs/decisions.md#d-212-claude-直接呼叫本機-codex任務開始時分本機或雲端)）。
+遵守 repo 根目錄的 `AGENTS.md`。建議模型與推理等級：**Opus、高**（規劃與兩件選擇已在這份寫好，實作是照做）。新的寫進 vault 的紀錄檔與還原分類的例外屬於[高風險範圍](../../../../docs/agents/quality.md#高風險範圍要做-l2)：§2 開工前做[格式查核](../../../../docs/agents/quality.md#開工前的格式查核)（[請求](../../../../history/apps/Cards/docs/tasks/card-feedback-format-review.md)），合併前做 L2，預設在使用者電腦用 Codex（[D-212](../../../../docs/decisions.md#d-212-claude-直接呼叫本機-codex任務開始時分本機或雲端)）。
 
 ## 使用者已經選的（決定卡，2026-11-28）
 
 1. **紀錄要不要連那張卡當時的原文一起存**（改不回來：當時沒存的，事後補不回）。**使用者 2026-11-28 選「存原文」**（Claude 建議的）。理由：使用者兩批的意見多半在詳解，題目指紋（[syntax §2-8](../syntax.md#2-8-題目指紋)）與快照的比對（[syntax §6](../syntax.md#6-ai-輸出快照)「比對只看題目和答案」）都不看背面；只存 ID 與指紋，詳解之後被改過，就分不出使用者評的是 AI 原稿還是改過的版本，D-246 第 3 點「生成後被人改過的卡標出來」對背面做不到。寫在 §2 的 `card`。
 2. **外掛版要不要加可以點的標籤**。D-246 第 3 點：開發階段不給，跑兩三批後把常見的做成標籤給外掛版用。兩批的意見歸類後（§6-2、§8-7 的表，一則可歸好幾類，共 47 筆），只有 1 筆（例句用的名字）不在這四類：**詳解**（沒講為什麼、背面看不懂、容易混的沒並排比、背面太多，共 18）、**版面**（16）、**考點**（考點不清楚、太多說法都對、題型該換，共 9）、**不值得考**（3）。**使用者 2026-11-28 選「加四個標籤」**（Claude 建議的）：點了「要改」或「不要這張」才出現，可以複選，一句話照樣可以寫；手機上點一下比打字快，AI 抓不到的問題仍然寫在一句話裡。代價是 D-246 擔心的「引導人只看那幾類」，靠一句話留著、品測模組讀到「只有標籤沒有一句話」時不推論原因來減輕。寫在 §2 的 `tags`、§3-2。
-3. **格式查核由誰做**：Claude 當時以為 Codex 的週額度 2026-11-30 才重置（記錯了：實際還有 37%，12-03 重置，coordinator 2026-11-28 更正），**使用者 2026-11-28 選「現在請 Fable 5.2 high 查」**（[回報](<../Claude Codex Discussion/2026-11-28-card-feedback-format-review.md>)）。合併前的 L2，**使用者 2026-11-28 選「Fable 5.2 high 在雲端審」**（另一個選項是 Codex 在使用者電腦審），之後的輪次照舊用 Fable。
+3. **格式查核由誰做**：Claude 當時以為 Codex 的週額度 2026-11-30 才重置（記錯了：實際還有 37%，12-03 重置，coordinator 2026-11-28 更正），**使用者 2026-11-28 選「現在請 Fable 5.2 high 查」**（[回報](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-28-card-feedback-format-review.md>)）。合併前的 L2，**使用者 2026-11-28 選「Fable 5.2 high 在雲端審」**（另一個選項是 Codex 在使用者電腦審），之後的輪次照舊用 Fable。
 4. **從備份還原時回饋檔怎麼處理**（查核 F5：是 D-150 第 7、8 點與 D-155 第 6 點之外的新例外，回饋又是人寫的）。**使用者 2026-11-28 選「不列也不補回」**（Claude 建議的，和錯誤紀錄同一處例外）。寫在 §4-3、[syntax §11](../syntax.md#11-回饋紀錄)。
 
 其餘是 Claude 的建議，2026-11-28 在串裡列給使用者、寫明照建議做（使用者還沒回；看過有意見再改，不算使用者同意）。回饋只在預覽、開關預設關、每台裝置各自打開、一台裝置一個月一個檔，是 D-246 與 D-163 第 6 點已定的；另外幾件：
@@ -49,7 +49,7 @@
 
 ## §2 紀錄的格式（格式查核的範圍）
 
-格式定稿寫在 [syntax §11](../syntax.md#11-回饋紀錄)，這裡不重寫一份（[D-141](../../../../docs/decisions.md#d-141-文件架構入口只放狀態同一類資訊只維護一份)）。原本的提案（檔名、`t`、`build`、`path`、`cells`、`rate`、`tags`、`note`、`card`、`cut`，一行 16,000 bytes、一次預覽 1,000 行、不設每月上限、不先讀當月的檔）見這份說明在 `757f093c` 的版本；[格式查核](<../Claude Codex Discussion/2026-11-28-card-feedback-format-review.md>)（Fable 5.2 high，2026-11-28）之後改了這些，照 [D-207](../../../../docs/decisions.md#d-207-l2-的發現先分一定修可記限制交使用者選修法先收窄最後才加機制) 分：
+格式定稿寫在 [syntax §11](../syntax.md#11-回饋紀錄)，這裡不重寫一份（[D-141](../../../../docs/decisions.md#d-141-文件架構入口只放狀態同一類資訊只維護一份)）。原本的提案（檔名、`t`、`build`、`path`、`cells`、`rate`、`tags`、`note`、`card`、`cut`，一行 16,000 bytes、一次預覽 1,000 行、不設每月上限、不先讀當月的檔）見這份說明在 `757f093c` 的版本；[格式查核](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-28-card-feedback-format-review.md>)（Fable 5.2 high，2026-11-28）之後改了這些，照 [D-207](../../../../docs/decisions.md#d-207-l2-的發現先分一定修可記限制交使用者選修法先收窄最後才加機制) 分：
 
 | 發現 | 分類 | 怎麼處理 |
 |---|---|---|
@@ -179,9 +179,9 @@ iPhone 實機（D-246 第 4-3 點）：打開開關、預覽一篇、留四張�
 
 ## 排程與分支
 
-1. 照 [card-feedback-format-review.md](card-feedback-format-review.md) 查 §2（[quality.md〈開工前的格式查核〉](../../../../docs/agents/quality.md#開工前的格式查核)；誰查由使用者選）。
+1. 照 [card-feedback-format-review.md](../../../../history/apps/Cards/docs/tasks/card-feedback-format-review.md) 查 §2（[quality.md〈開工前的格式查核〉](../../../../docs/agents/quality.md#開工前的格式查核)；誰查由使用者選）。
 2. 查核回來改好 §2，再實作：§4-1 → §2 的測試 → §3 → §4-2、§4-3 → §7；一個 commit 一個決定（code-quality）。不碰 §2 的 §3-4 設定頁可以先做。
-3. 全部做完寫 [L2 審查請求](card-feedback-l2.md)，請 Codex 做 L2（預設在使用者電腦；這次使用者選 Fable 5.2 high 在雲端審，見〈使用者已經選的〉第 3 點）；合併由使用者決定。
+3. 全部做完寫 [L2 審查請求](../../../../history/apps/Cards/docs/tasks/card-feedback-l2.md)，請 Codex 做 L2（預設在使用者電腦；這次使用者選 Fable 5.2 high 在雲端審，見〈使用者已經選的〉第 3 點）；合併由使用者決定。
 4. iPhone 實機併進下一次。
 
 基準：這份說明所在的 commit。開工前 `git diff <那個 commit> -- docs/decisions.md apps/Cards/docs/syntax.md apps/Cards/src/review/preview.ts apps/Cards/src/ui/Review.tsx apps/Cards/src/core/backup/plan.ts apps/Cards/src/obsidian/settings.ts` 看有沒有改過；有改以新版為準並在〈結果〉註明。這份沒寫到、做了又很難收回的，停下來問使用者。
@@ -194,7 +194,7 @@ iPhone 實機（D-246 第 4-3 點）：打開開關、預覽一篇、留四張�
 - 實作：設定頁的開關與回饋列的畫面（commit `1001e64e`）；紀錄的寫入、還原的例外、syntax §11 與其他文件在下一個 commit。
 - 和說明不同的地方：§4-2 原本寫 `cells` 與 `card` 算好放進 `View`；改成交給寫的一方（`previewSink`）從畫面上那張卡與編輯器的文字算，`View` 只放回饋的狀態，畫面照樣不解析卡組。
 - 基準之後 `docs/decisions.md` 多了 D-252（和這份無關）；其餘列的檔只有這份自己的改動。
-- L2（Fable 5.2 high，使用者選）：第一輪沒有 P1，一項 P2、七項 P3，八項都同意，處理在[報告](<../Claude Codex Discussion/2026-11-28-card-feedback-l2.md>)的〈Claude 核對〉：修了 L2-1、L2-2、L2-6、L2-7，L2-3、L2-4、L2-5 記成限制，L2-8 補測試。第二輪（同一份報告）：修正都修到了，五項 P3 都照建議處理（R2-1、R2-2、R2-3、R2-5 修了，R2-4 補文件）；第二輪的修正只動畫面（焦點、按鍵、完成畫面的字），不碰紀錄格式與還原，照[程式品質〈修正後收尾〉](../../../../.claude/skills/code-quality/review.md#修正後收尾)不再送一輪。
+- L2（Fable 5.2 high，使用者選）：第一輪沒有 P1，一項 P2、七項 P3，八項都同意，處理在[報告](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-28-card-feedback-l2.md>)的〈Claude 核對〉：修了 L2-1、L2-2、L2-6、L2-7，L2-3、L2-4、L2-5 記成限制，L2-8 補測試。第二輪（同一份報告）：修正都修到了，五項 P3 都照建議處理（R2-1、R2-2、R2-3、R2-5 修了，R2-4 補文件）；第二輪的修正只動畫面（焦點、按鍵、完成畫面的字），不碰紀錄格式與還原，照[程式品質〈修正後收尾〉](../../../../.claude/skills/code-quality/review.md#修正後收尾)不再送一輪。
 - 合併：使用者 2026-11-29 選合併，PR #122 squash 進 main（`e69027c1`）。
 - 還沒做：iPhone 實機。
 

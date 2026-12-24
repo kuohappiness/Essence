@@ -1,6 +1,6 @@
 # 編輯畫面標示與出處小表單（入口與目錄第四批，給 Claude，本機執行）
 
-狀態：已合併（2026-11-09）：§7 的 7 個 commit 與 Windows 實機都做完（見〈結果〉）；Codex L2 五輪，第五輪通過（[報告與回應](<../Claude Codex Discussion/2026-11-07-edit-markup-l2.md>)、[審查請求](edit-markup-l2.md)）；格式查核三輪結束（[回報與 Claude 的回應](<../Claude Codex Discussion/2026-11-06-edit-markup-format-review.md>)），R1～R10 與第三輪的 R9 續都採用，Claude 判斷不開第四輪，合併前 L2 一起核對。使用者 2026-11-06 看過[樣式稿](../../../../experiments/mockups/edit-markup.html)同意，並選定：正常的目標與題目也淡淡標示、游標在出處那一行時出現圖示（另有同名命令）、表單寫回後照 D-164 第 4 點分行、出處的欄位名稱寫錯時問一句就改、所有資料欄位的半形冒號也問一句就改成全形（§1-4，按鈕「修改」「不用」）。
+狀態：已合併（2026-11-09）：§7 的 7 個 commit 與 Windows 實機都做完（見〈結果〉）；Codex L2 五輪，第五輪通過（[報告與回應](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-07-edit-markup-l2.md>)、[審查請求](../../../../history/apps/Cards/docs/tasks/edit-markup-l2.md)）；格式查核三輪結束（[回報與 Claude 的回應](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-06-edit-markup-format-review.md>)），R1～R10 與第三輪的 R9 續都採用，Claude 判斷不開第四輪，合併前 L2 一起核對。使用者 2026-11-06 看過[樣式稿](../../../../experiments/mockups/edit-markup.html)同意，並選定：正常的目標與題目也淡淡標示、游標在出處那一行時出現圖示（另有同名命令）、表單寫回後照 D-164 第 4 點分行、出處的欄位名稱寫錯時問一句就改、所有資料欄位的半形冒號也問一句就改成全形（§1-4，按鈕「修改」「不用」）。
 
 遵守 repo 根目錄的 `AGENTS.md`。建議模型與推理等級：**Opus、高**。要改寫使用者的筆記，也動到解析的結果，屬於高風險，合併前做 Codex L2（[quality.md](../../../../docs/agents/quality.md#高風險範圍要做-l2)）。§3（解析多記原文位置）、§4-3、§4-4（寫回）開工前做格式查核（[D-140](../../../../docs/decisions.md#d-140-fable-規劃opus-執行codex-查核) 第 4 點），§1、§2 不用等。
 
@@ -399,7 +399,7 @@ tooltip 照原因寫一句，最後都加「點一下幫你改。」；同一段
 
 ### Codex L2 第一輪的修正（2026-11-07，`63dc729`、`7f3c370`、`27055d7`、`1be9ef7`、`14b1123`）
 
-[報告與逐項回應](<../Claude Codex Discussion/2026-11-07-edit-markup-l2.md>)。R1～R7 修，R8、R9 改這份說明的文字；每一項先寫失敗的測試，修在那一類輸入共用的入口。
+[報告與逐項回應](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-07-edit-markup-l2.md>)。R1～R7 修，R8、R9 改這份說明的文字；每一項先寫失敗的測試，修在那一類輸入共用的入口。
 
 - `63dc729`（R1、R5、R7，寫回）：拿掉分行的子項目只拿那一行，底下附著的引言、程式碼區塊留著；§4-4 改名時這一項底下有附著內容就地改名。改名的核對照點到那一項的位置拿掉。分行子項目用頓號寫了好幾段、加在中間時從前一段的結尾拆開。
 - `7f3c370`（R4，命令的範圍）：`TargetLayout` 多 `end`，`targetAt` 用解析的範圍。報告第一個例子（空一行後縮排到目標內容位置的段落）照 CommonMark 與解析算那個目標，不改，理由寫在回應。
@@ -412,7 +412,7 @@ tooltip 照原因寫一句，最後都加「點一下幫你改。」；同一段
 
 ### Codex L2 第二輪的修正（2026-11-07，`7694422`、`c63ebef`、`d49b406`）
 
-[報告與逐項回應](<../Claude Codex Discussion/2026-11-07-edit-markup-l2.md>)的〈第二輪〉。R10～R13 修，R8 的文字同步；每一項先寫失敗的測試。
+[報告與逐項回應](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-07-edit-markup-l2.md>)的〈第二輪〉。R10～R13 修，R8 的文字同步；每一項先寫失敗的測試。
 
 - `7694422`（R12、R13，寫回）：整行拿掉的子項目連在一起的一次拿，檔尾沒有換行照舊；當成出處值的子項目有接續行時那一欄算 `continued`，寫回不寫、§4-4 就地改名。
 - `c63ebef`（R11，圖示）：出處欄位那一行被刪掉時圖示不平移到下一行；點圖示時用現在的全文核對那一行還是出處欄位（`sourceFieldTarget`）。
@@ -423,7 +423,7 @@ tooltip 照原因寫一句，最後都加「點一下幫你改。」；同一段
 
 ### Codex L2 第三輪的修正（2026-11-07，`1b24be4`、`ecf8a6a`）
 
-[報告與逐項回應](<../Claude Codex Discussion/2026-11-07-edit-markup-l2.md>)的〈第三輪〉。
+[報告與逐項回應](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-07-edit-markup-l2.md>)的〈第三輪〉。
 
 - `1b24be4`（R15，寫回）：拿到檔尾、檔尾沒有換行時，留在檔尾的空行一起拿（`removeLines`，§4-3 的接續段與 §4-4 併進去拿掉的那一行共用）。
 - `ecf8a6a`（R14，表單）：表單用那一段現在的讀法問題猜，後面加了「不算這個」時照否定的填法。
@@ -432,7 +432,7 @@ tooltip 照原因寫一句，最後都加「點一下幫你改。」；同一段
 
 ### Codex L2 第四輪的修正（2026-11-08，`8511599`、`765349e`、`9a7997f`）
 
-[報告與逐項回應](<../Claude Codex Discussion/2026-11-07-edit-markup-l2.md>)的〈第四輪〉。三項都由 Claude 獨立重現後，照 review.md 交使用者決定；使用者選擇修完再驗一輪。
+[報告與逐項回應](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-07-edit-markup-l2.md>)的〈第四輪〉。三項都由 Claude 獨立重現後，照 review.md 交使用者決定；使用者選擇修完再驗一輪。
 
 - `8511599`（R16，表單）：這一段跟著的單元不確定（`scope` 是 null）時不預選，要家長選。
 - `765349e`（R17，入口）：點下去時用現在的全文重算看不懂的出處，找不到（字改過、已經讀得懂）就請家長再點一次，不再把舊的讀法帶進表單。R2、R10、R14 也走這一條。

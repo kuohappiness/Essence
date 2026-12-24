@@ -1,6 +1,6 @@
 # 三個外掛同一個 repo：第二步，Cards 搬進 `plugins/cards/`（D-208 第 8 點，給 Claude，本機執行）
 
-狀態：規格寫好，開工前 Codex 查核四輪後雙方一致（[請求](one-repo-step-2-plan-review.md)、[報告與回應](<../Claude Codex Discussion/2026-11-19-one-repo-step-2-plan-review.md>)）；2026-11-19 照 [D-213](../decisions.md#d-213-任務與討論稿放進-docs外掛專用的放外掛的-docs) 改 B：任務與討論稿搬進 `docs/` 底下（B 的 L2 一起看，沒有另外送查）；A 開工要等 `0.6.0` 裝好、iPhone 驗完；〈待使用者決定〉第 1 題 2026-11-20 定案（B 就搬）；A 已合併進 `main`（2026-11-20，[PR #27](https://github.com/kuohappiness/Essence/pull/27)），驗收全部完成；B 開工（2026-11-20，分支 `claude/serene-payne-bfeb06`）：§B0 做完，[文件清單](one-repo-step-2-inventory.md)已 commit；B 已合併進 `main`（2026-11-21，[PR #28](https://github.com/kuohappiness/Essence/pull/28)），驗收全部完成（〈結果〉的〈B 的進度〉）
+狀態：規格寫好，開工前 Codex 查核四輪後雙方一致（[請求](../../history/docs/tasks/one-repo-step-2-plan-review.md)、[報告與回應](<../../history/docs/Claude Codex Discussion/2026-11-19-one-repo-step-2-plan-review.md>)）；2026-11-19 照 [D-213](../decisions.md#d-213-任務與討論稿放進-docs外掛專用的放外掛的-docs) 改 B：任務與討論稿搬進 `docs/` 底下（B 的 L2 一起看，沒有另外送查）；A 開工要等 `0.6.0` 裝好、iPhone 驗完；〈待使用者決定〉第 1 題 2026-11-20 定案（B 就搬）；A 已合併進 `main`（2026-11-20，[PR #27](https://github.com/kuohappiness/Essence/pull/27)），驗收全部完成；B 開工（2026-11-20，分支 `claude/serene-payne-bfeb06`）：§B0 做完，[文件清單](one-repo-step-2-inventory.md)已 commit；B 已合併進 `main`（2026-11-21，[PR #28](https://github.com/kuohappiness/Essence/pull/28)），驗收全部完成（〈結果〉的〈B 的進度〉）
 
 遵守 repo 根目錄的 `AGENTS.md`。建議模型與推理等級：**Opus、高**（規劃與牽涉很多檔案的一致性檢查用 xhigh）。A 改到安裝、更新、備份、還原、跨版本比較的工具，也改 pre-commit、pre-merge-commit 與 CI，合併前做 L2；B 改分派表與文件檢查，合併前也做 L2（[quality.md〈高風險範圍〉](../agents/quality.md#高風險範圍要做-l2)、第一步的做法）。
 
@@ -60,7 +60,7 @@
 
 ### A0 開工條件
 
-1. `0.6.0` 裝到正式 vault、iPhone 驗完，穩定基線寫進 [`0.6.0` 清單](../../apps/Cards/docs/tasks/release-0.6.0.md#第五項升正式版)的〈結果〉（第五項第 10 步：tag `v0.6.0`、開發 commit、`.local/releases/0.6.0/` 的產物雜湊、iPhone 的結果）。
+1. `0.6.0` 裝到正式 vault、iPhone 驗完，穩定基線寫進 [`0.6.0` 清單](../../history/apps/Cards/docs/tasks/release-0.6.0.md#第五項升正式版)的〈結果〉（第五項第 10 步：tag `v0.6.0`、開發 commit、`.local/releases/0.6.0/` 的產物雜湊、iPhone 的結果）。
 2. 和使用者約好〈停手時段〉；確認沒有別的 session 在用測試 vault（§A7 會換它的開發版）。
 3. 開 worktree 與分支（例如 `claude/one-repo-step-2a`），在 `tools/` 與根目錄各 `npm ci`；新 worktree 取出的 `docs/syntax.md` 若是 CRLF 先轉 LF（第一步〈結果〉的另外看到的）。
 4. 看[技術債表](../backlog.md#技術債)觸發點已到的列：「外掛只改文件也跑完整檢查」的觸發點是外掛的檢查超過 1 分鐘，Cards 搬進 `plugins/` 就到了（§A3 的第 2 條處理，B 結案時刪那一列）。
@@ -300,7 +300,7 @@ A 合併後開工。D-208 第 9 點的一次性例外只限這一節列出、或
 3. 三份拆開的文件：搬家前每個 `##` 的錨點（解析器取的，不含程式碼框）與 B0 清單裡要留的 `###` 錨點，在原檔都還在、而且連得到新位置（腳本先存一份清單再比）；`embedRules()` 的結果和 B 之前 `deepEqual`；`ai-rules.test.ts` 挑到的規則檔數大於 0。
 4. 分派表：改 `plugins/cards/docs/syntax.md` 選到寫到它的 Cards 測試（含經 helper 的，不是空的）；改最上層的轉錄稿格式（照第 1 題）分派到 Capture 的完整檢查、選到 Cards 真的讀它的測試。Capture 的檢查現在只印一行；Capture 寫、Cards 讀的共用範例與已部署讀端的相容檢查留給第一個需要共同規格的 Capture 任務（D-208 第 6 點）。
 5. **已完成的文件只改了連結**：清單上每一份搬走的已完成任務、討論稿與規畫，搬前搬後比對：狀態行相同，把連結目標換成同一個佔位字串之後全文相同。
-6. 進度白板：合併前本機產生三個頁面核對；合併後 Pages 跑成功；`roadmap.html` 有 Cards 的列與正式 vault 的版本；`progress-map` 的待補測數含 Cards 的 backlog；手機寬度（375px）照 [roadmap-board 任務](roadmap-board.md)看一次。
+6. 進度白板：合併前本機產生三個頁面核對；合併後 Pages 跑成功；`roadmap.html` 有 Cards 的列與正式 vault 的版本；`progress-map` 的待補測數含 Cards 的 backlog；手機寬度（375px）照 [roadmap-board 任務](../../history/docs/tasks/roadmap-board.md)看一次。
 7. `docs/tasks/` 與 `plugins/cards/docs/tasks/` 的舊任務（`w3.md` 等）照舊被 `BEFORE_D195` 放過；Mindboard 的同名任務照查（第一步的測試照留）。
 8. **都在 `docs/` 底下**（D-213）：`git ls-files tasks "Claude Codex Discussion" "plugins/*/tasks" "plugins/*/Claude Codex Discussion"` 是空的；暫存 repo 在這四種舊位置各新增一個檔，文件檢查都擋下、訊息有新位置，`docs/tasks/` 與 `plugins/capture/docs/tasks/` 的照常查狀態行。
 9. 合併前 L2（B 改到分派表與文件檢查）。
@@ -402,7 +402,7 @@ A 的驗收全部完成。
 - 第 7 項：`check-docs.test.ts` 的「BEFORE_D195 也放過 Cards 的舊任務」：`plugins/cards/docs/tasks/w3.md` 放過、不在清單上的照查；Mindboard 的同名任務照查（第一步的測試照留）。
 - 第 8 項：`git ls-files tasks "Claude Codex Discussion" "plugins/*/tasks" "plugins/*/Claude Codex Discussion"` 是空的。`check-docs.test.ts` 的暫存 repo 在四種舊位置各放一個檔，都報、訊息有新位置；`docs/tasks/`、`plugins/capture/docs/tasks/` 沒有狀態行的照常報。
 - 檢查：`<B 搬檔>` 之前在工作樹跑 Cards 的 `npm run check`（2904 個測試全過）、`tools/` 的 `npm run check` 與 `npm run self-check`；self-check 原本 3 個失敗，修了再 commit（第 3 點與 `dispatch.test.ts` 一行註解）。
-- 第 9 項：L2 第一輪（`7c4828c`）七項都修了（[報告與回應](<../Claude Codex Discussion/2026-11-20-one-repo-step-2b-review.md>)）：R1 重跑改連結的腳本會把手修的 Cards backlog 連結改回共用目錄（腳本加 `settled`、那一處改成純文字）；R2 同一段的純文字當成連結；R3 `FROZEN_RULES` 範圍太寬（改成逐檔列路徑）；R4～R7 文件。第二輪（`756ecd8`）四項也修了：R5 加的兩條連結從搬家前的位置也解得到（重跑要人看 2 個，改成只有一種解法）、引用式連結也讓純文字被誤改、規則檔改名後凍結的那一列留下、Capture backlog 漏改的一處。第三輪（`a3d307d`）兩項也修了：第二輪的修法改變了解析（引用式連結後緊接括號的純文字會被改，改成保留定義、目的地換佔位值再數）、整個規則資料夾搬走時凍結表的列留下（改成 Cards 的 manifest 在就報缺檔）。第四輪（`9fd01ee`）沒有擋合併的發現，一項 P3 也修了（引用式連結的佔位值可能和真的錨點同名，改成沒有目的地），Codex 已驗證同一個修法，不開第五輪。
+- 第 9 項：L2 第一輪（`7c4828c`）七項都修了（[報告與回應](<../../history/docs/Claude Codex Discussion/2026-11-20-one-repo-step-2b-review.md>)）：R1 重跑改連結的腳本會把手修的 Cards backlog 連結改回共用目錄（腳本加 `settled`、那一處改成純文字）；R2 同一段的純文字當成連結；R3 `FROZEN_RULES` 範圍太寬（改成逐檔列路徑）；R4～R7 文件。第二輪（`756ecd8`）四項也修了：R5 加的兩條連結從搬家前的位置也解得到（重跑要人看 2 個，改成只有一種解法）、引用式連結也讓純文字被誤改、規則檔改名後凍結的那一列留下、Capture backlog 漏改的一處。第三輪（`a3d307d`）兩項也修了：第二輪的修法改變了解析（引用式連結後緊接括號的純文字會被改，改成保留定義、目的地換佔位值再數）、整個規則資料夾搬走時凍結表的列留下（改成 Cards 的 manifest 在就報缺檔）。第四輪（`9fd01ee`）沒有擋合併的發現，一項 P3 也修了（引用式連結的佔位值可能和真的錨點同名，改成沒有目的地），Codex 已驗證同一個修法，不開第五輪。
 
 實作者自己選的做法（規格沒寫到的）：
 

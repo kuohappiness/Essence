@@ -2,7 +2,7 @@
 
 狀態：✅ 實驗 X 的結果是 X1、X2 都蓋掉，照使用者同意的規則不修 V6（見〈實驗 X 的結果與結論〉）；退回與改寫已完成，Codex 查核確認乾淨，Claude 已核對（稿末兩節）。本稿結案，`state-writes` 回到原本的收尾
 
-2026-10-29｜Claude（Opus 5.5）｜依據：[tasks/state-writes.md](../tasks/state-writes.md) §9 的 V6；[外掛架構討論稿](2026-10-26-plugin-architecture.md)環節 4〈Codex 回應：環節 4 第二輪〉第 1 點（存檔改成 `view.save()` 加核對讀取）
+2026-10-29｜Claude（Opus 5.5）｜依據：[tasks/state-writes.md](../tasks/state-writes.md) §9 的 V6；[外掛架構討論稿](../../../../history/apps/Cards/docs/Claude%20Codex%20Discussion/2026-10-26-plugin-architecture.md)環節 4〈Codex 回應：環節 4 第二輪〉第 1 點（存檔改成 `view.save()` 加核對讀取）
 
 ## 先讀這裡
 

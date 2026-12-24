@@ -1,12 +1,12 @@
 # 直接呼叫 AI 之後的多段審查：模糊的判斷交給窄的 AI 檢查
 
-狀態：討論中｜下一步：盲解先不放進製作流程（[評估 Codex 架構建議①](2026-11-30-codex-architecture-knowledge-and-questions.md) §7）；存孩子打錯的字已定（[D-256](../../../../docs/decisions.md#d-256-打字卡答錯時存孩子第一次打的字)），施工後孩子紀錄的驗證改量答錯的字裡另一個說法占幾成｜等誰：Claude
+狀態：討論中｜下一步：盲解先不放進製作流程（[評估 Codex 架構建議①](../../../../history/apps/Cards/docs/Claude%20Codex%20Discussion/2026-11-30-codex-architecture-knowledge-and-questions.md) §7）；存孩子打錯的字已定（[D-256](../../../../docs/decisions.md#d-256-打字卡答錯時存孩子第一次打的字)），施工後孩子紀錄的驗證改量答錯的字裡另一個說法占幾成｜等誰：Claude
 
 來自：[三層架構檢討](2026-11-25-three-layer-review.md) §9（使用者 2026-11-25 第 8 點）
 
 → [新一版製卡規則的目標與規劃](2026-11-26-card-goals-and-plan.md)（2026-11-26）
 
-→ [評估 Codex 架構建議①：知識建構與出題品質](2026-11-30-codex-architecture-knowledge-and-questions.md)（2026-11-30）
+→ [評估 Codex 架構建議①：知識建構與出題品質](../../../../history/apps/Cards/docs/Claude%20Codex%20Discussion/2026-11-30-codex-architecture-knowledge-and-questions.md)（2026-11-30）
 
 ## 1. 問題
 

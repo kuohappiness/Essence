@@ -6,7 +6,9 @@
 
 → [製卡規則與學習閉環優化計畫](card-rules-and-learning-optimization.md)（2026-12-23）
 
-來自：使用者 2026-12-22 請 Gemini（neon xhigh）針對全專案寫的〈Essence 專案架構升級與精簡改造建議書〉，目標是「讓整個專案在各方面都能大幅度的優化，而不是補丁式的修補問題」。Claude 逐項查核 repo 後和 Gemini 來回三輪，再用 Phase 0A 實測核心假設。建議書原文、雙方每一輪的回覆與停損報告在專案資料夾，不進 repo；實驗的設計與數字在 [Phase 0A 討論稿](<../../apps/Cards/docs/Claude Codex Discussion/2026-12-22-gemini-architecture-phase0a.md>)。
+→ [D-274](../decisions.md#d-274-roadmap-手動維護文件檢查只查連結)（2026-12-24）
+
+來自：使用者 2026-12-22 請 Gemini（neon xhigh）針對全專案寫的〈Essence 專案架構升級與精簡改造建議書〉，目標是「讓整個專案在各方面都能大幅度的優化，而不是補丁式的修補問題」。Claude 逐項查核 repo 後和 Gemini 來回三輪，再用 Phase 0A 實測核心假設。建議書原文、雙方每一輪的回覆與停損報告在專案資料夾，不進 repo；實驗的設計與數字在 [Phase 0A 討論稿](<../../history/apps/Cards/docs/Claude Codex Discussion/2026-12-22-gemini-architecture-phase0a.md>)。
 
 使用者 2026-12-22 定下的最高原則：「只要方向正確，過去的decision可以修正，產品的方向正確永遠是最重要的！」所以這一份不拿舊 D-ID 當否決理由，每一項只看三件事：對學生是不是明顯更好、有什麼證據、代價能不能解決（[D-177](../decisions.md#d-177-先問會不會明顯更好優勢明顯代價解決得了就該做)）。
 
@@ -20,12 +22,12 @@
 
 | 問題 | 查核 |
 |---|---|
-| 英文三層一課輸出 11～14 萬 token、推理占 76～80%、12～15 分鐘、約 1.5 美元 | 屬實（[優化三層](<../../apps/Cards/docs/Claude Codex Discussion/2026-11-28-three-layer-optimize.md>) §5-6） |
+| 英文三層一課輸出 11～14 萬 token、推理占 76～80%、12～15 分鐘、約 1.5 美元 | 屬實（[優化三層](<../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-28-three-layer-optimize.md>) §5-6） |
 | 每課產出的全貌與架構，學生看不到 | 屬實：只有加深的快照讀它，學生畫面沒有入口 |
 | 新卡只照路徑與行號排，單字會堵在文法前面 | 排法屬實（`compareInLane`）；有沒有真的堵住，還沒用紀錄量過 |
 | 學生在 iPhone 用 Obsidian 沒推播、啟動摩擦高 | 屬實，入口網站的討論在處理 |
 | 文件 610 檔、約 12.5 萬行、15 MB；決定 271 條；四支文件工具 2,274 行 | 屬實；但「拖慢開發、污染 AI 上下文」沒有量化證據。AI 讀決定是用工具取單條；確實的成本是搜尋雜訊與同步工具的維護 |
-| 根因是把抽取、規劃、格式、自查全塞進一次呼叫與 55 KB 規則 | 只對一半：推理的大宗在規劃與核對，不在格式（[輸出減半](<../../apps/Cards/docs/Claude Codex Discussion/2026-12-09-halve-lesson-output.md>) §8 B）；規則文字約占一課費用 3% |
+| 根因是把抽取、規劃、格式、自查全塞進一次呼叫與 55 KB 規則 | 只對一半：推理的大宗在規劃與核對，不在格式（[輸出減半](<../../history/apps/Cards/docs/Claude Codex Discussion/2026-12-09-halve-lesson-output.md>) §8 B）；規則文字約占一課費用 3% |
 
 ## 二、守住的紅線（原建議書第二節，照收）
 
@@ -46,7 +48,7 @@
 | JSON 中間格式＋編譯器 | **不做** | 格式錯已經不是主要問題；只有換便宜模型當主力時才有價值，而這條路沒過 |
 | 外掛 API 為主＋保留訂閱平台入口（CLI、skill、收件匣） | **照舊** | AI 平台接法另有規畫，2027-01 段考後再驗（[AI 平台接法](agent-platform.md)） |
 | Step 1 抽出乾淨的教材 Markdown | **先不做，留作證據** | 30 頁約 3～4 分鐘、0.08～0.09 美元、沒缺頁，但分類寬鬆、覆蓋率沒評。等加深、錯題補強、題庫常重讀同一課時，再當 Capture 教材庫單獨評估 |
-| 盲解放進製作流程 | **打字題不放；封閉選項題只做離線量測** | 打字題盲解的旗標 11-30 人工裁定 0 個成立（[第 ① 串](<../../apps/Cards/docs/Claude Codex Discussion/2026-11-30-codex-architecture-knowledge-and-questions.md>)）；單選、配對、點選選項有限，量「兩個都說得通」有意義 |
+| 盲解放進製作流程 | **打字題不放；封閉選項題只做離線量測** | 打字題盲解的旗標 11-30 人工裁定 0 個成立（[第 ① 串](<../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-30-codex-architecture-knowledge-and-questions.md>)）；單選、配對、點選選項有限，量「兩個都說得通」有意義 |
 | 家長紅燈聚焦摘要 | **修正後採用** | 只列家長看一眼就能決定的（超出課本要不要留、疑似印錯），不把查證詳解交給家長 |
 | 以後怎麼降製卡的費用與等待 | **只考慮不加流程的做法** | 別家模型用現行單次三層規則直接比（例如 Gemini Flash）、等新模型降價提速，或量拿掉〈基本測試〉對推理的影響（不急） |
 
@@ -87,7 +89,7 @@
 
 ## 四、Phase 0A 結果摘要
 
-詳見 [Phase 0A 討論稿](<../../apps/Cards/docs/Claude Codex Discussion/2026-12-22-gemini-architecture-phase0a.md>) §4。
+詳見 [Phase 0A 討論稿](<../../history/apps/Cards/docs/Claude Codex Discussion/2026-12-22-gemini-architecture-phase0a.md>) §4。
 
 - 英文 U3，規則凍結在 v0.9，和兩份 Sonnet high 基準比。做完 Step 1 兩份、組 A 兩份；組 B 只跑一部分；評審沒跑。
 - 組 A 省不到；組 B 推估最多省兩到三成；對帳有「第 ② 層」的漏洞；Step 1 快、便宜但分類寬鬆。

@@ -2,7 +2,7 @@
 
 狀態：已合併｜完成：第一批（課的狀態、例子比對）已合併（PR #169，使用者 2026-11-30 選合併），併回工具的規格；第二批人評批不另做工具（使用者 2026-11-30，§4）｜等誰：—
 
-來自：[D-257](../../../../docs/decisions.md#d-257-固定的小型驗證集照課分讀之前先封存一半用過就降級) 第 9 點（使用者 2026-11-30 在「評估 Codex 架構建議 ④」串回「以上都同意」）；[驗證卡片評估機制](<../Claude Codex Discussion/2026-11-27-validate-evaluation.md>) §8-1；[④ 的討論稿](<../Claude Codex Discussion/2026-11-30-codex-architecture-assets-workflow.md>) §3；[Cards backlog〈比較測試工具〉](../backlog.md#比較測試工具)。
+來自：[D-257](../../../../docs/decisions.md#d-257-固定的小型驗證集照課分讀之前先封存一半用過就降級) 第 9 點（使用者 2026-11-30 在「評估 Codex 架構建議 ④」串回「以上都同意」）；[驗證卡片評估機制](<../Claude Codex Discussion/2026-11-27-validate-evaluation.md>) §8-1；[④ 的討論稿](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-30-codex-architecture-assets-workflow.md>) §3；[Cards backlog〈比較測試工具〉](../../../../history/apps/Cards/docs/backlog.md#比較測試工具)。
 
 遵守 repo 根目錄的 `AGENTS.md`。建議模型與推理等級：規劃 **Opus、xhigh**；實作 **Opus、high**。工具的規格是 [rule-test-tool.md](rule-test-tool.md)；這一份只寫要加的，做完把改到的節併回那一份。怎麼跑寫進[工具的 README](../../tools/rule-test/README.md)。
 

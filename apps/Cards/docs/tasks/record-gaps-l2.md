@@ -1,6 +1,6 @@
 # 補上錯過就補不回來的紀錄（Codex L2 審查請求）
 
-狀態：四輪審完（2026-11-10）：第四輪的 R18 已修（`73ef258`），R19～R24 使用者接受，不開第五輪；[報告與核對](<../Claude Codex Discussion/2026-11-09-record-gaps-l2.md>)。
+狀態：四輪審完（2026-11-10）：第四輪的 R18 已修（`73ef258`），R19～R24 使用者接受，不開第五輪；[報告與核對](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-09-record-gaps-l2.md>)。
 
 遵守 repo 根目錄的 `AGENTS.md`。建議推理等級：**高**。請**新開一個 Codex 對話**；只審查、不改產品程式，可以在隔離環境重現。
 
@@ -12,7 +12,7 @@
 - **第四輪待審 commit**：`eefb098`（程式）；之後只多文件的 commit。第三輪審的是 `23b32f0`，第二輪審的是 `72d9136`，第一輪審的是 `8c72d3cf2a3d7b282509d531c65afa3db5121e12`。
 - **第四輪只查第三輪修正的差異與受影響的路徑**（`git diff 23b32f0..eefb098`），不必整包重審：
   - `ecb8279`（R13）、`5c0e152`（R14）、`a87fd31`（R15）、`2928ea0`（R16）、`eefb098`（R17）。
-  - 逐項的共同原因、修法與涵蓋的輸入，在[報告最後的〈Claude 回應（第三輪）〉](<../Claude Codex Discussion/2026-11-09-record-gaps-l2.md>)。
+  - 逐項的共同原因、修法與涵蓋的輸入，在[報告最後的〈Claude 回應（第三輪）〉](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-09-record-gaps-l2.md>)。
   - **這是第四輪**：這一輪之後還有擋合併的發現，就停下來交給使用者決定（[`docs/agents/quality.md`](../../../../docs/agents/quality.md)）。所以請每項都標：不修的話真實路徑的機率與影響，以及是否值得擋合併。
   - 最該看的是 R15（`read` 放開卡住的月檔）：它改的是所有讀取共用的一段，影響比原發現的範圍大。其次是 R14（自己的月檔讀過與否改變監看）與 R13（`near` 與重算 history）。
   - 同一條鏈再有發現照 [D-197](../../../../docs/decisions.md#d-197-同一條發現鏈到第-3-代先重整換模型時重驗依舊行為寫的規則) 標代數（R15 是 R2 → R9 → R15，R16 是 R6 → R10 → R16，R14 是 R1 → R12 → R14）。
@@ -25,7 +25,7 @@
 
 - 規格：[`tasks/record-gaps.md`](record-gaps.md) §1～§7，驗收是 §6 的 37 條。
 - 依據：[D-105](../../../../docs/decisions.md#d-105-回測要用的紀錄先收好)、[D-115](../../../../docs/decisions.md#d-115-回頭查要用的證據先收好) 第 3、4 組、[D-154](../../../../docs/decisions.md#d-154-雲端佔位檔讀不到時預防當下說清楚先實測) 第 4 點、[D-176](../../../../docs/decisions.md#d-176-考試範圍第二批的選擇手改的範圍檔不默默失效提前結束立刻失效)。
-- 格式查核的[回報](<../Claude Codex Discussion/2026-11-09-record-gaps-format-review.md>)已核對，§1、§2、§4、§6 已照改。
+- 格式查核的[回報](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-09-record-gaps-format-review.md>)已核對，§1、§2、§4、§6 已照改。
 - 設定頁的交接：[`tasks/settings-page.md`](settings-page.md) §3〈給補紀錄缺口的介面〉，這個分支是後合併的一方，由這裡接。
 - 文件的新規則：[`docs/syntax.md`](../syntax.md) §5、§5-1、§5-4。規格衝突時列成問題，不挑容易通過的那份。
 
