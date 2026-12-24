@@ -1,4 +1,4 @@
-import { compareValue, linesOf, listTree, nameIds, readProperties, refsOf } from '../deck/index.ts';
+import { compareValue, linesOf, listTree, readProperties, refsOf, TRAILING_ID } from '../deck/index.ts';
 import type { Deck, Item, Note, Point } from '../deck/index.ts';
 import type { Mastery } from '../study/index.ts';
 import { counterItems, counterPrompt, readCounter } from './counter.ts';
@@ -17,9 +17,9 @@ import { verbForms } from './verb-forms.ts';
 // 新格式的加深（tasks/deepen-format-2.md〈2〉）：和製卡同一種用法，吃到目前為止的回覆，吐下一則要問的，或檢查過、可以寫進筆記的那幾筆。
 // 想通的那一種送 why＋科目＋deepen，單字那一篇送 words 加下面幾句。寫進筆記是呼叫端的事（家長按了才寫）。
 
-/** later：還在「以後再做」、沒有題目的；其他照複習紀錄。 */
-type Status = 'later' | Mastery;
-const STATUS: Record<Status, string> = { later: '以後再做', weak: '常錯', stable: '記穩了', unstable: '還沒記穩', unknown: '還沒記穩' };
+/** later：還在「以後再做」、沒有題目的；carried：同樣沒有題目，但別篇已經用 `沿用` 在出題，加了會換掉它的進度，不做。其他照複習紀錄。 */
+type Status = 'later' | 'carried' | Mastery;
+const STATUS: Record<Status, string> = { later: '以後再做', carried: '別篇已經在出題', weak: '常錯', stable: '記穩了', unstable: '還沒記穩', unknown: '還沒記穩' };
 interface Entry { id: string; name: string; status: Status; prints: number }
 
 export interface DeepenNotesInput extends Omit<LessonInput, 'rules'> {
@@ -29,23 +29,30 @@ export interface DeepenNotesInput extends Omit<LessonInput, 'rules'> {
   text: string;
   /** 每一份進度（鍵）記穩了沒有；沒有的當成還沒記穩。 */
   mastery: Readonly<Record<string, Mastery>>;
+  /** 別篇用 `沿用` 出題的每一筆的 ID（carriedIds）。 */
+  carried: readonly string[];
 }
 /** notices 是要家長知道的（哪一筆沒有加、哪一項沒有檢查）；remarks 是 AI 寫的備註。 */
 export interface DeepenNotesDone { kind: 'done'; additions: (Addition & { label: string; status: string })[]; notices: string[]; remarks: string[] }
 
+/** 哪幾筆已經有別篇的 `沿用` 在出題：草稿、暫停的也算，之後啟用就會出。 */
+export const carriedIds = (decks: readonly { path: string; deck: Deck }[], path: string): string[] =>
+  [...new Set(decks.filter(each => each.path !== path).flatMap(({ deck }) => (deck.carries ?? []).flatMap(({ id, rows }) => id && rows.length ? [id] : [])))];
+
 /** 一筆的進度是底下每一份合起來的：全部記穩了才算，有一份常錯就算常錯。 */
-function statusOf(point: Point, later: boolean, mastery: DeepenNotesInput['mastery']): Status {
-  if (later && !point.prints.length) return 'later';
+function statusOf(point: Point, later: boolean, mastery: DeepenNotesInput['mastery'], carried: boolean): Status {
+  if (!point.prints.length && carried) return 'carried';
+  if (!point.prints.length && later) return 'later';
   const all = point.faces.map(face => face.id === null ? 'unstable' : mastery[face.id] ?? 'unstable');
   return all.includes('weak') ? 'weak' : all.length > 0 && all.every(each => each === 'stable') ? 'stable' : 'unstable';
 }
 /** 這一篇認得出來的每一筆：有 ID、不重複、寫法沒有問題。 */
-function entriesOf({ path, text, mastery, preview }: Pick<DeepenNotesInput, 'path' | 'text' | 'mastery' | 'preview'>): Entry[] {
+function entriesOf({ path, text, mastery, carried, preview }: Pick<DeepenNotesInput, 'path' | 'text' | 'mastery' | 'carried' | 'preview'>): Entry[] {
   const lines = linesOf(text), later = new Set(listTree(lines, readProperties(lines).start).filter(root => root.later).map(({ line }) => line));
-  return preview(path, text).points.flatMap((point): Entry[] => point.id === null || !point.ok || entryText(text, point.id) === null ? [] : [{ id: point.id, name: point.name, status: statusOf(point, later.has(point.line), mastery), prints: point.prints.length }]);
+  return preview(path, text).points.flatMap((point): Entry[] => point.id === null || !point.ok || entryText(text, point.id) === null ? [] : [{ id: point.id, name: point.name, status: statusOf(point, later.has(point.line), mastery, carried.includes(point.id)), prints: point.prints.length }]);
 }
 /** 按下去會有事做嗎：沒有的話不用送出。 */
-export const canDeepen = (input: Parameters<typeof entriesOf>[0], direction: string): boolean => direction.trim() !== '' || entriesOf(input).some(({ status }) => status === 'later' || status === 'weak');
+export const canDeepen = (input: Parameters<typeof entriesOf>[0], direction: string): boolean => entriesOf(input).some(({ status }) => status === 'later' || status === 'weak' || (direction.trim() !== '' && status !== 'carried'));
 
 const WORDS = `### 這一次：加深，不是重做
 
@@ -60,40 +67,59 @@ const WORDS = `### 這一次：加深，不是重做
 /** AI 交回來的一筆。at 之後改用 entry 認；lines 的縮排從這一筆底下第一層算起。wrong 是讀的時候就看得出來的問題。 */
 interface Made { entry: Entry | null; label: string; lines: string[]; name: string | null; wrong: string[] }
 
-const PROGRAM_ID = /[ \t]+\^[a-z0-9]{6}[ \t]*$/;
 /** 一項與底下的，一行一項：接著寫的行併成一行，AI 自己寫的 ID 拿掉。 */
-const flat = ({ text, children = [] }: Note, depth = 0): string[] => [`${'    '.repeat(depth)}- ${text.replace(/\s*\n\s*/g, ' ').replace(PROGRAM_ID, '')}`, ...children.flatMap(child => flat(child, depth + 1))];
+const flat = ({ text, children = [] }: Note, depth = 0): string[] => [`${'    '.repeat(depth)}- ${text.replace(/\s*\n\s*/g, ' ').replace(TRAILING_ID, '')}`, ...children.flatMap(child => flat(child, depth + 1))];
+
+const same = (a: string, b: string): boolean => compareValue(a) === compareValue(b);
+/** 讀不到、不屬於哪一筆的行：當成一筆錯的，退回一次，還在就告訴家長。 */
+const unreadable = (lines: readonly string[]): Made[] => lines.length ? [{ entry: null, label: lines[0], lines: [], name: null, wrong: [`有 ${String(lines.length)} 行不在任何一筆底下，沒有用到；每一筆的第一行要從「- 」開始`] }] : [];
+/** 整段又包了一層程式碼區塊的拿掉。 */
+const unfenced = (segment: string): string => /^(`{3,}|~{3,})[^\n]*\n([^]*)\n\1$/.exec(segment.trim())?.[2] ?? segment;
+
+/** 第一行 `代號 名稱` 是哪一筆。代號和名稱對不上的，可能是抄錯代號：不猜。 */
+function entryFor(first: string, entries: readonly Entry[]): { entry: Entry | null; wrong: string[] } {
+  const plain = first.replace(TRAILING_ID, ''), id = TRAILING_ID.exec(first)?.[1], [head, ...rest] = plain.split(/\s+/), byId = entries.find(each => each.id === head.replace(/^\^/, ''));
+  const byName = entries.find(each => each.id === id && same(each.name, plain)) ?? entries.find(({ name }) => same(name, plain));
+  const entry = byId && (!rest.length || same(byId.name, rest.join(' '))) ? byId : byName ?? byId ?? null;
+  if (!entry) return { entry, wrong: ['任務資料沒有這一筆；第一行照抄那一筆的代號和名稱'] };
+  return { entry, wrong: entry === byId && rest.length && !same(entry.name, rest.join(' ')) ? [`代號 ${entry.id} 是「${entry.name}」，這裡寫的是「${rest.join(' ')}」；看是哪一筆，代號和名稱都照抄`] : [] };
+}
 
 function readNotes(segment: string, entries: readonly Entry[], known: DeepenNotesInput['known']): Made[] {
-  const lines = linesOf(bodyLines(content(segment)).join('\n'));
-  return listTree(lines, 0).map((root: Item): Made => {
-    const first = root.text.split('\n')[0].trim(), { trailing } = nameIds(` ${first}`), id = /^\^?([a-z0-9]{6})(?=\s|$)/.exec(first)?.[1] ?? trailing?.id;
-    const named = first.replace(/^\^?[a-z0-9]{6}\s+/, '').replace(PROGRAM_ID, '');
-    const entry = entries.find(each => each.id === id) ?? entries.find(each => compareValue(each.name) === compareValue(named)) ?? null;
-    const made: Made = { entry, label: entry?.name ?? first, lines: root.children.flatMap(child => flat(child)), name: null, wrong: entry ? [] : ['任務資料沒有這一筆；第一行照抄那一筆的代號和名稱'] };
+  const lines = linesOf(bodyLines(segment).join('\n')), roots = listTree(lines, 0);
+  const stray = lines.flatMap(({ raw }, at) => raw.trim() && !/^#{1,6}\s/.test(raw) && !roots.some(root => root.line <= at && at < root.end) ? [raw.trim()] : []);
+  return [...roots.map((root: Item): Made => {
+    const first = root.text.split('\n')[0].trim(), { entry, wrong } = entryFor(first, entries);
+    const made: Made = { entry, label: entry?.name ?? first, lines: root.children.flatMap(child => flat(child)), name: null, wrong };
     if (!entry) return made;
     // 連結的名稱或代號換成連得過去的寫法；換不到的退回去改。
-    const text = [`- ${named || entry.name}`, ...made.lines.map(line => `    ${line}`)].join('\n').split('\n');
+    const text = [`- ${entry.name}`, ...made.lines.map(line => `    ${line}`)].join('\n').split('\n');
     for (const ref of refsOf(text.join('\n'))) {
       const { found, note } = resolve(ref, entry.id, [], known);
       if (note !== null) made.wrong.push(note);
       if (found) made.lines[ref.line - 1] = (text[ref.line].slice(0, ref.from) + linkOf(found.id, found) + text[ref.line].slice(ref.to)).slice(4);
     }
     return made;
-  });
+  }), ...unreadable(stray)];
 }
 function readWordNotes(segment: string, entries: readonly Entry[], known: DeepenNotesInput['known']): Made[] {
   const { words, issues } = readWords(segment), problems = [...issues, ...checkWords(words)];
   const wordIn = (name: string): string => baseWord(name.split('｜')[0]);
-  return words.map((word, i): Made => {
-    const entry = entries.find(({ id }) => id === word.carry) ?? entries.find(({ name, status }) => status !== 'stable' && wordIn(name) === baseWord(word.word)) ?? null;
-    const later = entry?.status === 'later', forms = later ? verbForms(word.word, word.pos) : null;
-    const again = known.some(each => each.word !== null && each.id !== entry?.id && baseWord(each.word) === baseWord(word.word));
+  const meaningIn = (name: string): string => name.split('｜')[1] ?? /（([^（）]*)）\s*$/.exec(name)?.[1] ?? '';
+  return [...words.map((word, i): Made => {
+    const own = entries.filter(({ name }) => wordIn(name) === baseWord(word.word)), byId = entries.find(({ id }) => id === word.carry), entry = byId ?? own.find(({ status }) => status !== 'stable') ?? null;
+    const later = entry?.status === 'later', forms = later ? verbForms(word.word, word.pos) : null, meaning = `${word.pos} ${word.meaning}`;
+    const again = own.some(each => each !== entry) || known.some(each => each.word !== null && each.id !== entry?.id && baseWord(each.word) === baseWord(word.word));
+    // 代號抄錯的話，會改到別的字：字要一樣；這一篇有好幾筆同一個字時，意思也要一樣。
+    const copied = !entry || (own.includes(entry) && (own.length < 2 || !meaningIn(entry.name) || [meaning, word.meaning].some(each => same(meaningIn(entry.name), each))));
     return {
       entry, label: entry?.name ?? word.word, name: later ? nameOf(word, again) : null, lines: [...forms === null ? [] : [`- 動詞變化：${forms}`], ...word.rows.flatMap(row => flat(noteOf(row)))],
-      wrong: [...entry ? [] : ['〈要做的字〉沒有這個字；標 `沿用` 加它的代號'], ...problems.filter(({ line }) => line >= word.line && line < (words[i + 1]?.line ?? Infinity)).map(({ message }) => message)],
+      wrong: [
+        ...entry ? [] : ['〈要做的字〉沒有這個字；標 `沿用` 加它的代號'], ...copied ? [] : [`代號 ${entry.id} 是「${entry.name}」，這裡寫的是「${word.word}｜${word.pos}｜${word.meaning}」；看是哪一筆，代號、字、詞性和意思都照抄`],
+        ...problems.filter(({ line }) => line >= word.line && line < (words[i + 1]?.line ?? Infinity)).map(({ message }) => message),
+      ],
     };
-  });
+  }), ...unreadable(issues.filter(({ line }) => line < (words[0]?.line ?? Infinity)).map(({ line }) => segment.split('\n')[line].trim()))];
 }
 
 /** 問題。stop 是沒改好就不能加的；at 是第幾筆（從 0 算）。 */
@@ -107,7 +133,7 @@ export function nextDeepenNotes(input: DeepenNotesInput, replies: LessonReplies)
   const ask = (step: LessonStep, worker: LessonAsk['worker'], messages: LessonAsk['messages'], optional: boolean): LessonAsk => ({ kind: 'ask', step, worker, messages, material: worker !== 'counter' && material, optional });
 
   // 1. 做
-  const wanted = (entry: Entry): boolean => entry.status === 'later' || entry.status === 'weak' || form.adjust.trim() !== '';
+  const wanted = ({ status }: Entry): boolean => status === 'later' || status === 'weak' || (form.adjust.trim() !== '' && status !== 'carried');
   const lines = linesOf(text), body = lines.slice(readProperties(lines).start).map(({ raw }) => raw).join('\n').trim(), here = new Set(entries.map(({ id }) => id));
   const row = ({ id, name, status }: Entry): string => `- ${id} ${name}　${STATUS[status]}`;
   const task = taskLines(input, material ? undefined : '沒有，看下面的筆記').join('\n');
@@ -122,7 +148,8 @@ export function nextDeepenNotes(input: DeepenNotesInput, replies: LessonReplies)
   if (first === undefined || first === null) return ask(steps.make, 'make', [{ role: 'user', text: prompt }], false);
   const parts = segments(first);
   if (!parts.has(steps.segment)) return { kind: 'unread', step: steps.make, message: `回覆少了「${steps.segment}」那一段` };
-  const read = (segment: string): Made[] => words ? readWordNotes(content(segment), entries, known) : readNotes(segment, entries, known);
+  const read = (segment: string): Made[] => { const own = content(unfenced(segment)); return !own ? [] : words ? readWordNotes(own, entries, known) : readNotes(own, entries, known); };
+  if (first.split('\n').filter(line => line.trim() === `<<<${steps.segment}>>>`).length > 1) return { kind: 'unread', step: steps.make, message: `回覆有兩段「${steps.segment}」` };
   let made = read(parts.get(steps.segment)!);
 
   // 2. 檢查：暫時加進去，看讀起來有什麼問題。
@@ -146,8 +173,8 @@ export function nextDeepenNotes(input: DeepenNotesInput, replies: LessonReplies)
       }
       if (old && point?.prints.slice(old.prints.length).some(print => old.prints.includes(print))) issues.push({ at, stop: true, message: '有一題和原來的題目一樣，換一句' });
       // 單字的例句照樣可以加；想通的那一種，已經有題目的只能加題目。
-      const own = addition.lines.filter(line => line.startsWith('- ')).length;
-      if (!words && old && old.prints.length > 0 && (point?.prints.length ?? 0) - old.prints.length !== own) issues.push({ at, stop: true, message: '這一筆已經有題目，只能加題目；拿掉說明、出處、連結與「選項」那一行，要孩子回答的地方寫成 ==答案==' });
+      const asked = new Set(point?.faces.flatMap(({ prompts }) => prompts.map(({ line }) => line)));
+      if (!words && old && old.prints.length > 0 && addition.lines.some((line, i) => line.startsWith('- ') && !asked.has(from + i))) issues.push({ at, stop: true, message: '這一筆已經有題目，只能加題目；拿掉說明、出處、連結與「選項」那一行，要孩子回答的地方寫成 ==答案==' });
     }
     const result = addToNotes(text, [...additions.values()]);
     if (result.kind === 'not') for (const [at, { id }] of additions) if (result.ids.includes(id) && !issues.some(issue => issue.at === at && issue.stop)) issues.push({ at, stop: true, message: '照這樣加，原來的題目會變；照這一筆原來的寫法，只加新的題目' });
@@ -183,7 +210,7 @@ export function nextDeepenNotes(input: DeepenNotesInput, replies: LessonReplies)
   const last = readCounter(replies['counter-again'] ?? '', second);
 
   // 4. 還有錯的那一筆不加
-  const drop = new Map<string, string>(), notices: string[] = [], labelOf = (id: string): string => entries.find(each => each.id === id)!.name;
+  const drop = new Map<string, string>(), notices = entries.filter(({ status }) => status === 'carried').map(({ name }) => `「${name}」別篇已經用「沿用」在出題，這次不做，免得孩子的進度接不上`), labelOf = (id: string): string => entries.find(each => each.id === id)!.name;
   const judge = (id: string, { unsure, message }: CounterFinding): void => { if (unsure) notices.push(`「${labelOf(id)}」的說明可能有錯。${message}`); else drop.set(id, message); };
   const still = (id: string): boolean => [...now.additions.values()].some(addition => addition.id === id);
   for (const each of overturned) if (!rewritten.has(each.id) && still(each.id)) judge(each.id, each);

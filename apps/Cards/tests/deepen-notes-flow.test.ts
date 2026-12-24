@@ -114,6 +114,29 @@ void test('不留的那一筆不寫；沒存的字、這段時間改過、不是
   assert.ok(made.memory.texts.get(PATH)!.startsWith(edited));
 });
 
+void test('別篇已經用「沿用」在出題的：開始時就不做；看的時候才開始沿用的，按下去也不寫', async t => {
+  const U6 = PATH.replace('U5', 'U6'), carry = `${NOTES.slice(0, NOTES.indexOf('- 從以前')).replace('單元: U5', '單元: U6')}- 沿用：[[國二上英文 U5 文法#^c4h7mz|have been to 和 have gone to 差在人回來了沒有]]\n    - 「去過」日本兩次，用哪一個？ :: have been to\n`;
+  const there = await setup(t, {}, { ...LOG, [U6]: carry }), run = await there.begin();
+  assert.ok(!('error' in run));
+  assert.deepEqual(run.carried, ['c4h7mz']);
+  there.box.kept = { ...run, replies: { why: GOOD, counter: FINE, 'why-again': '<<<沒有要改的>>>' } };
+  const result = await there.go();
+  assert.ok(result.kind === 'done');
+  assert.deepEqual([result.done.additions.map(({ id }) => id), await there.deepen.save(result.done, result.done.additions)], [['w8n3fd'], { kind: 'done' }]);
+  assert.ok(there.state.decks().flatMap(({ deck }) => deck.targets.map(({ id }) => id)).every(id => id === null || !id.startsWith('c4h7mz:')));
+
+  const late = await setup(t, { why: GOOD, counter: FINE }, LOG);
+  assert.ok(!('error' in await late.begin()));
+  const made = await late.go();
+  assert.ok(made.kind === 'done' && made.done.additions.length === 2);
+  late.memory.write(U6, carry);
+  await settle();
+  const refused = await late.deepen.save(made.done, made.done.additions);
+  assert.ok(refused.kind === 'stop' && /別篇已經用「沿用」在出題，沒有寫：「have been to/.test(refused.message), JSON.stringify(refused));
+  assert.equal(late.memory.texts.get(PATH), NOTES);
+  assert.deepEqual(await late.deepen.save(made.done, made.done.additions.slice(0, 1)), { kind: 'done' });
+});
+
 void test('中途關掉再接：收到的不重送；沒有要做的、舊格式的不送', async t => {
   const made = await setup(t, { why: GOOD }, LOG);
   assert.ok(!('error' in await made.begin()));

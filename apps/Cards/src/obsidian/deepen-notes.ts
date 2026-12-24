@@ -1,4 +1,4 @@
-import { addToNotes, beginDeepen, canDeepen, nextDeepenNotes, runDeepen, sha256Hex, stamp } from '../core/ai/index.ts';
+import { addToNotes, beginDeepen, canDeepen, carriedIds, nextDeepenNotes, runDeepen, sha256Hex, stamp } from '../core/ai/index.ts';
 import type { CardForm, DeepenJob, DeepenNotesDone, DeepenNotesInput, KnownPoint, LessonRules, PromptSubject } from '../core/ai/index.ts';
 import { newId } from '../core/deck/index.ts';
 import { materialProblem, sentFiles } from '../core/connect/index.ts';
@@ -11,8 +11,8 @@ import type { LessonDeps, StepRun } from './lesson.ts';
 // 新格式的加深（tasks/deepen-format-2.md）的執行：開始時記下這一篇的樣子，一步一步送，家長看過才寫進筆記，再把原文與快照存好。
 // 只有開發用的建置載入（dev-deepen.ts）；換成正式的跟著第 4-B 步。不碰 Obsidian，測試直接用。
 
-/** 做到一半的一篇，存在這台裝置。text、known、mastery 是開始那一刻的，同樣的回覆才會算出同樣的下一步。job 是已經寫進筆記、還在存原文與快照的。 */
-export interface DeepenRun extends StepRun { v: 1; path: string; text: string; form: CardForm; subject: PromptSubject; known: KnownPoint[]; mastery: DeepenNotesInput['mastery']; job?: DeepenJob }
+/** 做到一半的一篇，存在這台裝置。text、known、mastery、carried 是開始那一刻的，同樣的回覆才會算出同樣的下一步。job 是已經寫進筆記、還在存原文與快照的。 */
+export interface DeepenRun extends StepRun { v: 1; path: string; text: string; form: CardForm; subject: PromptSubject; known: KnownPoint[]; mastery: DeepenNotesInput['mastery']; carried: string[]; job?: DeepenJob }
 export interface DeepenNotesDeps extends Pick<LessonDeps, 'direct' | 'now' | 'state'> {
   rules: LessonRules & { deepen: string };
   store: { load(): unknown; save(run: DeepenRun | null): void };
@@ -69,6 +69,9 @@ export function createDeepenNotes(deps: DeepenNotesDeps) {
     const before = addToNotes(text, chosen);
     if (before.kind === 'done') return { kind: 'done' };
     if (before.kind === 'not') return stop(refused(before));
+    // 做到一半的可能放了幾天：這段時間別篇開始沿用的也不加。
+    const carried = carriedIds(state.decks(), path), taken = chosen.filter(({ id }) => carried.includes(id) && !now.deck.points.find(point => point.id === id)?.prints.length);
+    if (taken.length) return stop(`這幾筆別篇已經用「沿用」在出題，沒有寫：${label(taken.map(({ id }) => id))}。取消打勾再寫其他的`);
     if (await deps.unsaved(path)) return stop(NOT.unsaved);
     // 寫的那一刻再看一次最新的全文：中間可能又改過。
     const latest: { plan: ReturnType<typeof addToNotes> } = { plan: before };
@@ -98,7 +101,7 @@ export function createDeepenNotes(deps: DeepenNotesDeps) {
       const form: CardForm = {
         subject: 'english', term: term ?? '', unit: unit ? `${unit.code} ${unit.name}`.trim() : now.name, purpose: '平常複習', supplement: true, pick: true, adjust: direction.trim(), material: materials.map(({ name }) => name).join('、'),
       };
-      const run: DeepenRun = { v: 1, path, text, form, subject, known: state.aiKnown(form, subject), mastery: Object.fromEntries(now.mastery), files: sentFiles(materials), replies: {}, uses: [] };
+      const run: DeepenRun = { v: 1, path, text, form, subject, known: state.aiKnown(form, subject), mastery: Object.fromEntries(now.mastery), carried: carriedIds(state.decks(), path), files: sentFiles(materials), replies: {}, uses: [] };
       if (!canDeepen(inputOf(run, state), direction)) return { error: '這一篇現在沒有要加深的：沒有「以後再做」，也沒有常錯的。想加別的，就在上面寫一句' };
       deps.store.save(run);
       return run;

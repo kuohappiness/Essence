@@ -100,7 +100,7 @@ class DeepenModal extends Modal {
     el.createEl('p', { text: done.additions.length ? `要加進「${run?.path ?? ''}」的。原來的字不會動；不要的取消打勾。` : 'AI 看過了，這次沒有要加的。' });
     for (const each of done.additions) {
       const label = el.createEl('label'), box = label.createEl('input', { type: 'checkbox' });
-      label.createSpan({ text: ` ${each.name ?? each.label}（${each.status}）` });
+      label.createSpan({ text: ` ${each.name === null ? each.label : `${each.label} → ${each.name}`}（${each.status}）` });
       box.checked = !skipped.has(each.id);
       box.disabled = run?.job !== undefined;
       box.addEventListener('change', () => { if (box.checked) skipped.delete(each.id); else skipped.add(each.id); });
@@ -127,10 +127,10 @@ class DeepenModal extends Modal {
     buttons.createEl('button', { text: done.additions.length ? '不要' : '知道了' }).addEventListener('click', () => { this.deepen.drop(); this.close(); });
   }
   private async write(done: DeepenNotesDone, chosen: DeepenNotesDone['additions'], skipped: Set<string>): Promise<void> {
-    const saved = await this.deepen.save(done, chosen);
+    const resumed = this.deepen.load()?.job !== undefined, saved = await this.deepen.save(done, chosen);
     if (saved.kind === 'stop') { this.review(done, saved.message, skipped); return; }
     this.contentEl.empty();
-    this.contentEl.createEl('p', { text: `寫進筆記了：${chosen.map(each => each.name ?? each.label).join('、')}` });
+    this.contentEl.createEl('p', { text: resumed ? '上次已經寫進筆記了，這次把紀錄存好。' : `寫進筆記了：${chosen.map(each => each.name ?? each.label).join('、')}` });
     this.host.check();
   }
 }

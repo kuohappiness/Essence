@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { addToNotes, canDeepen, knownPoints, nextDeepenNotes, notesView } from '../src/core/ai/index.ts';
+import { addToNotes, canDeepen, carriedIds, knownPoints, nextDeepenNotes, notesView } from '../src/core/ai/index.ts';
 import type { DeepenNotesDone, DeepenNotesInput, LessonAsk, LessonReplies, LessonStep } from '../src/core/ai/index.ts';
 import { parseDeck, previewDeck } from '../src/core/deck/index.ts';
 
@@ -46,7 +46,7 @@ function setup(text = NOTES, path = PATH, mastery: DeepenNotesInput['mastery'] =
   const vault = [{ path: PATH, deck: parseDeck(NOTES) }, { path: WORDS_PATH, deck: parseDeck(WORD_NOTES) }].map(each => each.path === path ? { path, deck: parseDeck(text) } : each);
   return {
     form: { subject: 'english', term: '國二上', unit: 'U5', purpose: '平常複習', supplement: true, adjust, material: '' }, subject: { key: 'english', label: '英文', subject: '英文' } as unknown as DeepenNotesInput['subject'],
-    rules, known: knownPoints(vault), preview: (at, draft) => previewDeck(at, parseDeck(draft), vault, () => 0), path, text, mastery,
+    rules, known: knownPoints(vault), preview: (at, draft) => previewDeck(at, parseDeck(draft), vault, () => 0), path, text, mastery, carried: [],
   };
 }
 /** 照 script 一步一步回，直到做好；asks 是問過的。 */
@@ -176,4 +176,65 @@ void test('沒有要做的不用送；家長指定的，記穩了的也做', () 
   const { done, asks } = play(asked, { why: '<<<加深>>>\n- k5t2rb 從以前到現在都這樣，用 have 加過去分詞\n    - 打字：She ==has worked== here since 2019. (work)\n<<<備註>>>\n無', counter: 'Q1｜has worked｜沒有｜猜不到' });
   assert.ok(asks[0].messages[0].text.includes('- 家長調整：多練 have 加過去分詞'));
   assert.deepEqual([done.additions.map(({ id }) => id), done.notices], [['k5t2rb'], []]);
+});
+
+void test('別篇已經用「沿用」在出題的不做：不然原來的進度鍵會換掉', () => {
+  const next = `${head()}- 沿用：[[國二上英文 U5 文法#^c4h7mz|have been to 和 have gone to 差在人回來了沒有]]\n    - 「去過」日本兩次，用哪一個？ :: have been to\n`;
+  const carried = carriedIds([{ path: PATH, deck: parseDeck(NOTES) }, { path: PATH.replace('U5', 'U6'), deck: parseDeck(next) }], PATH);
+  assert.deepEqual([carried, carriedIds([{ path: PATH, deck: parseDeck(next) }], PATH)], [['c4h7mz'], []]);
+  // 只有名稱、沒有題目的沿用不算。
+  assert.deepEqual(carriedIds([{ path: 'x.md', deck: parseDeck(next.replace(/\n {4}- .*/, '')) }], PATH), []);
+  const input = { ...setup(), carried }, { done, asks } = play(input, { why: GOOD, counter: FINE, 'why-again': '<<<沒有要改的>>>' });
+  assert.ok(asks[0].messages[0].text.includes('- c4h7mz have been to 和 have gone to 差在人回來了沒有　別篇已經在出題'));
+  assert.deepEqual(done.additions.map(({ id }) => id), ['w8n3fd']);
+  assert.match(done.notices.join('\n'), /「have been to 和 have gone to 差在人回來了沒有」別篇已經用「沿用」在出題/);
+  const only = { ...input, mastery: { k5t2rb: 'stable', w8n3fd: 'stable' } } as const;
+  assert.equal(canDeepen(only, ''), false);
+});
+
+void test('代號抄成別筆的：退回，還是對不上就不加；只寫名稱、自己取的代號照樣認得', () => {
+  const swapped = GOOD.replace('- c4h7mz have been to', '- k5t2rb have been to');
+  const wrong = play(setup(), { why: swapped, counter: FINE, 'why-again': '<<<沒有要改的>>>' });
+  assert.match(wrong.asks.at(-1)!.messages[2].text, /代號 k5t2rb 是「從以前到現在都這樣，用 have 加過去分詞」，這裡寫的是「have been to/);
+  assert.deepEqual(wrong.done.additions.map(({ id }) => id), ['w8n3fd']);
+  assert.match(wrong.done.notices.join('\n'), /沒有加：代號 k5t2rb/);
+
+  // 名稱的第一個詞剛好像代號；家長自己取的代號。
+  const own = NOTES.replace('- have been to 和 have gone to 差在人回來了沒有 ^c4h7mz', '- should 和 must 差在哪裡 ^my-topic');
+  for (const first of ['should 和 must 差在哪裡', 'my-topic should 和 must 差在哪裡', '^my-topic should 和 must 差在哪裡', 'should 和 must 差在哪裡 ^my-topic', 'my-topic']) {
+    const { done } = play(setup(own), { why: `<<<加深>>>\n- ${first}\n    - 選項：should;;must\n    - You ==should== rest.\n    - You ==must== stop at a red light.\n<<<備註>>>\n無`, counter: null, 'why-again': '<<<沒有要改的>>>' });
+    assert.deepEqual(done.additions.map(({ id }) => id), ['my-topic'], `${first}：${done.notices.join('；')}`);
+  }
+
+  const word = (line: string): string => `<<<單字>>>\n${line}\n例句：My flight is late. 我的班機誤點了。\n拼字：Our ==flight== leaves at ten.\n<<<備註>>>\n無`;
+  const words = setup(WORD_NOTES, WORDS_PATH, { 'b7k4mc.read': 'stable', 'b7k4mc.spell': 'weak' });
+  for (const id of ['dddddd', 'b7k4mc']) {
+    const { done, asks } = play(words, { words: word(`flight｜n.｜班機｜沿用 ${id}`), counter: null, 'words-again': '<<<沒有要改的>>>' });
+    assert.match(asks.at(-1)!.messages[2].text, new RegExp(`代號 ${id} 是「(light|fly)[^]*這裡寫的是「flight`));
+    assert.deepEqual([done.additions, done.notices.some(each => each.includes('沒有加：代號'))], [[], true]);
+  }
+  // 同一個字兩個意思，代號對調：看意思。
+  const two = setup(WORD_NOTES.replace('- flight（n. 班機） ^cccccc', '- light（n. 光） ^cccccc'), WORDS_PATH);
+  const light = (id: string): string => `<<<單字>>>\nlight｜adj.｜輕的｜沿用 ${id}\n例句：This bag is light. 這個袋子很輕。\n拼字：The box is empty, so it is ==light==.\n<<<備註>>>\n無`;
+  assert.deepEqual(['cccccc', 'dddddd'].map(id => play(two, { words: light(id), counter: null, 'words-again': '<<<沒有要改的>>>' }).done.additions.map(each => each.id)), [[], ['dddddd']]);
+});
+
+void test('讀不到的不會當成「沒有要加的」', () => {
+  const inner = /<<<加深>>>\n([^]*?)\n+<<<備註>>>/.exec(GOOD)![1], reply = (body: string): string => `<<<加深>>>\n${body}\n<<<備註>>>\n無`;
+  // 又包一層程式碼區塊：照讀。
+  assert.deepEqual(play(setup(), { why: reply('```markdown\n' + inner + '\n```'), counter: FINE }).done.additions.map(({ id }) => id), ['w8n3fd', 'c4h7mz']);
+  // 第一行少了「- 」：退回；沒改好的說清楚，其他照加。
+  const { done, asks } = play(setup(), { why: reply(inner.replace('- w8n3fd', 'w8n3fd')), counter: null, 'why-again': '<<<沒有要改的>>>' });
+  assert.match(asks.at(-1)!.messages[2].text, /w8n3fd for 還是 since[^]*行不在任何一筆底下/);
+  assert.deepEqual(done.additions.map(({ id }) => id), ['c4h7mz']);
+  assert.match(done.notices.join('\n'), /行不在任何一筆底下，沒有用到/);
+  assert.match(play(setup(), { why: reply('我看完了，都很好。'), 'why-again': null }).done.notices.join('\n'), /有 1 行不在任何一筆底下/);
+  assert.deepEqual(nextDeepenNotes(setup(), { why: reply('無') + '\n' + GOOD }), { kind: 'unread', step: 'why', message: '回覆有兩段「加深」' });
+});
+
+void test('已經有題目的只能加題目：數量剛好也不行', () => {
+  const reply = `<<<加深>>>\n- w8n3fd for 還是 since，看是一段還是一點\n    - 要先會：k5t2rb 從以前到現在都這樣，用 have 加過去分詞\n        - He has been sick ==since== last night.\n        - We have talked ==for== an hour.\n    - 怎麼記：since 是起點\n<<<備註>>>\n無`;
+  const { done, asks } = play(setup(), { why: reply, counter: null, 'why-again': '<<<沒有要改的>>>' });
+  assert.match(asks.at(-1)!.messages[2].text, /只能加題目/);
+  assert.deepEqual(done.additions, []);
 });
