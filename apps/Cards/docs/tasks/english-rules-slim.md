@@ -299,7 +299,7 @@ Gemini 建議在單字底下多一行 `搭配：He is interested ==in== music.`�
 | [why.md](../card-rules/next/v2/why.md) | 想通的內容，各科共用 | 3,331 |
 | [english.md](../card-rules/next/v2/english.md) | 接在 why.md 後面，英文用 | 6,005 |
 | [words.md](../card-rules/next/v2/words.md) | 單字表，自己一個任務 | 4,311 |
-| [counter.md](../card-rules/next/v2/counter.md) | 另一家的 AI，找反例 | 1015 |
+| [counter.md](../card-rules/next/v2/counter.md) | 另一家的 AI，找反例 | 1,015 |
 
 （〈10〉改過之後的字數。）製卡用的三份共約 1.4 萬字，現行三份約 2.1 萬字；一次任務最多送 why.md 加 english.md，約 1.0 萬字。字數是整理完的結果，不代表卡片會變好或 token 會照比例少，要等第 4 步量。
 
