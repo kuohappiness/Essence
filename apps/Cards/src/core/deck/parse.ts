@@ -1,7 +1,7 @@
 import { isMap, isScalar, parseDocument } from 'yaml';
 import { readEntryName } from './entry-name.ts';
 import { fingerprint } from './fingerprint.ts';
-import { splitUnit } from './sources.ts';
+import { splitUnit, topicName } from './sources.ts';
 import { createFieldReader, defaultFields, fieldStart, FORMAT1_FIELDS } from './fields.ts';
 import { linesOf, listTree, markdownOf, nameIds, questionSyntax, rawItem, stripId } from './markdown.ts';
 import type { Item, Line } from './markdown.ts';
@@ -110,6 +110,13 @@ export function readProperties(lines: Line[]): { props: DeckProps; start: number
     if (Object.hasOwn(values, '格式')) {
       props.format = readFormat(values['格式']);
       if (props.format === false) hint(lineOf('格式'), '屬性「格式」的值認不得：這一篇先不出題、不改它，請改成 2，或更新外掛');
+    }
+    // 沒有課本的單元（syntax.md §12-10）：只有格式 2 這樣讀。
+    if (props.format === 2 && unit !== null) {
+      const topic = topicName(unit), at = { line: lineOf('單元') };
+      if (topic === '') { props.unit = null; props.issues.push({ ...at, message: '屬性「單元」的「主題：」後面沒有名稱，先當作沒寫單元' }); }
+      else if (topic !== null) props.unit = splitUnit(unit, true);
+      else if (props.unit?.code === '主題') props.issues.push({ ...at, message: `屬性「單元」的「主題」後面少了冒號，請改成 單元: "主題：${props.unit.name || '名稱'}"` });
     }
     if (props.format === 2 && Object.hasOwn(values, '新卡')) {
       if (string(values['新卡'])?.trim() === '自己背') props.selfPaced = true;

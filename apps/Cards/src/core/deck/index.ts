@@ -4,6 +4,7 @@ export { blanksIn, choiceProblems, movingTails, needsOf, otherSentences, pickWor
 export { markNeed, needsNewer } from './need.ts';
 export { withoutPoints } from './points.ts';
 export { relate } from './format2/relate.ts';
+export { partName } from './format2/lines.ts';
 export { subjectLabel, subjectLabels } from './subject-label.ts';
 export { answerItems, GROUP_DERIVED_KEYS, readOptionLines } from './kinds/single.ts';
 export { compareKey, plainOr, stripEmphasis, visibleText, withoutComments } from './visible.ts';
@@ -17,7 +18,7 @@ export type { Item, Line, NameIds } from './markdown.ts';
 export { isDeckPath, listDeckPaths, readDecks } from './read.ts';
 export { folderIssues, folderLabel, guardedMoves, mergeable, misplacedFolders, presentFolders, recordFile } from './folders.ts';
 export type { FolderIssue } from './folders.ts';
-export { chapterAlias, codeKey, headingKey, hasOutside, isOutside, SOURCE_PROBLEM_ORDER, SOURCE_PROBLEM_TEXT, outsideSource, readSourceParts, readTerm, sourceLabel, sourceLinks, splitSource, splitSourceItems, splitUnit, termKey, termRank, tidy } from './sources.ts';
+export { chapterAlias, codeKey, headingKey, hasOutside, isOutside, isTopicKey, SOURCE_PROBLEM_ORDER, SOURCE_PROBLEM_TEXT, outsideSource, readSourceParts, readTerm, sourceLabel, sourceLinks, splitSource, splitSourceItems, splitUnit, termKey, termRank, tidy, topicName } from './sources.ts';
 export type { SourceItem, SourceLink, SourceOwner, SourcePart, SourceProblem, SourceScope } from './sources.ts';
 export type { Carry, Choice, Couplet, Deck, DeckProps, Kind, PickGroup, Place, PoemOrder, Point, PropertyIssue, SentenceAlt, SentenceCells, SentenceOrder, Single, Typing, Target, Fields, Prompt, Problem, ProblemCode, AssignOptions, AssignResult, FieldColon, FieldName, SourceFieldLayout, Span, TargetLayout } from './types.ts';
 export { NEEDS_NEWER, canEditSource, editSource, fieldFixes, fixField, fixQuestion, verifySourceEdit } from './source-edit.ts';

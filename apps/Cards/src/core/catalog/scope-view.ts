@@ -1,4 +1,4 @@
-import { codeKey, subjectLabel, termKey, termRank, tidy } from '../deck/index.ts';
+import { codeKey, isTopicKey, subjectLabel, termKey, termRank, tidy } from '../deck/index.ts';
 import type { Catalog, CatalogIndex, UnitView } from './index.ts';
 import { compareCode, compareTerm } from './order.ts';
 import { covers, scopeDay, scopeWritable, subjectOf, termOf, unitInScope } from './scope.ts';
@@ -46,8 +46,9 @@ function bySubject(file: Lines): { subject: string; lines: UnitLine[] }[] {
 /** 這一科寫到的學期，照順序，寫成標準的樣子。 */
 const termsOf = (lines: readonly UnitLine[]): string[] => [...new Set(lines.map(line => termKey(line.term)))].sort(compareTerm);
 
-/** 編號屬於哪一章：沒有下一層的（`L1`、`2`）彼此可以併。 */
-const chapterOf = (code: string): string => codeKey(code).includes('-') ? codeKey(code).split('-')[0] : '';
+const isTopic = (code: string): boolean => isTopicKey(codeKey(code));
+/** 編號屬於哪一章：沒有下一層的（`L1`、`2`）彼此可以併；主題沒有先後也沒有上下層（syntax.md §12-10），每一個自己一段。 */
+const chapterOf = (code: string): string => isTopic(code) ? codeKey(code) : codeKey(code).includes('-') ? codeKey(code).split('-')[0] : '';
 /** 同一學期裡的段（§7）：目錄排序裡相鄰的都在範圍內、又在同一章才併；整章算一段。 */
 function segmentsOf(lines: readonly UnitLine[], units: readonly UnitView[]): string[] {
   const codes = units.flatMap(unit => unit.code ?? []);
@@ -122,10 +123,12 @@ export function scopeAfter(file: Lines, catalog: Catalog): string | null {
     const own = lines.filter(line => termKey(line.term) === latest);
     const units = everyUnit.filter(unit => sameBook(unit, latest, subject));
     const inside = (unit: UnitView): boolean => own.some(line => covers(codeKey(line.code), codeKey(unit.code ?? '')));
-    const marks = [...own.map(line => line.code), ...units.filter(inside).flatMap(unit => unit.code ?? [])].sort(compareCode);
-    const last = marks.at(-1) ?? '';
+    // 主題不在課本的順序裡，沒勾的不提示，也不拿來比前後。
+    const marks = [...own.map(line => line.code), ...units.filter(inside).flatMap(unit => unit.code ?? [])].filter(code => !isTopic(code)).sort(compareCode);
+    const last = marks.at(-1);
+    if (last === undefined) continue;
     for (const unit of units) {
-      if (unit.code !== null && unit.status === 'active' && !inside(unit) && compareCode(unit.code, last) > 0) found.push(`${subject} ${unit.code}`);
+      if (unit.code !== null && !isTopic(unit.code) && unit.status === 'active' && !inside(unit) && compareCode(unit.code, last) > 0) found.push(`${subject} ${unit.code}`);
     }
   }
   if (!found.length) return null;
@@ -209,7 +212,7 @@ function subjectRows(term: string, subject: string, units: readonly UnitView[], 
   const chapters = new Map<string, string>();
   for (const { code } of coded) {
     const first = tidy(code).trim().split('-')[0];
-    if (codeKey(code).includes('-')) chapters.set(codeKey(first), first);
+    if (codeKey(code).includes('-') && !isTopic(code)) chapters.set(codeKey(first), first);
   }
   const rows = [...chapters].map(([key, first]) => row('chapter', first, first + ' 全部', null, coded.find(unit => codeKey(unit.code) === key)));
   for (const unit of coded) if (!chapters.has(codeKey(unit.code))) rows.push(row('unit', unit.code, unit.name, unit));

@@ -74,8 +74,21 @@ const END = /[,/;、。.\s]+$/;
 const RAW_END = /[,，﹐/／;；﹔、﹑。．.\s]+$/;
 const SEPARATOR = /[,，﹐/／;；﹔]/;
 
+/** 沒有課本的單元：`主題：名稱` 整串是編號（syntax.md §12-10）。這是去雜訊之後的樣子。 */
+const TOPIC = '主題:';
+const nameIn = (tidied: string): string => tidied.slice(TOPIC.length).replace(END, '').trim();
+/** 主題的名稱，最後面的標點拿掉；不是主題是 null，沒寫名稱是空的。 */
+export function topicName(unit: string): string | null {
+  const text = tidy(unit).trim();
+  return text.startsWith(TOPIC) ? nameIn(text) : null;
+}
+/** 比對鍵是主題的：沒有上下層，排在有編號的後面。 */
+export const isTopicKey = (key: string): boolean => key.startsWith(TOPIC);
 /** 單元編號的比對鍵：全半形、大小寫、連字號的打法不分；`L01` 與 `L1` 不同（§9-2、D-170 第 4 點）。屬性、出處、目錄、考試範圍共用。 */
-export const codeKey = (code: string): string => tidy(code).trim().toLowerCase();
+export function codeKey(code: string): string {
+  const text = tidy(code).trim();
+  return (isTopicKey(text) ? TOPIC + nameIn(text) : text).toLowerCase();
+}
 /** 材料標題的比對鍵（只影響連結）：全半形、大小寫、空白、上下標不分。 */
 export const headingKey = (text: string): string => tidy(text).toLowerCase().replace(/\s/g, '').replace(/[₀-₉]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x2080 + 48)).replace(/[¹²³]/g, c => ({ '¹': '1', '²': '2', '³': '3' })[c] ?? c);
 
@@ -628,9 +641,10 @@ function readSources(sources: readonly string[], own: SourceOwner): { parts: Sou
   return { parts, items: [...kept.values()] };
 }
 
-/** 「編號 名稱」的切法（§9-2）：第一個空白前是編號，半形空白、全形空白、Tab 都算；屬性和出處共用。 */
-export function splitUnit(value: string): { code: string; name: string } {
+/** 「編號 名稱」的切法（§9-2）：第一個空白前是編號，半形空白、全形空白、Tab 都算；屬性和出處共用。topics：格式 2 的屬性，`主題：be 動詞` 不切。 */
+export function splitUnit(value: string, topics = false): { code: string; name: string } {
   const text = value.trim();
+  if (topics && topicName(text) !== null) return { code: text.replace(/\s+/g, ' '), name: '' };
   const at = text.search(/[ \t　]/);
   return at < 0 ? { code: text, name: '' } : { code: text.slice(0, at), name: text.slice(at + 1).trim() };
 }

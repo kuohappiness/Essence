@@ -1,7 +1,7 @@
 import type { Files } from '../core/files.ts';
 import { codeKey, isDeckPath, isOutside, needsNewer, occupiedIds, parseDeck, relate, setDeckStatus as setStatusLine, withoutPoints } from '../core/deck/index.ts';
 import type { Deck } from '../core/deck/index.ts';
-import { buildIndex, compareCode, compareTerm, deckInScope, editScope, SNAPSHOT_FOLDER, newScopeText, paintCatalog, parseScope, scopeCheck, scopeDate, scopeDay, scopePeriod, scopeUnitKeys, targetsInScope, unitInScope } from '../core/catalog/index.ts';
+import { buildIndex, compareCode, compareTerm, decksInScope, editScope, SNAPSHOT_FOLDER, newScopeText, paintCatalog, parseScope, scopeCheck, scopeDate, scopeDay, scopePeriod, scopeUnitKeys, targetsInScope, unitInScope } from '../core/catalog/index.ts';
 import type { Catalog, CatalogIndex, QuizInput, QuizResolved, QuizRow, ScopeCheck, ScopeFile, ScopePeriod, ScopeUnit, UnitNode } from '../core/catalog/index.ts';
 export type { Catalog, QuizInput, QuizProblem, QuizRef, QuizResolved, QuizRow, ScopeCheck, ScopeFile, ScopePeriod, ScopeUnit, TermView, UnitProblem, UnitView } from '../core/catalog/index.ts';
 export type { DuplicateId, DuplicateTarget } from '../core/study/index.ts';
@@ -827,7 +827,7 @@ export function createState(options: StateOptions): State {
     if (!chosen || !usable) return null;
     const period = scopePeriod(chosen.file);
     if (period.kind !== 'ok' || day < scopeDay(period.start) || day > scopeDay(period.end)) return null;
-    const decks = [...deckMap].filter(([, deck]) => deckInScope(chosen.file, deck)).flatMap(([path]) => {
+    const decks = decksInScope(chosen.file, [...deckMap]).flatMap(path => {
       const text = tracker.text(path);
       return text === undefined ? [] : [{ path, text }];
     }).sort((a, b) => a.path < b.path ? -1 : 1);

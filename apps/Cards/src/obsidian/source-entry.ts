@@ -1,7 +1,7 @@
 import type { EditorView } from '@codemirror/view';
 import { guessSource } from '../core/catalog/index.ts';
 import type { CatalogUnit } from '../core/catalog/index.ts';
-import { NEEDS_NEWER, canEditSource, editSource, fieldFixes, fixField, fixQuestion, parseDeck } from '../core/deck/index.ts';
+import { NEEDS_NEWER, canEditSource, codeKey, editSource, fieldFixes, fixField, fixQuestion, isTopicKey, parseDeck } from '../core/deck/index.ts';
 import type { Deck, FieldFix, SourceEditAction, TargetLayout } from '../core/deck/index.ts';
 import type { State } from '../state/index.ts';
 import { closeSourceForm, openAskPanel, openSourceForm } from './source-form.ts';
@@ -24,7 +24,8 @@ export interface SourceEntry {
 function catalogUnits(state: State | null, subject: string | null): CatalogUnit[] {
   if (!state || subject === null) return [];
   return state.catalog().terms.flatMap(term => term.subjects.filter(each => each.subject === subject).flatMap(each => each.units.flatMap(unit => {
-    if (unit.code === null) return [];
+    // 主題不能寫在別篇的出處（syntax.md §12-10）：要用裡面的知識點，寫「沿用」或連結。
+    if (unit.code === null || isTopicKey(codeKey(unit.code))) return [];
     const name = unit.name.startsWith(unit.code) ? unit.name.slice(unit.code.length).trim() : unit.name;
     return [{ term: term.term, code: unit.code, name }];
   })));

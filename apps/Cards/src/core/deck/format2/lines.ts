@@ -6,6 +6,12 @@ import { withoutUnseen } from '../visible.ts';
 /** 字詞的一份進度：開頭詞與鍵後面的短碼（§12-3，**凍結**：只能增加，不改名、不改意思、不重複使用）。 */
 export const PARTS = { 拼字: 'spell', 過去式: 'past', 過去分詞: 'pp', 複數: 'plural', 比較級: 'comp', 最高級: 'super', 字形: 'form', 讀音: 'sound', 字義: 'mean' } as const;
 export type PartWord = keyof typeof PARTS;
+const PART_NAMES = new Map<string, string>([...Object.entries(PARTS).map(([word, code]) => ['.' + code, word] as const), ['.read', '認字'], ['.1', '上句'], ['.2', '下句']]);
+/** 鍵是一筆裡的哪一份（畫面上分得出同一筆的好幾列）：`.spell` 是「拼字」，比較組是那個選項；整筆只有一份的是 null。 */
+export function partName(key: string): string | null {
+  const at = key.search(/[.:]/);
+  return at < 0 ? null : key[at] === ':' ? key.slice(at + 1) : PART_NAMES.get(key.slice(at)) ?? null;
+}
 
 const NOTES = ['為什麼', '什麼時候不適用', '怎麼分辨', '怎麼記', '例句', '動詞變化', '記憶錨點'] as const;
 const QUESTIONS = [...Object.keys(PARTS) as PartWord[], '打字', '排序', '全詩', '接句'] as const;

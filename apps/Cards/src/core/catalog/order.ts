@@ -1,4 +1,4 @@
-import { codeKey, termKey, termRank } from '../deck/index.ts';
+import { codeKey, isTopicKey, termKey, termRank } from '../deck/index.ts';
 
 // 學期與編號的順序（D-142 原則 2）：目錄與範圍的字都照這一份排。
 
@@ -20,8 +20,8 @@ function natural(a: string, b: string): number {
   }
   return left.length - right.length || compareText(a, b);
 }
-/** 同一學期同一科裡：數字編號 → 英文編號 → 其他（§9-2）。 */
-const codeKind = (code: string): number => /^[0-9]+(?:-[0-9]+)*$/.test(code) ? 0 : /^[A-Za-z]+[0-9]+$/.test(code) ? 1 : 2;
+/** 同一學期同一科裡：數字編號 → 英文編號 → 其他（§9-2）→ 沒有課本的主題（§12-10）。 */
+const codeKind = (code: string): number => /^[0-9]+(?:-[0-9]+)*$/.test(code) ? 0 : /^[A-Za-z]+[0-9]+$/.test(code) ? 1 : isTopicKey(code) ? 3 : 2;
 /** 認得的學期照順序，其他文字排在認得的後面，彼此比原字串。 */
 export function compareTerm(a: string, b: string): number {
   const x = termRank(termKey(a)), y = termRank(termKey(b));
