@@ -1,4 +1,4 @@
-import { nextLesson } from '../core/ai/index.ts';
+import { nextLesson, nextWordList, readPasted } from '../core/ai/index.ts';
 import type { CardForm, KnownPoint, LessonAsk, LessonDone, LessonInput, LessonReplies, LessonRules, LessonStep, PromptSubject, SentFile } from '../core/ai/index.ts';
 import { directRequest, evidenceOf, failureLog, materialProblem, providerName, providerProblem, sendDirect, sentFiles } from '../core/connect/index.ts';
 import type { DirectFailure, DirectProgress, Material } from '../core/connect/index.ts';
@@ -11,8 +11,8 @@ import type { AiCards, DirectDeps, Outcome } from './ai-cards.ts';
 
 /** 每一步的時間、用量與費用（美元，照牌價估計）：4-B 比新舊兩版要用。 */
 export interface LessonUse { step: LessonStep; model: string; ms: number; input: number | null; output: number | null; reasoning: number | null; cost: number | null }
-/** 做到一半的一課，存在這台裝置。known 是開始那一刻的，同樣的回覆才會算出同樣的下一步。教材的內容不存。 */
-export interface LessonRun { v: 1; form: CardForm; subject: PromptSubject; known: KnownPoint[]; files: SentFile[]; replies: LessonReplies; uses: LessonUse[] }
+/** 做到一半的一課，存在這台裝置。pasted 是貼上單字的那一種（tasks/paste-words.md）的原文與學過的字；known 是開始那一刻的，同樣的回覆才會算出同樣的下一步。教材的內容不存。 */
+export interface LessonRun { v: 1; form: CardForm; subject: PromptSubject; known: KnownPoint[]; files: SentFile[]; pasted?: { text: string; learned: string[] }; replies: LessonReplies; uses: LessonUse[] }
 export interface LessonDeps {
   cards: () => AiCards | null;
   direct: DirectDeps;
@@ -60,13 +60,13 @@ export function createLesson(deps: LessonDeps) {
   return {
     load,
     drop(): void { deps.store.save(null); },
-    /** 開始一課：記下學過的，還沒送。 */
-    begin(form: CardForm, subject: PromptSubject, materials: readonly Material[]): LessonRun | { error: string } {
-      const state = deps.state(), problem = materialProblem(materials);
+    /** 開始一課：記下學過的，還沒送。pasted 是家長貼上的單字，有給就不用教材。 */
+    begin(form: CardForm, subject: PromptSubject, materials: readonly Material[], pasted?: string): LessonRun | { error: string } {
+      const state = deps.state(), problem = pasted === undefined ? materialProblem(materials) : readPasted(pasted).words.length ? null : '先貼上單字，一行一個。';
       if (!state || state.writeBlock(true) !== null || state.unread().length > 0 || !state.aiSettled()) return { error: '卡組還沒讀完，等一下再按' };
       if (!form.unit.trim()) return { error: '先填單元。' };
       if (problem) return { error: problem };
-      const run: LessonRun = { v: 1, form, subject, known: state.aiKnown(form, subject), files: sentFiles(materials), replies: {}, uses: [] };
+      const run: LessonRun = { v: 1, form, subject, known: state.aiKnown(form, subject), files: sentFiles(materials), ...pasted === undefined ? {} : { pasted: { text: pasted, learned: [...state.aiWords(subject.subject ?? '', form.term)] } }, replies: {}, uses: [] };
       deps.store.save(run);
       return run;
     },
@@ -79,7 +79,7 @@ export function createLesson(deps: LessonDeps) {
         for (;;) {
           const run = load(), state = deps.state();
           if (!run || !state) return { kind: 'stop', message: '沒有做到一半的一課', step: null };
-          const next = nextLesson(inputOf(run, state), run.replies);
+          const input = inputOf(run, state), next = run.pasted ? nextWordList({ ...input, pasted: run.pasted.text, learned: run.pasted.learned }, run.replies) : nextLesson(input, run.replies);
           if (next.kind === 'done') return { kind: 'done', run, done: next };
           if (next.kind === 'unread') {
             // 拿掉那一份回覆，再按一次就重送那一步。

@@ -1,5 +1,6 @@
 import { Modal } from 'obsidian';
 import type { App } from 'obsidian';
+import { readPasted, topicUnit } from '../core/ai/index.ts';
 import type { CardForm } from '../core/ai/index.ts';
 import type { Material } from '../core/connect/index.ts';
 import type { State } from '../state/index.ts';
@@ -10,7 +11,7 @@ import { createLesson, STEP_NAMES } from './lesson.ts';
 import type { LessonRun, LessonUse } from './lesson.ts';
 import type { LiveModels } from './live-models.ts';
 
-// 用新規則製一課英文卡的視窗（tasks/english-cards-v2.md PR 5）：只有開發版有。填單元、選教材、按「開始」就從頭做到存成草稿；中途停下或關掉，再開從那一步接著做。
+// 用新規則製一課英文卡的視窗（tasks/english-cards-v2.md PR 5）：只有開發版有。填單元、選教材（或貼上一串單字，tasks/paste-words.md），按「開始」就從頭做到存成草稿；中途停下或關掉，再開從那一步接著做。
 
 /** tools/build.mjs 的 define：四份新規則的 JSON；正式建置是空字串。 */
 declare const LESSON_RULES: string;
@@ -21,8 +22,19 @@ export interface LessonHost { app: App; ai: AiCards | null; state: State | null;
 
 const useLine = (use: LessonUse): string => `✓ ${STEP_NAMES[use.step]}：${use.model}，${String(Math.round(use.ms / 1000))} 秒，寫 ${String(use.output ?? '?')} token，${use.cost === null ? '不知道多少錢' : `約 US$${use.cost.toFixed(3)}`}`;
 
+/** 貼上的讀成什麼：開始之前看得到，免得少了幾個字才發現。 */
+function pastedLine(text: string): string {
+  const { words, repeated, unread } = readPasted(text);
+  return [`${String(words.length)} 個字`, ...repeated.length ? [`重複的只做一次：${repeated.join('、')}`] : [], ...unread.length ? [`沒有英文，不做：${unread.join('、')}`] : []].join('；');
+}
+
 class LessonModal extends Modal {
   private readonly materials: Material[] = [];
+  /** 貼上單字的那一種；填到一半出錯重畫時留著。 */
+  private pasting = false;
+  private pasted = '';
+  private name = '';
+  private term = '國二上';
   private stopView: () => void = () => {};
   private readonly host: LessonHost;
   private readonly lesson: ReturnType<typeof createLesson>;
@@ -51,24 +63,45 @@ class LessonModal extends Modal {
     const row = (label: string): HTMLElement => { form.createDiv({ text: label }); return form.createDiv(); };
     let begin: () => LessonRun | { error: string };
     if (run) {
-      row('做到一半').setText(`${run.form.term}英文 ${run.form.unit}；教材 ${run.files.map(({ name }) => name).join('、')}`);
+      row('做到一半').setText(`${run.form.term}英文 ${run.form.unit}；${run.pasted ? pastedLine(run.pasted.text) : `教材 ${run.files.map(({ name }) => name).join('、')}`}`);
       begin = () => run;
     } else {
+      const from = row('從哪裡做').createEl('select');
+      for (const [value, text] of [['material', '一課的教材'], ['paste', '貼上單字']]) from.createEl('option', { text, value });
+      from.value = this.pasting ? 'paste' : 'material';
+      from.addEventListener('change', () => { this.pasting = from.value === 'paste'; this.draw(); });
       const term = row('年級學期').createEl('select');
       for (const each of TERMS) term.createEl('option', { text: each, value: each });
-      term.value = '國二上';
-      const unit = row('單元').createEl('input', { type: 'text' });
-      const pick = row('點選填空').createEl('input', { type: 'checkbox' });
-      pick.checked = true;
-      begin = () => {
-        const subject = this.host.ai?.subjects.find(({ key }) => key === 'english');
-        if (!subject) return { error: '這台裝置的製卡沒有打開' };
-        const lesson: CardForm = { subject: 'english', term: term.value, unit: unit.value.trim(), purpose: '準備段考', supplement: false, pick: pick.checked, adjust: '', material: '' };
-        return this.lesson.begin(lesson, subject, this.materials);
-      };
+      term.value = this.term;
+      term.addEventListener('change', () => { this.term = term.value; });
+      const subject = this.host.ai?.subjects.find(({ key }) => key === 'english');
+      const base: CardForm = { subject: 'english', term: '', unit: '', purpose: '準備段考', supplement: false, adjust: '', material: '' };
+      if (this.pasting) {
+        const name = row('名稱').createEl('input', { type: 'text', placeholder: '例如「老師 12/30」' });
+        name.value = this.name;
+        name.addEventListener('input', () => { this.name = name.value; });
+        const box = row('單字').createEl('textarea', { cls: 'essence-cards-ai-paste', attr: { rows: '12', placeholder: '一行一個字，後面有沒有中文都可以' } });
+        const count = row('').createDiv({ cls: 'essence-cards-ai-pick-note' });
+        const show = (): void => { this.pasted = box.value; count.setText(pastedLine(box.value)); };
+        box.value = this.pasted;
+        box.addEventListener('input', show);
+        show();
+        begin = () => {
+          const unit = topicUnit(name.value);
+          if (!subject) return { error: '這台裝置的製卡沒有打開' };
+          return unit === null ? { error: '先填名稱。' } : this.lesson.begin({ ...base, term: term.value, unit, supplement: true }, subject, [], box.value);
+        };
+      } else {
+        const unit = row('單元').createEl('input', { type: 'text' });
+        const pick = row('點選填空').createEl('input', { type: 'checkbox' });
+        pick.checked = true;
+        begin = () => subject ? this.lesson.begin({ ...base, term: term.value, unit: unit.value.trim(), pick: pick.checked }, subject, this.materials) : { error: '這台裝置的製卡沒有打開' };
+      }
     }
-    const field = materialField(row('教材檔'), this.materials, '這一課的 PDF 或照片。', pdfPages, () => { field.draw(); });
-    field.draw();
+    if (run ? !run.pasted : !this.pasting) {
+      const field = materialField(row('教材檔'), this.materials, '這一課的 PDF 或照片。', pdfPages, () => { field.draw(); });
+      field.draw();
+    }
     for (const use of run?.uses ?? []) el.createEl('p', { text: useLine(use) });
     const buttons = el.createDiv({ cls: 'essence-cards-issue-buttons' });
     buttons.createEl('button', { text: run ? '接著做' : '開始', cls: 'mod-cta' }).addEventListener('click', () => {
