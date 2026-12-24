@@ -36,7 +36,7 @@ const part = (rule: EmbeddedRule): PromptPart => ({ name: rule.name, version: ru
 const embed = (name: string, version: string, text: string): EmbeddedRule => ({ name, version, text, sha256: sha256Hex(text) });
 
 /** 外掛來源的規則：工作樹的規則檔（凍結時另外確認這些檔沒有沒 commit 的修改）。 */
-function pluginRules(subject: RuleSubject, root = REPO_ROOT, files = subject.files, task: '製作' | '加深' = '製作'): EmbeddedRule[] {
+export function pluginRules(subject: RuleSubject, root = REPO_ROOT, files = subject.files, task: '製作' | '加深' = '製作'): EmbeddedRule[] {
   return files.map(file => embed(file.name, file.version, ruleText(readFileSync(join(root, file.path), 'utf8'), file, { task, pick: true })));
 }
 
