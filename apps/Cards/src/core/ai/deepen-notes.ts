@@ -70,15 +70,17 @@ interface Made { entry: Entry | null; label: string; lines: string[]; name: stri
 /** 一項與底下的，一行一項：接著寫的行併成一行，AI 自己寫的 ID 拿掉。 */
 const flat = ({ text, children = [] }: Note, depth = 0): string[] => [`${'    '.repeat(depth)}- ${text.replace(/\s*\n\s*/g, ' ').replace(TRAILING_ID, '')}`, ...children.flatMap(child => flat(child, depth + 1))];
 
-const same = (a: string, b: string): boolean => compareValue(a) === compareValue(b);
+/** 有一邊讀不成比對值的（名稱裡有沒關的符號），要一字不差才算。 */
+const same = (a: string, b: string): boolean => a === b || (compareValue(a) !== null && compareValue(a) === compareValue(b));
 /** 讀不到、不屬於哪一筆的行：當成一筆錯的，退回一次，還在就告訴家長。 */
-const unreadable = (lines: readonly string[]): Made[] => lines.length ? [{ entry: null, label: lines[0], lines: [], name: null, wrong: [`有 ${String(lines.length)} 行不在任何一筆底下，沒有用到；每一筆的第一行要從「- 」開始`] }] : [];
+const unreadable = (lines: readonly string[]): Made[] => lines.length ? [{ entry: null, label: lines[0], lines: [], name: null, wrong: [`有 ${String(lines.length)} 行不在任何一筆底下，沒有用到；每一筆的第一行照例子寫`] }] : [];
 /** 整段又包了一層程式碼區塊的拿掉。 */
 const unfenced = (segment: string): string => /^(`{3,}|~{3,})[^\n]*\n([^]*)\n\1$/.exec(segment.trim())?.[2] ?? segment;
 
-/** 第一行 `代號 名稱` 是哪一筆。代號和名稱對不上的，可能是抄錯代號：不猜。 */
+/** 第一行 `代號 名稱` 是哪一筆；連任務資料的狀況一起抄的拿掉。代號和名稱對不上的，可能是抄錯代號：不猜。 */
+const COPIED = new RegExp(`　(${[...new Set(Object.values(STATUS))].join('|')})$`);
 function entryFor(first: string, entries: readonly Entry[]): { entry: Entry | null; wrong: string[] } {
-  const plain = first.replace(TRAILING_ID, ''), id = TRAILING_ID.exec(first)?.[1], [head, ...rest] = plain.split(/\s+/), byId = entries.find(each => each.id === head.replace(/^\^/, ''));
+  const plain = first.replace(TRAILING_ID, '').replace(COPIED, ''), id = TRAILING_ID.exec(first)?.[1], [head, ...rest] = plain.split(/\s+/), byId = entries.find(each => each.id === head.replace(/^\^/, ''));
   const byName = entries.find(each => each.id === id && same(each.name, plain)) ?? entries.find(({ name }) => same(name, plain));
   const entry = byId && (!rest.length || same(byId.name, rest.join(' '))) ? byId : byName ?? byId ?? null;
   if (!entry) return { entry, wrong: ['任務資料沒有這一筆；第一行照抄那一筆的代號和名稱'] };
@@ -148,7 +150,7 @@ export function nextDeepenNotes(input: DeepenNotesInput, replies: LessonReplies)
   if (first === undefined || first === null) return ask(steps.make, 'make', [{ role: 'user', text: prompt }], false);
   const parts = segments(first);
   if (!parts.has(steps.segment)) return { kind: 'unread', step: steps.make, message: `回覆少了「${steps.segment}」那一段` };
-  const read = (segment: string): Made[] => { const own = content(unfenced(segment)); return !own ? [] : words ? readWordNotes(own, entries, known) : readNotes(own, entries, known); };
+  const read = (segment: string): Made[] => { const own = content(unfenced(segment)); return /^無?[。.]?$/.test(own) ? [] : words ? readWordNotes(own, entries, known) : readNotes(own, entries, known); };
   if (first.split('\n').filter(line => line.trim() === `<<<${steps.segment}>>>`).length > 1) return { kind: 'unread', step: steps.make, message: `回覆有兩段「${steps.segment}」` };
   let made = read(parts.get(steps.segment)!);
 

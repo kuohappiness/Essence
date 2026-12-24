@@ -74,6 +74,15 @@ void test('插入的拿掉和原來一字不差：換行、結尾、Tab、在中
   }
 });
 
+void test('筆記裡有「比較」的一筆：它前面的、它自己、兩筆一起，都加得進去', () => {
+  const group = (id: string, thing: string): string => `- 在裡面還是在上面 ${thing} ^${id}\n    - 比較：in;;on\n    - The ${thing} is ==in== the box.\n    - The ${thing} is ==on== the desk.\n\n`;
+  const text = NOTES.replace('自己寫的一句話。\n\n', `${group('eeeeee', 'cat')}${group('ffffff', 'pen')}`), more = ['- The milk is ==in== the fridge.', '- The lamp is ==on== the wall.'];
+  const keys = (deck: string): string[] => parseDeck(deck).targets.map(({ id }) => id!);
+  for (const additions of [[add(text, 'w8n3fd', WEAK)], [add(text, 'eeeeee', more)], [add(text, 'w8n3fd', WEAK), add(text, 'eeeeee', more), add(text, 'ffffff', more)]]) assert.deepEqual(keys(ready(text, additions)), keys(text));
+  // 選項真的變了還是擋。
+  assert.equal(addToNotes(text, [add(text, 'eeeeee', ['- 比較：in;;on;;at', ...more])]).kind, 'not');
+});
+
 void test('同一批再寫一次不會多寫；別的筆改過不影響', () => {
   const added = both(NOTES), once = ready(NOTES, added);
   assert.deepEqual(addToNotes(once, added), { kind: 'done' });

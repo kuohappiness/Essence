@@ -80,10 +80,10 @@ export function addToNotes(text: string, additions: readonly Addition[]): AddRes
   return { kind: 'not', why: 'verify', ids: (bad.length ? bad : waiting).map(({ addition }) => addition.id) };
 }
 
-/** 行號不算：插入之後，後面的每一行都會往下移。 */
-const same = (a: unknown, b: unknown): boolean => { const plain = (value: unknown): string => JSON.stringify(value, (key, each: unknown) => key === 'line' || key === 'targetLine' ? undefined : each); return plain(a) === plain(b); };
+/** 行號不算：插入之後，後面的每一行都會往下移。比較組的 key 最後也有一個（format2/faces.ts：`選項@行號`）。 */
+const same = (a: unknown, b: unknown): boolean => { const plain = (value: unknown): string => JSON.stringify(value, (name, each: unknown) => name === 'line' || name === 'targetLine' ? undefined : name === 'key' && typeof each === 'string' ? each.replace(/@\d+$/, '') : each); return plain(a) === plain(b); };
 /** 哪一組選項：題型換了、選項換了，原來的題目就變成另一種。 */
-const kindOf = ({ kind, variants }: Target): unknown => [kind?.id, kind?.id === 'group' ? kind.group.key : kind?.id === 'single' ? kind.single.key : kind?.id === 'polyphone' ? kind.polyphone.optionKeys : null, variants?.length];
+const kindOf = ({ kind, variants }: Target): unknown => ({ id: kind?.id, key: kind?.id === 'group' ? kind.group.key : kind?.id === 'single' ? kind.single.key : kind?.id === 'polyphone' ? kind.polyphone.optionKeys : null, variants: variants?.length });
 
 /** 沒動到的每一筆原文與讀出來的都相同；動到的那幾筆，原來的每一份進度都還在、題目在前面照舊，而且真的多了題目、沒有新的錯誤。 */
 function verified(before: string, after: string, additions: readonly Addition[]): boolean {

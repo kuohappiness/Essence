@@ -206,6 +206,13 @@ void test('代號抄成別筆的：退回，還是對不上就不加；只寫名
     assert.deepEqual(done.additions.map(({ id }) => id), ['my-topic'], `${first}：${done.notices.join('；')}`);
   }
 
+  // 名稱讀不成比對值的兩筆，不會當成同名。
+  const odd = NOTES.replace('## 以後再做', '- 註解 %%給家長%% 的名稱 ^r3r3r3\n    - 甲？ :: 乙\n\n## 以後再做');
+  const stray = play(setup(odd, PATH, {}, '多一點'), { why: '<<<加深>>>\n- She has ==gone== home.\n    - 丙？ :: 丁\n<<<備註>>>\n無', counter: null, 'why-again': '<<<沒有要改的>>>' });
+  assert.deepEqual([stray.done.additions, stray.done.notices.length], [[], 1]);
+  // 連狀況一起抄的照樣認得，不用退回。
+  assert.deepEqual(play(setup(), { why: GOOD.replace('一段還是一點\n', '一段還是一點　常錯\n'), counter: FINE }).done.additions.map(({ id }) => id), ['w8n3fd', 'c4h7mz']);
+
   const word = (line: string): string => `<<<單字>>>\n${line}\n例句：My flight is late. 我的班機誤點了。\n拼字：Our ==flight== leaves at ten.\n<<<備註>>>\n無`;
   const words = setup(WORD_NOTES, WORDS_PATH, { 'b7k4mc.read': 'stable', 'b7k4mc.spell': 'weak' });
   for (const id of ['dddddd', 'b7k4mc']) {
@@ -229,6 +236,7 @@ void test('讀不到的不會當成「沒有要加的」', () => {
   assert.deepEqual(done.additions.map(({ id }) => id), ['c4h7mz']);
   assert.match(done.notices.join('\n'), /行不在任何一筆底下，沒有用到/);
   assert.match(play(setup(), { why: reply('我看完了，都很好。'), 'why-again': null }).done.notices.join('\n'), /有 1 行不在任何一筆底下/);
+  assert.deepEqual(play(setup(), { why: reply('無。') }).done.notices, []);
   assert.deepEqual(nextDeepenNotes(setup(), { why: reply('無') + '\n' + GOOD }), { kind: 'unread', step: 'why', message: '回覆有兩段「加深」' });
 });
 
