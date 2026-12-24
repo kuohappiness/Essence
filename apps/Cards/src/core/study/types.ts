@@ -97,6 +97,11 @@ export interface History {
    * 指到的作答的 lt，照原文；停到哪裡問 keys.ts 的 stoppedBy。停掉的不排程、不出題、不寫作答；這不是「狀態：暫停」，換成讀得懂的版本就恢復。
    */
   held: string[];
+  /**
+   * 分開記過的那幾筆的 ID，照字串排序、不重複（syntax.md §12-3〈以前分開記、現在讀成一份的，先停〉）：沒被取消的作答，加上讀不懂的行，
+   * lt 有後面那一段的（`u4a2tr.spell`、`x9k2mq:測`），記前面那一段。現在的鍵是裸的 ID 時不出題、不寫作答，問 keys.ts 的 stoppedBy。
+   */
+  split: string[];
   /** 有一行讀不懂、又辨認不出它影響哪些目標（§5-2 的三個條件）：整份紀錄不完整，全部學習目標都停。 */
   incomplete: boolean;
 }
@@ -176,7 +181,16 @@ export interface QueueItem {
 }
 
 /** planToday 時記下的單一學習目標；只給 nextCard、progress 用。 */
-export interface Slot {
+/** 這一份以前的作答裡，選題目要看的兩樣。 */
+export interface Past {
+  /** 以前答對過（good、easy）。 */
+  correct: boolean;
+  /** 以前每個題目指紋的出題歷史。 */
+  seen: Shown;
+}
+
+/** 今天的份裡的一份；correct、seen 只算今天以前的。 */
+export interface Slot extends Past {
   target: Target;
   /** 配對的另一個方向的 ID。 */
   pair: string | null;
@@ -184,10 +198,6 @@ export interface Slot {
   memory: Memory | null;
   retention: number;
   inExam: boolean;
-  /** 今天以前答對過（good、easy）。 */
-  correct: boolean;
-  /** 今天以前每個題目指紋的出題歷史。 */
-  seen: Shown;
 }
 
 export interface Today {

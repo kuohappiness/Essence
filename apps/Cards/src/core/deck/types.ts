@@ -33,6 +33,8 @@ export interface DeckProps {
    * 1 以外的讀不讀，由 needsNewer（need.ts）判斷。
    */
   format: 1 | 2 | false;
+  /** 屬性「新卡」寫了 `自己背`（syntax.md §12-1，格式 2 才讀）。 */
+  selfPaced?: true;
   /** 屬性寫法有問題（`單元: 3`、沒加引號的 `材料: [[…]]`，§9-2）：目錄與存檔的提示共用，不默默變成沒有。 */
   issues: PropertyIssue[];
 }
@@ -50,9 +52,13 @@ export interface Point {
   name: string;
   implicit: boolean;
   fields: Fields;
-  /** 這一筆沒有寫法的錯誤。 */
+  /** 整筆沒有標錯誤；格式 2 單獨一題寫錯不算（那一題不在 faces 裡，問題在 Deck.problems）。 */
   ok: boolean;
-  /** 底下每一題的指紋，照筆記的順序：改動前後認出是同一筆。 */
+  /** 不補 ID（syntax.md §12-2）：看得出是少縮了一層，補了會變成新的一筆。其他標錯誤的照補。 */
+  noId?: true;
+  /** 還沒有 ID，而且最上層直接是題目，或名稱的開頭是表上的詞（§12-2）：可能是少縮了一層，要看紀錄才知道，由 state 的 tracker 判斷。 */
+  loose?: true;
+  /** 底下每一題的指紋，照筆記的順序，寫錯的也算：改動前後認出是同一筆。 */
   prints: readonly string[];
   /** 展開的進度，一份一個目標；沒有題目、只占用 ID 的是空的。 */
   faces: readonly Target[];
@@ -84,6 +90,13 @@ export interface Target {
   word?: { exact: string; base: string; group?: readonly string[] };
   /** 卡型（題型模組任務說明 §1-2）：一個目標最多一種；一般問答、填空、英翻中、中翻英沒有。 */
   kind?: Kind;
+  /** 格式 2 才有：同一筆有好幾份進度時的先後，照題目在筆記上第一次出現的順序。line 都是那一筆的行，平手時比它。 */
+  order?: number;
+  /**
+   * 格式 2 才有：這一份混了好幾種題型（或好幾組選項）時，一種一個，各自只帶自己那幾題（tasks/format-2-reader.md §3）。
+   * 出卡前用 variantOf（core/study）選一個；這時 kind 沒有值，prompts 是全部的題目。
+   */
+  variants?: readonly Target[];
 }
 /**
  * 卡型（題型模組任務說明 §1-1、§1-2）：孩子看到的那一種卡。認法在 kinds/，一種一個檔，先後在 question-types.ts。
@@ -187,8 +200,8 @@ export interface Problem {
  * Tab、全形空白各算一個字元；縮排的顯示寬度（Item.indent、contentColumn）是另一種單位，不能拿來切字串。
  */
 export interface Span { line: number; from: number; to: number }
-/** 資料欄位的名稱（syntax §2-4）。 */
-export type FieldName = '出處' | '類型' | '重要性' | '狀態' | '備註' | '錯題補強';
+/** 資料欄位的名稱（syntax §2-4）；份量只有格式 2 有（§12-4）。 */
+export type FieldName = '出處' | '類型' | '重要性' | '狀態' | '備註' | '錯題補強' | '份量';
 /**
  * 一個 `出處` 欄位（§3-3 第 1 點），照遞迴的順序；同一行用 `｜` 寫了兩個算兩個。line 是欄位那一項的第一行；
  * name、colon 各帶自己的行號（出處從接續行開始、名稱後面換行才打冒號時就在接續行）；value 是冒號後面同一行的值，那一行沒有字是 null。
@@ -217,7 +230,10 @@ export type ProblemCode =
   // order-alt-all-right 是排錯的排法剩不到兩種。AI 的草稿兩個都算錯誤（§6）。
   | 'order-alt-invalid' | 'order-alt-all-right'
   // 單選的選項行（tasks/matching-single-choice.md §3）：hint，有選項行但認不成單選、或選項寫錯、放錯位置；照原本的題型出。AI 的草稿算錯誤（§6）。
-  | 'options-invalid';
+  | 'options-invalid'
+  // 格式 2（syntax.md §12）：question-invalid 是 error，那一題不出；entry-invalid 是 error，整筆不出；row-ignored 是 error，那一行不採用、題目照出；
+  // row-note 是 hint，題目照出；entry-note 是 hint，那一項是一般筆記、不是知識點。
+  | 'question-invalid' | 'entry-invalid' | 'row-ignored' | 'row-note' | 'entry-note';
 export interface AssignOptions {
   taken: ReadonlySet<string>;
   random?: () => number;

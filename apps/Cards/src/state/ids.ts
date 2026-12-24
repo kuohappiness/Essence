@@ -1,10 +1,10 @@
 import { assignIds, blockIds, newId, occupiedIds, parseDeck, setTargetId } from '../core/deck/index.ts';
 import type { Deck, Point, ProblemCode } from '../core/deck/index.ts';
-import { findDuplicateIds } from '../core/study/index.ts';
-import type { DuplicateId, DuplicateTarget } from '../core/study/index.ts';
+import { findDuplicateIds, pointOf } from '../core/study/index.ts';
+import type { DuplicateId, DuplicateTarget, History } from '../core/study/index.ts';
 import { canRead } from '../core/version/index.ts';
 
-export type IdIssueKind = 'lost' | 'changed' | 'ambiguous' | 'duplicate';
+export type IdIssueKind = 'lost' | 'changed' | 'ambiguous' | 'duplicate' | 'split';
 /**
  * 待處理的問題。state 用物件身分認出是哪一個問題（技術債 A12）：畫面不能複製這個物件，要把拿到的同一個物件交回 resolve。
  * 內容沒變的重讀原地更新行號、保留同一個物件；內容改過就換一個新物件，舊的不能再寫回（D-134）。duplicate 綁定顯示時的那一行：
@@ -16,9 +16,9 @@ export interface IdIssue {
   line: number;
   /** 目標名稱，給家長看。 */
   name: string;
-  /** lost：原本的 ID 不見了；changed：換成一個沒見過的 ID；ambiguous：那一行有兩個 ID；duplicate：別的目標也用這個 ID（D-157）。 */
+  /** lost：原本的 ID 不見了；changed：換成一個沒見過的 ID；ambiguous：那一行有兩個 ID；duplicate：別的目標也用這個 ID（D-157）；split：以前分開記、現在讀成一份（syntax.md §12-3）。 */
   kind: IdIssueKind;
-  /** 能確定的原本 ID；null 時只能當成新的。duplicate 一定是 null。 */
+  /** 能確定的原本 ID；null 時只能當成新的。duplicate、split 一定是 null。 */
   restore: string | null;
   /** 只有 duplicate 才有：同一個 ID 的其他目標，照路徑、行號排。 */
   others?: readonly DuplicateTarget[];
@@ -29,12 +29,13 @@ export interface IdIssue {
  * reason 是那個問題給家長看的原因（解析時寫的那一句）。
  */
 export interface Malformed { line: number; at: number; name: string; code: ProblemCode; reason: string }
+const NESTED = '少縮了一層？要拆出來自成一筆，就在上面寫一行名稱';
 /**
  * 這一版寫法有問題的目標：解析時的 error（目標的 ok 是 false），不含 ambiguous-id（它已經是待處理的問題，小視窗會列）；
- * 同一個目標只列一次，原因用它第一個問題（problems 照行號排好）。
+ * 同一個目標只列一次，原因用它第一個問題（problems 照行號排好）。nested 是看紀錄才知道少縮了一層的。
  */
-function malformedOf(deck: Deck): Malformed[] {
-  const found = new Map<number, Malformed>();
+function malformedOf(deck: Deck, nested: readonly Point[]): Malformed[] {
+  const found = new Map<number, Malformed>(nested.map(point => [point.line, { line: point.line, at: point.line, name: point.name, code: 'entry-invalid', reason: NESTED }]));
   for (const problem of deck.problems) {
     if (problem.level !== 'error' || problem.code === 'ambiguous-id' || problem.targetLine === null || found.has(problem.targetLine)) continue;
     const point = deck.points.find(each => each.line === problem.targetLine);
@@ -60,7 +61,7 @@ interface Pending {
  */
 interface Held { deck: Deck | undefined; present: Set<string>; glimpsed: Set<string> }
 
-/** 用了重複 ID 的目標的問題（D-157）；key 是那個目標這一版的全部內容，含行號、名稱、題目指紋與 ID，一變就換新的問題物件。 */
+/** 用了重複 ID（D-157）、以前分開記的目標的問題：每次都照目前的內容與紀錄重算；key 是那個目標這一版的全部內容，含行號、名稱、題目指紋與 ID，一變就換新的問題物件。 */
 interface Conflicted { issue: IdIssue; key: string }
 
 /** 寫入的預期變更（tasks/state-writes.md §4 第 2 點）：這個 ID 在名稱是 name 的目標的行尾。 */
@@ -74,7 +75,7 @@ export interface Prepared { text: string; expect: Expected[]; fresh: readonly st
 
 /**
  * 核對讀取（§4 第 3 點）：預期的變更都在這份文字裡（每個 ID 都在某個目標的行尾，而且那個目標的名稱和預期相同；要改的狀態還是那個狀態）時，回傳這次新配的 ID 裡
- * 在這份文字中寫法沒有問題（ok）的目標數；不成立是 null。數照核對採用的這份文字算，不照準備時的：寫進磁碟之前家長又改了答案也一樣
+ * 在這份文字中寫法沒有問題（ok）、會出題（「以後再做」底下沒有題目的不會）的目標數；不成立是 null。數照核對採用的這份文字算，不照準備時的：寫進磁碟之前家長又改了答案也一樣
  * （技術債 D1：寫錯的不算加入複習；Codex L2 的 F1）。有比較卡時也要看標記（tasks/question-type-seam.md §3）：消失、比 need 低、寫壞、
  * 這台讀不懂都不成立；相同或更高、這台讀得懂的算成立。
  */
@@ -83,13 +84,15 @@ export function confirmed(text: string, prepared: Prepared, version: string | nu
   if (prepared.status !== undefined && props.status !== prepared.status) return null;
   if (prepared.need !== null && !(typeof props.need === 'string' && canRead(props.need, version) && canRead(prepared.need, props.need))) return null;
   if (!prepared.expect.every(({ id, name }) => points.some(point => point.id === id && point.name === name))) return null;
-  return prepared.fresh.filter(id => points.some(point => point.id === id && point.ok)).length;
+  return prepared.fresh.filter(id => points.some(point => point.id === id && point.ok && point.faces.length > 0)).length;
 }
 
 export interface IdTrackerOptions {
   random?: () => number;
   /** 原始紀錄每一行出現過的 lt 屬於哪一筆的 ID（包括被取消的作答）。 */
   logIds: () => ReadonlySet<string>;
+  /** 目前的紀錄；內容一變就是另一個物件。 */
+  history: () => Pick<History, 'reviews' | 'split'>;
   /** 有卡組或紀錄讀不到（占用資訊不完整）：這時找到的問題是暫定的。 */
   partial: () => boolean;
   /** 這份卡組這一版讀得懂；需要新版的不參與重複 ID 的判斷（D-157）。 */
@@ -123,6 +126,10 @@ export function createIdTracker(options: IdTrackerOptions) {
   let duplicateIds = new Set<string>();
   let stale = false;
   const conflicted = new Map<string, Conflicted[]>();
+  /** 少縮了一層的（§12-2）：最上層的一項沒有 ID，它的題目以前在同一篇的別一筆底下答過。 */
+  let nested = new Map<string, Point[]>();
+  /** 上面這幾樣是照哪一份紀錄算的：別台的紀錄晚到、取消作答之後，不等卡組變就要重算。 */
+  let counted: ReturnType<IdTrackerOptions['history']> | null = null;
   /** 這一批刪掉的卡組：「這一批之前」的目標還要算它們，只留到接著的那次 observe，不記跨批的歷史（Codex 第四次審查的 R3）。 */
   let forgotten: Deck[] = [];
 
@@ -196,30 +203,62 @@ export function createIdTracker(options: IdTrackerOptions) {
     const after = readablePoints(new Map([...versions, ...entries.map(({ path, deck }) => [path, deck] as const)]).values());
     for (const entry of batch) if (entry.deck.unread) hold(entry); else observeOne(entry, detect, after, before);
     if (entries.length) stale = true;
-    if (stale) refreshDuplicates();
+    if (stale) refresh();
   }
-  function refreshDuplicates(): void {
+  /** 照目前的卡組與紀錄重算重複的 ID、以前分開記的、少縮了一層的。 */
+  function refresh(): void {
     stale = false;
-    duplicates = findDuplicateIds([...versions].filter(([, deck]) => options.readable(deck)).map(([path, deck]) => ({ path, deck })));
+    counted = options.history();
+    const readable = [...versions].filter(([, deck]) => options.readable(deck)).map(([path, deck]) => ({ path, deck }));
+    duplicates = findDuplicateIds(readable);
     duplicateIds = new Set(duplicates.map(each => each.id));
     const next = new Map<string, Conflicted[]>();
     let kept = 0;
-    for (const { targets } of duplicates) for (const target of targets) {
-      const key = JSON.stringify(versions.get(target.path)?.points.find(t => t.line === target.line));
-      const others = targets.filter(other => other !== target);
-      const old = conflicted.get(target.path)?.find(each => each.key === key);
+    const add = (path: string, point: Pick<Point, 'line' | 'name'>, issue: Pick<IdIssue, 'kind' | 'others'>): void => {
+      const key = JSON.stringify(versions.get(path)?.points.find(t => t.line === point.line));
+      const old = conflicted.get(path)?.find(each => each.key === key && each.issue.kind === issue.kind);
       if (old) {
         kept++;
-        if (JSON.stringify(old.issue.others) !== JSON.stringify(others)) { old.issue.others = others; revision++; }
+        if (JSON.stringify(old.issue.others) !== JSON.stringify(issue.others)) { old.issue.others = issue.others; revision++; }
       } else revision++;
-      const item = old ?? { issue: { path: target.path, line: target.line, name: target.name, kind: 'duplicate' as const, restore: null, others }, key };
-      next.set(target.path, [...next.get(target.path) ?? [], item]);
+      const item = old ?? { issue: { path, line: point.line, name: point.name, restore: null, ...issue }, key };
+      next.set(path, [...next.get(path) ?? [], item]);
+    };
+    for (const { targets } of duplicates) for (const target of targets) add(target.path, target, { kind: 'duplicate', others: targets.filter(other => other !== target) });
+    // 以前分開記、現在的鍵是裸的 ID（§12-3）。ID 重複的先處理重複。
+    const split = new Set(counted.split);
+    if (split.size) for (const { path, deck } of readable) for (const point of deck.points) {
+      if (point.id !== null && split.has(point.id) && !duplicateIds.has(point.id) && point.faces.some(face => face.id === point.id)) add(path, point, { kind: 'split' });
     }
     // 有舊的問題沒留下來：那個目標不再衝突，或內容改了（上面已經換新物件）。
     if ([...conflicted.values()].reduce((sum, items) => sum + items.length, 0) !== kept) revision++;
     conflicted.clear();
     for (const [path, items] of next) conflicted.set(path, items);
+    const lost = nestedIn(readable, counted);
+    const linesOf = (found: ReadonlyMap<string, readonly Point[]>): string => JSON.stringify([...found].map(([path, points]) => [path, points.map(point => point.line)]));
+    if (linesOf(lost) !== linesOf(nested)) revision++;
+    nested = lost;
   }
+  function nestedIn(decks: readonly { path: string; deck: Deck }[], history: ReturnType<IdTrackerOptions['history']>): Map<string, Point[]> {
+    const found = new Map<string, Point[]>();
+    const suspects = decks.filter(({ deck }) => deck.points.some(point => point.loose));
+    if (!suspects.length) return found;
+    /** 這個題目指紋在哪幾筆底下答過。 */
+    const answered = new Map<string, Set<string>>();
+    for (const entry of history.reviews) for (const print of [entry.v, ...entry.also ?? []]) {
+      if (print === null) continue;
+      const ids = answered.get(print);
+      if (ids) ids.add(pointOf(entry.lt)); else answered.set(print, new Set([pointOf(entry.lt)]));
+    }
+    for (const { path, deck } of suspects) {
+      const here = new Set(deck.points.map(point => point.id));
+      const lost = deck.points.filter(point => point.loose && point.prints.some(print => [...answered.get(print) ?? []].some(id => here.has(id))));
+      if (lost.length) found.set(path, lost);
+    }
+    return found;
+  }
+  /** 紀錄變了就先重算：每一個問結果的入口都要先叫它。 */
+  const upToDate = (): void => { if (options.history() !== counted) refresh(); };
   interface Observed { path: string; text: string; deck: Deck; last: Held; now: Set<string> }
   /** 讀不出格式的一版：只更新占用與現在的文字。 */
   function hold({ path, text, deck, last, now }: Observed): void {
@@ -293,10 +332,15 @@ export function createIdTracker(options: IdTrackerOptions) {
   }
   const observeText = (path: string, text: string, detect: boolean): void => { observe([{ path, text, deck: parseDeck(text) }], detect); };
 
-  /** 待處理與用了重複 ID 的目標那幾行：不出題、不補、不移動（W5 §8-5、D-157）。 */
+  /**
+   * 待處理、用了重複 ID、少縮了一層的目標那幾行：不出題、不補、不移動（W5 §8-5、D-157、syntax.md §12-2）。
+   * 還有讀不到的紀錄時，可能少縮了一層的（loose）都先不補。以前分開記的（split）有 ID，題目由 study 的 stoppedBy 停，不在這裡。
+   */
   function lines(path: string): Set<number> {
+    upToDate();
     const skip = new Set((pending.get(path) ?? []).map(item => item.issue.line));
     for (const { targets } of duplicates) for (const target of targets) if (target.path === path) skip.add(target.line);
+    for (const point of options.partial() ? versions.get(path)?.points ?? [] : nested.get(path) ?? []) if (point.loose) skip.add(point.line);
     return skip;
   }
   function taken(): Set<string> {
@@ -364,7 +408,7 @@ export function createIdTracker(options: IdTrackerOptions) {
       const text = texts.get(path), deck = versions.get(path);
       const missing = text === undefined ? 0 : assignIds(text, { taken: new Set(), skip: lines(path) }).assigned.length;
       const issues = [...pending.get(path) ?? [], ...conflicted.get(path) ?? []].map(item => item.issue).sort((a, b) => a.line - b.line);
-      return { missing, issues, malformed: deck ? malformedOf(deck) : [] };
+      return { missing, issues, malformed: deck ? malformedOf(deck, nested.get(path) ?? []) : [] };
     },
     /**
      * 讀不到的卡組與紀錄都讀到了（state-load §3-2）：暫定的 changed 換成的 ID 現在出現在紀錄裡（那份紀錄讀不到時才被當成
@@ -398,13 +442,14 @@ export function createIdTracker(options: IdTrackerOptions) {
     },
     /**
      * 家長選了之後的準備：問題已不在、內容改過（問題物件已換新）、目標不在、或還原的 ID 已經在別處時回傳 null，問題保留。
-     * duplicate 只能選 new（restore 是 null，選還原一樣回傳 null）；這份文字裡這個 ID 已經不重複時，問題已不在。
+     * duplicate、split 只能選 new（restore 是 null，選還原一樣回傳 null）；這份文字裡這個 ID 已經不重複時，問題已不在。
      * 「拿掉這個目標的問題、被換掉的 ID 記成刻意拿掉、還原的 ID 記成見過」放在 record，採用時才做；在那之前問題還在，
      * 還原的 ID 照舊經由問題的 restore 留在 taken() 裡。
      */
     resolve(issue: IdIssue, choice: 'restore' | 'new', text: string): Prepared | null {
       const path = issue.path;
       if (texts.get(path) !== text) observeText(path, text, true);
+      upToDate();
       const item = [...pending.get(path) ?? [], ...conflicted.get(path) ?? []].find(each => each.issue === issue);
       if (!item) return null;
       const point = versions.get(path)?.points.find(t => t.line === issue.line);

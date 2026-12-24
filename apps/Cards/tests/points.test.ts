@@ -67,9 +67,9 @@ void test('讀不懂的紀錄行：有後面那一段的只停那一份，是整
   const decks = [entryOf('Essence Cards/a.md', ['aaaaaa', '.read', '.spell'], ['bbbbbb', ''])];
   assert.deepEqual(share(decks, ['aaaaaa.spell']), ['aaaaaa.read', 'bbbbbb']);
   assert.deepEqual(share(decks, ['aaaaaa']), ['bbbbbb']);
-  const stopped = stoppedBy({ held: ['aaaaaa.spell', 'bbbbbb'], incomplete: false });
+  const stopped = stoppedBy({ held: ['aaaaaa.spell', 'bbbbbb'], split: [], incomplete: false });
   assert.deepEqual(['aaaaaa', 'aaaaaa.read', 'aaaaaa.spell', 'bbbbbb', 'bbbbbb:on', 'cccccc'].map(stopped), [false, false, true, true, true, false]);
-  assert.equal(stoppedBy({ held: [], incomplete: true })('cccccc'), true);
+  assert.equal(stoppedBy({ held: [], split: [], incomplete: true })('cccccc'), true);
 });
 
 void test('紀錄裡出現過的（配新 ID 要避開的）記的是那一筆：讀得懂的、壞掉的、讀不懂的、取消行都一樣，一行一行加也相同', () => {

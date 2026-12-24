@@ -48,18 +48,25 @@ function splitOptions(body: string): string[] | null {
   return [...first.values()];
 }
 
-/** 選項行讀成選項（§2、§3 第 3 條）；讀不成時回傳原因。 */
-function readOptions(text: string): string[] | string {
-  const body = withoutComments(text.slice('選項：'.length)).replace(BLOCK_ID, '');
-  if (body.includes('%%')) return '選項行裡的 %% 註解沒有結尾';
-  const options = splitOptions(body);
-  if (!options) return '選項之間要用兩個分號（;;）隔開';
+/** 選項裡不能有的字（§3 第 3 條），兩種格式一樣（syntax.md §12-5）：有就回傳原因。格式 2 的比較組，選項的字是紀錄的鍵，更不能放進去。 */
+export function forbiddenOption(options: readonly string[]): string | null {
   if (options.some(option => FORBIDDEN.test(foldWidth(option)))) return '選項裡不能有連結、程式碼、公式、HTML、==、::、底線或｜';
   // 粗體的名稱（`**出處**：`）也算（L2 第一輪 R7）：比對鍵不分粗體，名稱的檢查也一樣。
   if (options.some(option => LABEL_START.test(stripEmphasis(foldWidth(option), 'bold').trim()))) return '選項不能以「出處：」「記憶錨點：」這類名稱加冒號開頭';
   // 頭尾的分號看比對鍵（tasks/matching-many.md §2，粗體包住的也算）：`A;;;B` 才只有一種切法，干擾項 `A;` 不會被答案的 ;; 吃掉。
   // 比對鍵中間連著的分號也不認（L2 第一輪 R2）：`A;**;**B` 的鍵是 `a;;b`，答案 `A;;B` 會被切成 A、B 兩個。
   if (options.some(option => /^;|;$|;;/.test(compareKey(option)))) return '選項的頭尾不能是分號，中間也不能有連著的分號';
+  return null;
+}
+
+/** 選項行讀成選項（§2、§3 第 3 條）；讀不成時回傳原因。 */
+function readOptions(text: string): string[] | string {
+  const body = withoutComments(text.slice('選項：'.length)).replace(BLOCK_ID, '');
+  if (body.includes('%%')) return '選項行裡的 %% 註解沒有結尾';
+  const options = splitOptions(body);
+  if (!options) return '選項之間要用兩個分號（;;）隔開';
+  const forbidden = forbiddenOption(options);
+  if (forbidden) return forbidden;
   if (options.length < 3) return '選項至少要 3 個';
   return options;
 }

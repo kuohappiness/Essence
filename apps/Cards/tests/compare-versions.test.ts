@@ -520,7 +520,7 @@ void test('回傳的型別不同也是接不上，不能靠真假值往下算：
     [state, gates, "blocked: () => ({ decks: gated.join(''), targets: history.held, all: history.incomplete })", /blocked\(\)\.decks.*型別不同/],
     [state, gates, "blocked: () => ({ decks: gated, targets: history.held.join(''), all: history.incomplete })", /blocked\(\)\.targets.*型別不同/],
     [state, 'unread: () => [...new Set([...unread, ...exam.unread, ...quiz.unread])].sort()', "unread: () => ''", /unread.*型別不同/],
-    [state, 'history: () => history,', "history: () => ({ ...history, reviews: '' }),", /reviews.*型別不同/],
+    [state, '\n    history: () => history,', "\n    history: () => ({ ...history, reviews: '' }),", /reviews.*型別不同/],
     [state, todayOf, "today: () => ({ ...fresh().today, share: '' }),", /share.*型別不同/],
     [state, todayOf, "today: () => ({ ...fresh().today, more: '' }),", /more.*型別不同/],
     [state, todayOf, 'today: () => ({ ...fresh().today, slots: {} }),', /slots.*型別不同/],

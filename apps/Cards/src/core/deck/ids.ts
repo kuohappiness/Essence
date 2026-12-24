@@ -8,7 +8,7 @@ import { parseDeck } from './parse.ts';
 export function setTargetId(text: string, line: number, id: string | null): string | null {
   if (id !== null && !/^[A-Za-z0-9-]+$/.test(id)) throw Error('學習目標 ID 只能有英數字與 -：' + id);
   const deck = parseDeck(text);
-  if (deck.props.format !== 1 || !deck.points.some(point => point.line === line && !point.implicit)) return null;
+  if (deck.props.format === false || !deck.points.some(point => point.line === line && !point.implicit)) return null;
   const lines = linesOf(text);
   const raw = lines[line].raw;
   const found = nameIds(raw);

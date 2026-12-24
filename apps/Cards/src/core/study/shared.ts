@@ -5,6 +5,9 @@ import type { DeckEntry, ReviewEntry, TodayInput } from './types.ts';
 
 export const compareText = (a: string, b: string): number => a < b ? -1 : a > b ? 1 : 0;
 
+/** 同一篇裡照筆記的先後：行，再來是同一筆裡第幾份（格式 2 同一行有好幾份進度）。 */
+export const compareNote = (a: Target, b: Target): number => a.line - b.line || (a.order ?? 0) - (b.order ?? 0);
+
 /** 這個目標現在用的保持率（tasks/exam-scope.md §5）：今天的份、全部卡與顏色都看這一個。考試範圍內、有考試期間才提高。 */
 export function retentionOf(input: Pick<TodayInput, 'exam' | 'settings'>, entry: DeckEntry, target: Target): number {
   const { exam, settings } = input;

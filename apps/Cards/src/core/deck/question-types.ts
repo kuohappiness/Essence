@@ -17,8 +17,10 @@ export { pickWord } from './kinds/group.ts';
 export { choiceProblems } from './kinds/polyphone.ts';
 export { comparedWith } from './kinds/group.ts';
 export { leadWordOf, mentions, pairWordOf, readTyping } from './kinds/typing.ts';
-export { ALT_LIKE, altMentions, markLowerHeads, movingTails, otherSentences, shownTails } from './kinds/order.ts';
-export { hasOptionSeparator } from './kinds/single.ts';
+export { ALT_LIKE, altMentions, markLowerHeads, movingTails, otherSentences, poemOf, sentenceOf, shownTails } from './kinds/order.ts';
+export { coupletLines } from './kinds/couplet.ts';
+export { countBlanks } from './kinds/shared.ts';
+export { forbiddenOption, hasOptionSeparator } from './kinds/single.ts';
 export type { OptionLine } from './kinds/single.ts';
 
 /** 題目階段讀出的卡型與提示（比較卡、多音字的診斷；一個目標只有一種）。 */

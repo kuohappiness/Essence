@@ -15,13 +15,16 @@ export function readOrder(target: Target, notes: readonly string[], english = fa
   const { name, prompts } = target;
   if (english && !/(^|\s)全詩\s*排序$/.test(name)) return null;
   if (target.implicit || target.direction !== null || endingOf(name) !== '排序') return null;
-  const prompt = prompts.length === 1 ? prompts[0] : null;
-  if (prompt?.kind !== 'cloze' || prompt.blanks.length < 2) return null;
+  const title = name.replace(/\s*排序$/, '').replace(/(^|\s)全詩$/, '').trim();
+  return prompts.length === 1 ? poemOf(title, prompts[0], notes) : null;
+}
+/** 一題全詩順序：兩格以上的填空，每一格有字；不是時是 null。格式 2 直接用（詩名是小標題，syntax.md §12-4）。 */
+export function poemOf(title: string, prompt: Prompt, notes: readonly string[]): PoemOrder | null {
+  if (prompt.kind !== 'cloze' || prompt.blanks.length < 2) return null;
   const { text, blanks } = prompt;
   const lines = blanks.map(blank => text.slice(blank.start + 2, blank.end - 2).trim());
   if (lines.some(line => !line)) return null;
   const tails = blanks.map((blank, i) => text.slice(blank.end, blanks.at(i + 1)?.start ?? text.length));
-  const title = name.replace(/\s*排序$/, '').replace(/(^|\s)全詩$/, '').trim();
   return { title, head: text.slice(0, blanks[0].start), lines, tails, notes };
 }
 
@@ -121,6 +124,10 @@ function sentenceLead(head: string): string {
 export function readSentence(target: Target, english: boolean): { sentence: SentenceOrder | null; problems: KindProblem[] } {
   const { name, prompts } = target;
   if (target.implicit || target.direction !== null || readGroup(name) || endingOf(name) !== '排序' || /(^|\s)全詩\s*排序$/.test(name) || !prompts.length) return { sentence: null, problems: [] };
+  return sentenceOf(name.replace(/\s*排序$/, '').trim(), prompts, english);
+}
+/** 這幾題讀成句子排序（§4-1）；有一題讀不成就是 null。格式 2 直接用（syntax.md §12-4）。 */
+export function sentenceOf(title: string, prompts: readonly Prompt[], english: boolean): { sentence: SentenceOrder | null; problems: KindProblem[] } {
   const cells: SentenceCells[] = [], problems: KindProblem[] = [];
   for (const prompt of prompts) {
     const each = sentenceCells(prompt, english);
@@ -130,7 +137,7 @@ export function readSentence(target: Target, english: boolean): { sentence: Sent
     problems.push(...read.problems);
     cells.push(read.others.length ? { ...each, others: read.others } : each);
   }
-  return { sentence: { title: name.replace(/\s*排序$/, '').trim(), ...(english ? {} : { lang: 'zh-Hant' as const }), prompts: cells }, problems };
+  return { sentence: { title, ...(english ? {} : { lang: 'zh-Hant' as const }), prompts: cells }, problems };
 }
 
 type KindProblem = PickReading['problems'][number];

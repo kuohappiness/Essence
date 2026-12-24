@@ -60,6 +60,9 @@ export const foldWidth = (text: string): string => text.replace(/[！-～]/g, ch
 /** 拿掉 `%%` 註解（渲染後看不見）。 */
 export const withoutComments = (text: string): string => text.replace(/%%[^]*?%%/g, '');
 
+/** 拿掉看不見的字元（零寬空白、方向記號、BOM…）：從網頁或聊天貼上時會帶進來，認開頭詞與欄位名稱時不算。紀錄的鍵有自己凍結的清單（format2/keys.ts）。 */
+export const withoutUnseen = (text: string): string => text.replace(/[\u00ad\u034f\u061c\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\ufe00-\ufe0f]/g, '');
+
 /** 連結換成顯示的字（有 `|` 時是後面的字，沒有時是頁名）；前面的 `!`（嵌入）跟著拿掉。 */
 const linkText = (_match: string, target: string, alias?: string): string => alias ?? target;
 

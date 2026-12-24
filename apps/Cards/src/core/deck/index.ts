@@ -1,4 +1,5 @@
-export { fieldStart, frontmatterLines, parseDeck, readProperties } from './parse.ts';
+export { frontmatterLines, parseDeck, readProperties } from './parse.ts';
+export { fieldStart } from './fields.ts';
 export { blanksIn, choiceProblems, movingTails, needsOf, otherSentences, pickWord, shownTails } from './question-types.ts';
 export { markNeed, needsNewer } from './need.ts';
 export { withoutTargets } from './points.ts';

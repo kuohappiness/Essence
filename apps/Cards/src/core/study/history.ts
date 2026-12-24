@@ -88,10 +88,9 @@ function looseLts(line: string): string[] {
 function undoLt(line: string): string | null {
   try { return ltOf(JSON.parse(line)); } catch { return null; }
 }
-/** 照字串排序、不重複地加上 lt 的那一筆；已經有了就回傳同一個陣列。 */
-function withSeen(seen: string[], lt: string | null): string[] {
-  if (lt === null) return seen;
-  const id = pointOf(lt);
+/** 照字串排序、不重複地加上 id；已經有了就回傳同一個陣列。 */
+function withId(seen: string[], id: string | null): string[] {
+  if (id === null) return seen;
   let low = 0, high = seen.length;
   while (low < high) {
     const middle = (low + high) >>> 1;
@@ -120,7 +119,7 @@ const UNPARSED = '無法解析紀錄或缺少有效的必要欄位';
  * 辨認不出影響範圍時整份不完整（incomplete）；行裡寬鬆找到的 lt 照樣收進 seen。
  */
 export function mergeHistory(sources: readonly { path: string; text: string }[], version: string | null = null): History {
-  const history: History = { reviews: [], changes: [], problems: [], cancelled: [], seen: [], held: [], incomplete: false };
+  const history: History = { reviews: [], changes: [], problems: [], cancelled: [], seen: [], held: [], split: [], incomplete: false };
   const seen = new Set<string>();
   const cancelled = new Set<string>();
   const seenReviews = new Map<string, ReviewEntry>();
@@ -221,7 +220,15 @@ export function mergeHistory(sources: readonly { path: string; text: string }[],
   history.cancelled = [...cancelled].sort();
   history.seen = [...seen].sort();
   history.held = [...held].sort();
+  history.split = splitIds([...history.reviews.map(entry => entry.lt), ...history.held]);
   return history;
+}
+
+/** 分開記過的那幾筆（History.split）：lt 有後面那一段的，記前面那一段。 */
+function splitIds(lts: readonly string[]): string[] {
+  const ids = new Set<string>();
+  for (const lt of lts) { const id = pointOf(lt); if (id !== lt) ids.add(id); }
+  return [...ids].sort();
 }
 
 /**
@@ -269,14 +276,17 @@ export function appendLine(history: History, line: string): History {
   const entry = parseLine(line);
   if (!entry) throw Error('不是合法的一行紀錄：' + line);
   // 被取消或重複而不加進去的作答、取消行多帶的 lt，也算出現過（和 mergeHistory 相同）。
-  const seen = withSeen(history.seen, entry.kind === 'undo' ? undoLt(line) : entry.lt);
+  const lt = entry.kind === 'undo' ? undoLt(line) : entry.lt;
+  const seen = withId(history.seen, lt === null ? null : pointOf(lt));
   const base = seen === history.seen ? history : { ...history, seen };
   if (entry.kind === 'undo') {
     // mergeHistory 也取消所有檔案裡 t 相同的作答，包括之後才加進來的（記在 cancelled）。
     const known = history.cancelled.includes(entry.undo);
     const reviews = history.reviews.filter(review => review.t !== entry.undo);
     if (known && reviews.length === history.reviews.length) return base;
-    return { ...base, reviews, cancelled: known ? history.cancelled : [...history.cancelled, entry.undo].sort() };
+    // 取消的可能是那一筆唯一一次分開記的作答：重算一次；沒有取消到分開記的就不用。
+    const split = history.reviews.some(review => review.t === entry.undo && pointOf(review.lt) !== review.lt) ? splitIds([...reviews.map(review => review.lt), ...history.held]) : history.split;
+    return { ...base, reviews, split, cancelled: known ? history.cancelled : [...history.cancelled, entry.undo].sort() };
   }
   if (entry.kind === 'change') {
     const key = changeKey(entry);
@@ -293,7 +303,7 @@ export function appendLine(history: History, line: string): History {
   }
   const reviews = [...history.reviews];
   reviews.splice(end, 0, entry);
-  return { ...base, reviews };
+  return { ...base, reviews, split: withId(history.split, pointOf(entry.lt) === entry.lt ? null : pointOf(entry.lt)) };
 }
 
 /** version 同 mergeHistory：這台的正式版號，不傳是版本不明。 */

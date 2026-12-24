@@ -1,12 +1,12 @@
-import type { Prompt } from '../deck/index.ts';
-import { cardGroupKey, cardOf, choiceCardOf, pickCardOf, singleCardKey, singleCardOf } from './compose.ts';
+import type { Prompt, Target } from '../deck/index.ts';
+import { cardGroupKey, cardOf, choiceCardOf, pickCardOf, rotation, singleCardKey, singleCardOf } from './compose.ts';
 import { dueAt, review } from './fsrs.ts';
 import { compareText, firstAtOrAfter } from './shared.ts';
 import { shownWith } from './shown.ts';
 import { dayOf, dayStart } from './time.ts';
 import { answeredAfter, apartOf, chooseSpaced, coupletKey, earlyPick, holdOrders, lastCard, partners, practiceNext, practiceProgress } from './practice.ts';
 import type { PickMate } from './compose.ts';
-import type { Card, Next, Pick, Progress, QueueItem, ReviewEntry, ScopeCount, Slot, SubjectRow, Today, TodayInput } from './types.ts';
+import type { Card, Next, Past, Pick, Progress, QueueItem, ReviewEntry, ScopeCount, Slot, SubjectRow, Today, TodayInput } from './types.ts';
 
 interface Answers {
   /** 今天的作答，不含錯題補強，依時間排。 */
@@ -45,7 +45,7 @@ function againAt(slot: Slot, entries: readonly ReviewEntry[]): number {
   return dueAt(memory, slot.retention);
 }
 
-export function choosePrompt(slot: Slot, entries: readonly ReviewEntry[]): Prompt {
+export function choosePrompt(slot: Past & { target: Target }, entries: readonly ReviewEntry[]): Prompt {
   const { prompts } = slot.target;
   const last = entries.at(-1);
   if (last && wrong(last)) {
@@ -62,6 +62,17 @@ export function choosePrompt(slot: Slot, entries: readonly ReviewEntry[]): Promp
     if (at < bestAt) { best = prompt; bestAt = at; }
   }
   return best;
+}
+
+/**
+ * 這一份混了好幾種題型（或好幾組選項）時出哪一種（格式 2，Target.variants）：每一種各挑一題它接下來會出的，出最久沒出過的那一題所在的那一種，
+ * 所以每一種都輪得到。只有一種的就是它自己。今天的份與全部卡的一輪開始時選一次，之後那一天、那一輪都用它；目錄、張數與記憶顏色看整份。
+ */
+export function variantOf(target: Target, { seen, correct }: Past): Target {
+  const { variants } = target;
+  if (!variants) return target;
+  const next = variants.map(each => each.kind?.id === 'single' ? rotation(each, seen)[0] : choosePrompt({ target: each, seen, correct }, []));
+  return variants[next.indexOf(rotation({ prompts: next }, seen)[0])];
 }
 
 /**
