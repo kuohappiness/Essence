@@ -74,6 +74,10 @@
 
 每次跑完看週額度：在 repo 根目錄用 `tools/codex.ts` 的 `usageFromRollout`、`usageLine` 讀 `~/.codex/sessions/` 裡檔名結尾是那個 session 的 `.jsonl`。
 
+## 新舊兩版英文製卡各做一課
+
+`lesson <測試資料夾> <new|old> <年級學期> "<單元>" <教材.pdf>`：`new` 走外掛的新流程，`old` 送外掛現在的英文提示，各自存進 `<測試資料夾>/<版本>/vault`。用訂閱、每一步存檔，中斷了跑同一個指令接著做；用量在 `<版本>/<課>/用量.json`，做好了寫 `結果.json`。兩版可以同時跑，同一版的兩課要照順序。選課、停損與怎樣算過照[任務說明](../../docs/tasks/english-compare.md)，開跑前先問使用者。
+
 ## 還沒做的
 
 - `materials`（把教材轉成頁面圖）不做：`claude` 與 Codex 都讀得了整份 PDF（2026-11-25 探針，任務說明 §5-1、§9）。CLI 改版後探針的 P3a 或 P6 不過，才照 §5-1 做。
