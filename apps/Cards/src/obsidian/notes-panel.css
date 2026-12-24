@@ -1,0 +1,19 @@
+/* 檢視卡組的側欄（tasks/english-cards-v2.md PR 6）：每一列是一整行寬的按鈕，名稱一行、題數與說明一行。 */
+.essence-cards-notes h5 { margin: var(--size-4-4) 0 var(--size-4-1); }
+.essence-cards-notes-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  height: auto;
+  padding: var(--size-4-1) var(--size-4-2);
+  border-left: 3px solid transparent;
+  background: none;
+  box-shadow: none;
+  text-align: left;
+  white-space: normal;
+}
+.essence-cards-notes-row small { color: var(--text-muted); }
+.essence-cards-notes-row.is-wrong { border-left-color: var(--text-error); }
+.essence-cards-notes-row.is-hint { border-left-color: var(--text-warning); }

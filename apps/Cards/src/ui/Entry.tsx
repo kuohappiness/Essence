@@ -336,10 +336,10 @@ function UnitRow(props: TreeProps & { unit: UnitView }): React.JSX.Element {
         </div>;
       })}
       {unit.problems.map(problem =><button key={problem.kind} type="button" className="ec-tr-problem" onClick={() => { openNote(problem.path, problem.line); }}>{problem.count} 個{PROBLEM[problem.kind]}</button>)}
-      {unit.targets.length > 0 && <ul className="ec-tr-ts">
-        {unit.targets.map(target => <li key={target.id} className="ec-tr-t">
-          <i className="ec-tr-dot" data-m={target.color} />
-          <span>{target.name}{target.from && <small className="ec-tr-from">來自{target.from}</small>}</span>
+      {unit.rows.length > 0 && <ul className="ec-tr-ts">
+        {unit.rows.map(row => <li key={row.key} className="ec-tr-t">
+          <i className="ec-tr-dot" data-m={row.color} />
+          <span>{row.name}{row.from && <small className="ec-tr-from">來自{row.from}</small>}</span>
         </li>)}
       </ul>}
       {rest.map(deck => {

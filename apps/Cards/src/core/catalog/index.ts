@@ -1,4 +1,4 @@
-import { brokenLines, codeKey, partName, sourceLinks, termKey, termRank } from '../deck/index.ts';
+import { brokenLines, codeKey, sourceLinks, termKey, termRank } from '../deck/index.ts';
 import type { Deck, SourceItem, Target } from '../deck/index.ts';
 import type { MemoryColor, WeakDeck } from '../study/index.ts';
 import { compareCode, compareTerm } from './order.ts';
@@ -109,8 +109,6 @@ const statusOf = (entries: readonly CatalogDeck[]): DeckStatus => {
   const statuses = entries.map(({ deck }) => deck.props.status);
   return statuses.includes('active') ? 'active' : statuses.includes('draft') ? 'draft' : 'paused';
 };
-/** 目錄上這一列的名稱：同一筆有好幾份進度時，後面寫是哪一份。 */
-const rowName = ({ id, name }: { id: string; name: string }): string => { const part = partName(id); return part === null ? name : `${name}（${part}）`; };
 const ownName = (code: string, name: string): string => (code + ' ' + name).trim();
 
 /**
@@ -172,7 +170,7 @@ export function buildIndex(decks: readonly CatalogDeck[], stopped: (id: string) 
       if (!usableTarget(target) || stopped(target.id)) continue;
       ids.push(target.id);
       owned.push({ entry, target, own, label });
-      add(own, { id: target.id, name: rowName(target), path: entry.path, line: target.line, from: null });
+      add(own, { id: target.id, name: target.name, path: entry.path, line: target.line, from: null });
     }
     deckIds.set(entry.path, ids);
   }
@@ -205,7 +203,7 @@ export function buildIndex(decks: readonly CatalogDeck[], stopped: (id: string) 
       if (link.kind !== 'unit') continue;
       const key = subject !== null ? unitKey(link.term, subject, link.unit) : null;
       if (key === own) continue;
-      if (key !== null && nodes.has(key)) add(key, { id: target.id, name: rowName(target), path: entry.path, line: target.line, from: label });
+      if (key !== null && nodes.has(key)) add(key, { id: target.id, name: target.name, path: entry.path, line: target.line, from: label });
       else if (!written.has(key ?? link.term + link.unit)) unresolved.push({ id: target.id, path: entry.path, term: link.term, subject, code: link.unit });
       written.add(key ?? link.term + link.unit);
     }
@@ -237,8 +235,12 @@ export function unitColor(colors: readonly MemoryColor[]): MemoryColor {
 }
 
 interface TargetView extends UnitTarget { color: MemoryColor }
+/** 目錄的一列：一筆知識點，分開記的幾份（認字、拼字、比較的每個字…）合成一個顏色（tasks/english-cards-v2.md PR 6）。 */
+interface PointRow { key: string; name: string; from: string | null; color: MemoryColor }
 export interface UnitView extends Omit<UnitNode, 'targets'> {
   targets: TargetView[];
+  /** 展開時列的，照 targets 的順序。 */
+  rows: PointRow[];
   /** 右邊的數字：單元的學習目標數；全部是草稿時 null（不顯示），全部暫停時 0。 */
   count: number | null;
   color: MemoryColor;
@@ -271,6 +273,21 @@ function latestTerm(terms: readonly string[], semester: string | null): string |
   return known.at(-1) ?? terms[0] ?? null;
 }
 
+/** 一筆的顏色：都沒背過是灰；有一份還沒背、到期或剛答錯是橙；全部很熟才是藍，不然是綠。 */
+function pointColor(colors: readonly MemoryColor[]): MemoryColor {
+  if (colors.every(color => color === colors[0])) return colors[0];
+  return colors.some(color => color === 'new' || color === 'near') ? 'near' : 'good';
+}
+/** 鍵的第一個 `.` 或 `:` 之前是哪一筆（syntax.md §12-3）。 */
+function rowsOf(targets: readonly TargetView[]): PointRow[] {
+  const points = new Map<string, TargetView[]>();
+  for (const target of targets) {
+    const key = target.id.split(/[.:]/, 1)[0], parts = points.get(key);
+    if (parts) parts.push(target); else points.set(key, [target]);
+  }
+  return [...points].map(([key, parts]) => ({ key, name: parts[0].name, from: parts[0].from, color: pointColor(parts.map(part => part.color)) }));
+}
+
 /** 畫面要的資料：索引加上每個目標現在的記憶顏色、今天的份裡還沒完成的目標、選定的範圍。畫面不自己算。 */
 export function paintCatalog(index: CatalogIndex, colors: ReadonlyMap<string, MemoryColor>, today: ReadonlySet<string>, scope: Pick<ScopeFile, 'lines'> | null = null, semester: string | null = null, weak: ReadonlyMap<string, WeakDeck> = new Map()): Catalog {
   const view = (unit: UnitNode): UnitView => {
@@ -278,7 +295,7 @@ export function paintCatalog(index: CatalogIndex, colors: ReadonlyMap<string, Me
     // 全部暫停：標「暫停」、數字 0；全部是草稿：不顯示數字（§3）。兩種都沒有可以練的目標。
     const targets = practiced(unit).map(target => ({ ...target, color: colors.get(target.id) ?? 'new' }));
     return {
-      ...unit, targets, color: unitColor(targets.map(target => target.color)),
+      ...unit, targets, rows: rowsOf(targets), color: unitColor(targets.map(target => target.color)),
       count: unit.status === 'draft' ? null : targets.length,
       today: targets.filter(target => today.has(target.id)).length,
       weak: studied.some(deck => deck.begun) ? studied.flatMap(deck => deck.ids) : [],
