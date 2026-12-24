@@ -1,5 +1,5 @@
-import { assignIds, blockIds, newId, parseDeck, setTargetId } from '../core/deck/index.ts';
-import type { Deck, ProblemCode, Target } from '../core/deck/index.ts';
+import { assignIds, blockIds, newId, occupiedIds, parseDeck, setTargetId } from '../core/deck/index.ts';
+import type { Deck, Point, ProblemCode } from '../core/deck/index.ts';
 import { findDuplicateIds } from '../core/study/index.ts';
 import type { DuplicateId, DuplicateTarget } from '../core/study/index.ts';
 import { canRead } from '../core/version/index.ts';
@@ -37,8 +37,8 @@ function malformedOf(deck: Deck): Malformed[] {
   const found = new Map<number, Malformed>();
   for (const problem of deck.problems) {
     if (problem.level !== 'error' || problem.code === 'ambiguous-id' || problem.targetLine === null || found.has(problem.targetLine)) continue;
-    const target = deck.targets.find(t => t.line === problem.targetLine);
-    if (target) found.set(target.line, { line: target.line, at: problem.line, name: target.name, code: problem.code, reason: problem.message });
+    const point = deck.points.find(each => each.line === problem.targetLine);
+    if (point) found.set(point.line, { line: point.line, at: problem.line, name: point.name, code: problem.code, reason: problem.message });
   }
   return [...found.values()].sort((a, b) => a.line - b.line);
 }
@@ -49,10 +49,16 @@ interface Pending {
   /** 在改動之間認出同一個目標用（W5 §8-5）：changed 的 ID、ambiguous 的候選、名稱與題目指紋。 */
   id: string | null;
   candidates: string[];
-  fingerprints: string[];
+  fingerprints: readonly string[];
   /** 有卡組或紀錄讀不到時找到的：占用資訊不完整，等都讀到了再由 confirm() 核對（state-load §3-2）。 */
   provisional: boolean;
 }
+
+/**
+ * 讀不出格式之前的那一版（L2 的 F1）：那一段時間看不出哪些行是目標，不能拿來比，也不能蓋掉上一份讀得出來的；讀得出來時和這一份比。
+ * glimpsed 是那段時間才第一次在這一篇看到的 ID：照樣占用，但恢復時還算沒見過，不然換掉的 ID 會被當成原本就有的。
+ */
+interface Held { deck: Deck | undefined; present: Set<string>; glimpsed: Set<string> }
 
 /** 用了重複 ID 的目標的問題（D-157）；key 是那個目標這一版的全部內容，含行號、名稱、題目指紋與 ID，一變就換新的問題物件。 */
 interface Conflicted { issue: IdIssue; key: string }
@@ -73,16 +79,16 @@ export interface Prepared { text: string; expect: Expected[]; fresh: readonly st
  * 這台讀不懂都不成立；相同或更高、這台讀得懂的算成立。
  */
 export function confirmed(text: string, prepared: Prepared, version: string | null): number | null {
-  const { targets, props } = parseDeck(text);
+  const { points, props } = parseDeck(text);
   if (prepared.status !== undefined && props.status !== prepared.status) return null;
   if (prepared.need !== null && !(typeof props.need === 'string' && canRead(props.need, version) && canRead(prepared.need, props.need))) return null;
-  if (!prepared.expect.every(({ id, name }) => targets.some(t => t.id === id && t.name === name))) return null;
-  return prepared.fresh.filter(id => targets.some(t => t.id === id && t.ok)).length;
+  if (!prepared.expect.every(({ id, name }) => points.some(point => point.id === id && point.name === name))) return null;
+  return prepared.fresh.filter(id => points.some(point => point.id === id && point.ok)).length;
 }
 
 export interface IdTrackerOptions {
   random?: () => number;
-  /** 原始紀錄每一行出現過的 lt（包括被取消的作答）。 */
+  /** 原始紀錄每一行出現過的 lt 屬於哪一筆的 ID（包括被取消的作答）。 */
   logIds: () => ReadonlySet<string>;
   /** 有卡組或紀錄讀不到（占用資訊不完整）：這時找到的問題是暫定的。 */
   partial: () => boolean;
@@ -104,6 +110,8 @@ export function createIdTracker(options: IdTrackerOptions) {
   /** 這一版還留在筆記裡的 ID：每一行行尾的區塊 ID，加上目標行中被認得的與 ambiguous 的候選。 */
   const present = new Map<string, Set<string>>();
   const pending = new Map<string, Pending[]>();
+  /** 現在讀不出格式的那幾篇；待處理的問題留在 pending 不動，恢復時再延續。 */
+  const held = new Map<string, Held>();
   /** 這次載入在任何卡組看過的 ID，以及自己配出的：不再配出，重新出現也不算沒見過。 */
   const seen = new Set<string>();
   /** 刻意拿掉的：removedInEditor 報的（restoredInEditor 報回來時取消），以及自己寫回時拿掉的。 */
@@ -118,10 +126,9 @@ export function createIdTracker(options: IdTrackerOptions) {
   /** 這一批刪掉的卡組：「這一批之前」的目標還要算它們，只留到接著的那次 observe，不記跨批的歷史（Codex 第四次審查的 R3）。 */
   let forgotten: Deck[] = [];
 
-  const targetIds = (deck: Deck): string[] => deck.targets.flatMap(t => [...(t.id ? [t.id] : []), ...(t.idCandidates ?? [])]);
   function presentOf(text: string, deck: Deck): Set<string> {
     const ids = blockIds(text);
-    for (const id of targetIds(deck)) ids.add(id);
+    for (const id of occupiedIds(deck)) ids.add(id);
     return ids;
   }
   function elsewhere(path: string): Set<string> {
@@ -132,41 +139,41 @@ export function createIdTracker(options: IdTrackerOptions) {
   /** 別篇的學習目標用著的 ID：還在別的目標上的 ID 不算刻意拿掉，否則那個目標之後弄丟 ID 會偵測不到（D-134、Codex 格式查核 F1）。 */
   function onOtherTargets(path: string): Set<string> {
     const ids = new Set<string>();
-    for (const [other, deck] of versions) if (other !== path) for (const id of targetIds(deck)) ids.add(id);
+    for (const [other, deck] of versions) if (other !== path) for (const id of occupiedIds(deck)) ids.add(id);
     return ids;
   }
-  const idless = (t: Target): boolean => t.id === null && !t.idCandidates;
-  const sharesPrompt = (t: Target, fingerprints: readonly string[]): boolean => t.prompts.some(p => fingerprints.includes(p.fingerprint));
-  const samePrompts = (t: Target, fingerprints: readonly string[]): boolean => t.prompts.map(p => p.fingerprint).sort().join() === [...fingerprints].sort().join();
+  const idless = (point: Point): boolean => point.id === null && !point.idCandidates;
+  const sharesPrompt = (point: Point, prints: readonly string[]): boolean => point.prints.some(print => prints.includes(print));
+  const samePrompts = (point: Point, prints: readonly string[]): boolean => [...point.prints].sort().join() === [...prints].sort().join();
   const sameSet = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every(id => b.includes(id));
-  function make(path: string, target: Target, kind: IdIssueKind, restore: string | null): Pending {
-    return { issue: { path, line: target.line, name: target.name, kind, restore: target.implicit ? null : restore },
-      id: target.id, candidates: target.idCandidates ?? [], fingerprints: target.prompts.map(p => p.fingerprint), provisional: options.partial() };
+  function make(path: string, point: Point, kind: IdIssueKind, restore: string | null): Pending {
+    return { issue: { path, line: point.line, name: point.name, kind, restore: point.implicit ? null : restore },
+      id: point.id, candidates: point.idCandidates ?? [], fingerprints: point.prints, provisional: options.partial() };
   }
   /** 這個問題有未知 ID：只有 changed 才有，ID 被拿掉之後就沒有了。 */
   const unknownId = (item: Pending): boolean => item.issue.kind === 'changed' && item.id !== null;
-  const holds = (item: Pending, t: Target): boolean => unknownId(item) && t.id === item.id;
+  const holds = (item: Pending, point: Point): boolean => unknownId(item) && point.id === item.id;
   /** 這個未知 ID 不只一個目標在用（這一批之後或之前，D-157）：ID 認不出是哪一個。 */
-  const idShared = (item: Pending, after: readonly Target[], before: readonly Target[]): boolean =>
+  const idShared = (item: Pending, after: readonly Point[], before: readonly Point[]): boolean =>
     after.filter(t => holds(item, t)).length > 1 || before.filter(t => holds(item, t)).length > 1;
-  const sameContent = (item: Pending, t: Target): boolean => t.name === item.issue.name && samePrompts(t, item.fingerprints);
+  const sameContent = (item: Pending, point: Point): boolean => point.name === item.issue.name && samePrompts(point, item.fingerprints);
   /**
    * 這一版裡哪個目標是同一個待處理的目標：同樣的未知 ID、同樣的候選、同樣的名稱，或至少一題相同；平手取行號最近的。
    * 這個未知 ID 共用時（shared），同名或幾題相同也認不出：只有名稱和題目都沒變的才算，還原的選項只跟著一樣的內容，不能交給另一個目標（D-134、Codex L2 的 F1、再審的 R1）。
    */
-  function match(item: Pending, targets: readonly Target[], shared: boolean, used: ReadonlySet<Target>): Target | null {
-    const sameId = (t: Target): boolean => holds(item, t);
-    let best: Target | null = null, bestScore = 0;
-    for (const target of targets) {
-      if (used.has(target)) continue;
-      if (target.id !== null && !sameId(target)) continue;
-      if (shared && !sameContent(item, target)) continue;
-      const score = sameId(target) ? 4
-        : target.idCandidates && item.candidates.length && sameSet(target.idCandidates, item.candidates) ? 3
-        : target.name === item.issue.name ? 2
-        : sharesPrompt(target, item.fingerprints) ? 1 : 0;
-      const closer = best && Math.abs(target.line - item.issue.line) < Math.abs(best.line - item.issue.line);
-      if (score > bestScore || (score === bestScore && score > 0 && closer)) { best = target; bestScore = score; }
+  function match(item: Pending, points: readonly Point[], shared: boolean, used: ReadonlySet<Point>): Point | null {
+    const sameId = (point: Point): boolean => holds(item, point);
+    let best: Point | null = null, bestScore = 0;
+    for (const point of points) {
+      if (used.has(point)) continue;
+      if (point.id !== null && !sameId(point)) continue;
+      if (shared && !sameContent(item, point)) continue;
+      const score = sameId(point) ? 4
+        : point.idCandidates && item.candidates.length && sameSet(point.idCandidates, item.candidates) ? 3
+        : point.name === item.issue.name ? 2
+        : sharesPrompt(point, item.fingerprints) ? 1 : 0;
+      const closer = best && Math.abs(point.line - item.issue.line) < Math.abs(best.line - item.issue.line);
+      if (score > bestScore || (score === bestScore && score > 0 && closer)) { best = point; bestScore = score; }
     }
     return best;
   }
@@ -177,14 +184,17 @@ export function createIdTracker(options: IdTrackerOptions) {
    * 跨檔搬移不因通知的先後被當成弄丟（Codex 審查第二部分的 F5）。
    */
   function observe(entries: readonly { path: string; text: string; deck: Deck }[], detect: boolean): void {
-    const batch = entries.map(entry => ({ ...entry, prev: versions.get(entry.path), prevPresent: present.get(entry.path) ?? new Set<string>(), now: presentOf(entry.text, entry.deck) }));
+    const batch = entries.map(entry => {
+      const last = held.get(entry.path) ?? { deck: versions.get(entry.path), present: present.get(entry.path) ?? new Set<string>(), glimpsed: new Set<string>() };
+      return { ...entry, last, now: presentOf(entry.text, entry.deck) };
+    });
     for (const entry of batch) present.set(entry.path, entry.now);
     // 這一批之前、之後各篇讀得懂的目標：ID 共用和重複 ID 看的範圍一樣，不分同篇別篇，也不因通知的先後而不同（Codex 第三次審查的 R2）。
-    const readableTargets = (decks: Iterable<Deck>): Target[] => [...decks].filter(deck => options.readable(deck)).flatMap(deck => deck.targets);
-    const before = readableTargets([...versions.values(), ...forgotten]);
+    const readablePoints = (decks: Iterable<Deck>): Point[] => [...decks].filter(deck => options.readable(deck)).flatMap(deck => deck.points);
+    const before = readablePoints([...new Map([...versions, ...batch.flatMap(({ path, last }) => last.deck ? [[path, last.deck] as const] : [])]).values(), ...forgotten]);
     forgotten = [];
-    const after = readableTargets(new Map([...versions, ...entries.map(({ path, deck }) => [path, deck] as const)]).values());
-    for (const entry of batch) observeOne(entry, detect, after, before);
+    const after = readablePoints(new Map([...versions, ...entries.map(({ path, deck }) => [path, deck] as const)]).values());
+    for (const entry of batch) if (entry.deck.unread) hold(entry); else observeOne(entry, detect, after, before);
     if (entries.length) stale = true;
     if (stale) refreshDuplicates();
   }
@@ -195,7 +205,7 @@ export function createIdTracker(options: IdTrackerOptions) {
     const next = new Map<string, Conflicted[]>();
     let kept = 0;
     for (const { targets } of duplicates) for (const target of targets) {
-      const key = JSON.stringify(versions.get(target.path)?.targets.find(t => t.line === target.line));
+      const key = JSON.stringify(versions.get(target.path)?.points.find(t => t.line === target.line));
       const others = targets.filter(other => other !== target);
       const old = conflicted.get(target.path)?.find(each => each.key === key);
       if (old) {
@@ -210,50 +220,58 @@ export function createIdTracker(options: IdTrackerOptions) {
     conflicted.clear();
     for (const [path, items] of next) conflicted.set(path, items);
   }
-  function observeOne({ path, text, deck, prev, prevPresent, now }: { path: string; text: string; deck: Deck; prev: Deck | undefined; prevPresent: Set<string>; now: Set<string> }, detect: boolean, after: readonly Target[], before: readonly Target[]): void {
+  interface Observed { path: string; text: string; deck: Deck; last: Held; now: Set<string> }
+  /** 讀不出格式的一版：只更新占用與現在的文字。 */
+  function hold({ path, text, deck, last, now }: Observed): void {
+    for (const id of now) if (!seen.has(id)) { seen.add(id); last.glimpsed.add(id); }
+    held.set(path, last);
+    versions.set(path, deck);
+    texts.set(path, text);
+  }
+  function observeOne({ path, text, deck, last: { deck: prev, present: prevPresent, glimpsed }, now }: Observed, detect: boolean, after: readonly Point[], before: readonly Point[]): void {
     const old = pending.get(path) ?? [];
     const oldLines = new Set(old.map(item => item.issue.line));
-    const used = new Set<Target>();
+    const used = new Set<Point>();
     const kept: Pending[] = [], unmatched: Pending[] = [];
     for (const item of old) {
-      const target = match(item, deck.targets, idShared(item, after, before), used);
-      if (!target) {
+      const point = match(item, deck.points, idShared(item, after, before), used);
+      if (!point) {
         // 用著這個 ID 的目標沒有變少：那個目標多半還在，只是認不出是哪一個，不算「改得認不出來」，不能當證據把還原的選項交給新出現的目標（Codex 再審的 R1）。
-        const left = deck.targets.filter(t => holds(item, t)).length;
-        if (left === 0 || left < (prev?.targets ?? []).filter(t => holds(item, t)).length) unmatched.push(item);
+        const left = deck.points.filter(t => holds(item, t)).length;
+        if (left === 0 || left < (prev?.points ?? []).filter(t => holds(item, t)).length) unmatched.push(item);
         continue;
       }
-      used.add(target);
-      const fingerprints = target.prompts.map(p => p.fingerprint);
-      const candidates = target.idCandidates ?? [];
+      used.add(point);
+      const fingerprints = point.prints;
+      const candidates = point.idCandidates ?? [];
       // 名稱、題目或候選改了：換一個新的問題物件，舊的（小視窗拿到的）就不能再用來寫回（D-134：寫回前重新確認內容沒變）。
-      const same = target.name === item.issue.name && target.id === item.id && sameSet(candidates, item.candidates) && samePrompts(target, item.fingerprints);
-      const issue = same ? Object.assign(item.issue, { line: target.line }) : { ...item.issue, line: target.line, name: target.name };
+      const same = point.name === item.issue.name && point.id === item.id && sameSet(candidates, item.candidates) && samePrompts(point, item.fingerprints);
+      const issue = same ? Object.assign(item.issue, { line: point.line }) : { ...item.issue, line: point.line, name: point.name };
       if (!same) revision++;
-      kept.push({ issue, id: target.id, candidates, fingerprints, provisional: item.provisional });
+      kept.push({ issue, id: point.id, candidates, fingerprints, provisional: item.provisional });
     }
     const fresh: Pending[] = [];
-    for (const target of deck.targets) {
-      if (used.has(target) || !target.idCandidates) continue;
-      used.add(target);
-      const back = prev ? target.idCandidates.filter(id => prevPresent.has(id)) : [];
-      fresh.push(make(path, target, 'ambiguous', back.length === 1 ? back[0] : null));
+    for (const point of deck.points) {
+      if (used.has(point) || !point.idCandidates) continue;
+      used.add(point);
+      const back = prev ? point.idCandidates.filter(id => prevPresent.has(id)) : [];
+      fresh.push(make(path, point, 'ambiguous', back.length === 1 ? back[0] : null));
     }
     if (detect && prev) {
       const others = elsewhere(path);
       const logs = options.logIds();
       // 不見的 ID：上一版的目標有、這一版整篇都沒有、別篇也沒有，也不是刻意拿掉的。
-      const missing = [...new Set(targetIds(prev))].filter(id => !now.has(id) && !others.has(id) && !removed.has(id));
+      const missing = [...new Set(occupiedIds(prev))].filter(id => !now.has(id) && !others.has(id) && !removed.has(id));
       // 上一版就在、同樣沒有 ID 的目標不算新出現（同名或至少一題相同，一對一）。
-      const pool = prev.targets.filter(t => idless(t) && !oldLines.has(t.line));
-      const appeared: [Target, IdIssueKind][] = [];
-      for (const target of deck.targets) {
-        if (used.has(target)) continue;
-        if (target.id === null) {
-          const same = pool.findIndex(t => t.name === target.name) >= 0 ? pool.findIndex(t => t.name === target.name) : pool.findIndex(t => sharesPrompt(target, t.prompts.map(p => p.fingerprint)));
+      const pool = prev.points.filter(t => idless(t) && !oldLines.has(t.line));
+      const appeared: [Point, IdIssueKind][] = [];
+      for (const point of deck.points) {
+        if (used.has(point)) continue;
+        if (point.id === null) {
+          const same = pool.findIndex(t => t.name === point.name) >= 0 ? pool.findIndex(t => t.name === point.name) : pool.findIndex(t => sharesPrompt(point, t.prints));
           if (same >= 0) pool.splice(same, 1);
-          else appeared.push([target, 'lost']);
-        } else if (!seen.has(target.id) && !others.has(target.id) && !logs.has(target.id)) appeared.push([target, 'changed']);
+          else appeared.push([point, 'lost']);
+        } else if ((!seen.has(point.id) || glimpsed.has(point.id)) && !others.has(point.id) && !logs.has(point.id)) appeared.push([point, 'changed']);
       }
       // 兩者都有才是問題；證據也包括這次認不出來的待處理問題（那個目標可能被改得認不出來）。
       const evidence = missing.length + unmatched.length;
@@ -262,12 +280,13 @@ export function createIdTracker(options: IdTrackerOptions) {
         // 這些都說不出新的目標和原本的目標有關（Codex 再審的 R1、第三次審查的 R2）。
         const single = evidence !== 1 || appeared.length !== 1 ? null
           : missing[0] ?? (unknownId(unmatched[0]) && !sameContent(unmatched[0], appeared[0][0]) ? null : unmatched[0].issue.restore);
-        for (const [target, kind] of appeared) fresh.push(make(path, target, kind, single));
+        for (const [point, kind] of appeared) fresh.push(make(path, point, kind, single));
       }
     }
     const next = [...kept, ...fresh].sort((a, b) => a.issue.line - b.issue.line);
     if (next.length !== old.length || unmatched.length || fresh.length) revision++;
     if (next.length) pending.set(path, next); else pending.delete(path);
+    held.delete(path);
     versions.set(path, deck);
     texts.set(path, text);
     for (const id of now) seen.add(id);
@@ -292,8 +311,8 @@ export function createIdTracker(options: IdTrackerOptions) {
     return { text: result.text, ids: result.assigned.map(({ id }) => id) };
   }
   /** 這些 ID 在寫回的文字（已解析的目標）裡所在目標的名稱。 */
-  function expected(targets: readonly Target[], ids: readonly string[]): Expected[] {
-    return ids.flatMap(id => targets.filter(t => t.id === id).map(t => ({ id, name: t.name })));
+  function expected(points: readonly Point[], ids: readonly string[]): Expected[] {
+    return ids.flatMap(id => points.filter(t => t.id === id).map(t => ({ id, name: t.name })));
   }
 
   return {
@@ -307,12 +326,12 @@ export function createIdTracker(options: IdTrackerOptions) {
       if (pending.delete(path)) revision++;
       const deck = versions.get(path);
       if (deck) forgotten.push(deck);
-      texts.delete(path); versions.delete(path); present.delete(path);
+      texts.delete(path); versions.delete(path); present.delete(path); held.delete(path);
       stale = true;
     },
     /** 改名：上一版與待處理的問題搬到新路徑，再照一般的重讀比對。 */
     move(from: string, to: string): void {
-      for (const map of [texts, versions, present, pending, conflicted] as Map<string, unknown>[]) {
+      for (const map of [texts, versions, present, held, pending, conflicted] as Map<string, unknown>[]) {
         if (map.has(from)) { map.set(to, map.get(from)); map.delete(from); }
       }
       for (const item of [...pending.get(to) ?? [], ...conflicted.get(to) ?? []]) item.issue.path = to;
@@ -375,7 +394,7 @@ export function createIdTracker(options: IdTrackerOptions) {
       if (texts.get(path) !== text) observeText(path, text, true);
       const next = reserve(text, lines(path));
       // 寫法有問題的目標照樣配 ID（之後改好就不用再存一次）；算不算加入複習，核對讀取時照採用的內容算（confirmed，技術債 D1）。
-      return { text: next.text, expect: expected(parseDeck(next.text).targets, next.ids), fresh: next.ids, record: null, need: null };
+      return { text: next.text, expect: expected(parseDeck(next.text).points, next.ids), fresh: next.ids, record: null, need: null };
     },
     /**
      * 家長選了之後的準備：問題已不在、內容改過（問題物件已換新）、目標不在、或還原的 ID 已經在別處時回傳 null，問題保留。
@@ -388,43 +407,43 @@ export function createIdTracker(options: IdTrackerOptions) {
       if (texts.get(path) !== text) observeText(path, text, true);
       const item = [...pending.get(path) ?? [], ...conflicted.get(path) ?? []].find(each => each.issue === issue);
       if (!item) return null;
-      const target = versions.get(path)?.targets.find(t => t.line === issue.line);
-      if (!target) return null;
-      const own = [...(target.id ? [target.id] : []), ...(target.idCandidates ?? [])];
+      const point = versions.get(path)?.points.find(t => t.line === issue.line);
+      if (!point) return null;
+      const own = [...(point.id ? [point.id] : []), ...(point.idCandidates ?? [])];
       const restore = choice === 'restore' ? item.issue.restore : null;
       let next: string | null, id: string | undefined;
       if (choice === 'restore') {
-        if (!restore || target.implicit) return null;
+        if (!restore || point.implicit) return null;
         // 寫回前重新確認：原本的 ID 現在不在任何卡組（這個目標自己那一行的候選不算）。
-        const bare = setTargetId(text, target.line, null);
+        const bare = setTargetId(text, point.line, null);
         if (bare === null || elsewhere(path).has(restore) || presentOf(bare, parseDeck(bare)).has(restore)) return null;
-        next = setTargetId(text, target.line, restore);
+        next = setTargetId(text, point.line, restore);
         id = restore;
       } else {
-        const bare = target.implicit ? text : setTargetId(text, target.line, null);
+        const bare = point.implicit ? text : setTargetId(text, point.line, null);
         if (bare === null) return null;
         // 這個目標還在待處理（採用時才拿掉），補的時候不跳過它；其他待處理的照常跳過。
         const skip = lines(path);
-        skip.delete(target.line);
+        skip.delete(point.line);
         const filled = reserve(bare, skip);
         next = filled.text;
         // 這個目標配到的那一個：同名、行號最近的新 ID（隱含目標補上 ID 時會多一行）。
-        const mine = expected(parseDeck(next).targets, filled.ids).filter(e => e.name === target.name);
-        const lineOf = (each: Expected) => parseDeck(next as string).targets.find(t => t.id === each.id)?.line ?? Infinity;
-        id = mine.sort((a, b) => Math.abs(lineOf(a) - target.line) - Math.abs(lineOf(b) - target.line))[0]?.id;
+        const mine = expected(parseDeck(next).points, filled.ids).filter(e => e.name === point.name);
+        const lineOf = (each: Expected) => parseDeck(next as string).points.find(t => t.id === each.id)?.line ?? Infinity;
+        id = mine.sort((a, b) => Math.abs(lineOf(a) - point.line) - Math.abs(lineOf(b) - point.line))[0]?.id;
       }
       if (next === null || id === undefined) return null;
       const output = next;
-      return { text: output, expect: [{ id, name: target.name }], fresh: [], record() {
+      return { text: output, expect: [{ id, name: point.name }], fresh: [], record() {
         // 這個目標的問題一起結束：選的是 duplicate 時，它的 changed 留著的話，重讀時會跟著舊 ID 移到另一個副本（Codex L2 的 F1）。
         const items = pending.get(path) ?? [];
-        const rest = items.filter(each => each.issue.line !== target.line);
+        const rest = items.filter(each => each.issue.line !== point.line);
         if (rest.length !== items.length) {
           revision++;
           if (rest.length) pending.set(path, rest); else pending.delete(path);
         }
         // 自己寫回時拿掉的 ID（被換掉的、當成新的拿掉的候選）不算弄丟；採用後還在別的目標上的除外（Codex 格式查核 F1）。
-        const inUse = new Set([...targetIds(parseDeck(output)), ...onOtherTargets(path)]);
+        const inUse = new Set([...occupiedIds(parseDeck(output)), ...onOtherTargets(path)]);
         for (const each of own) if (each !== restore && !inUse.has(each)) removed.add(each);
         if (restore) seen.add(restore);
       }, need: null };

@@ -9,7 +9,7 @@ import type { DirectDeps } from './ai-cards.ts';
 import { deckInScope, scopeDate, unitKey } from '../core/catalog/index.ts';
 import { blockIds, isDeckPath, newId } from '../core/deck/index.ts';
 import type { Deck } from '../core/deck/index.ts';
-import { dayOf, masteryOf, parseTime, retiredTo } from '../core/study/index.ts';
+import { dayOf, masteryOf, parseTime, retiredTo, stoppedBy } from '../core/study/index.ts';
 import type { Mastery } from '../core/study/index.ts';
 import type { EditorHandle, State } from '../state/index.ts';
 
@@ -151,7 +151,7 @@ export function createDeepen(deps: DeepenDeps) {
   function steadiness(state: State, ids: readonly string[], takers: ReadonlyMap<string, string>): Map<string, Mastery> {
     const history = state.history();
     const asked = ids.map(id => takers.get(id) ?? id);
-    const found = masteryOf(asked, history.reviews, id => history.incomplete || history.held.includes(id));
+    const found = masteryOf(asked, history.reviews, stoppedBy(history));
     return new Map(ids.map((id, i) => [id, found.get(asked[i]) ?? 'unstable']));
   }
 

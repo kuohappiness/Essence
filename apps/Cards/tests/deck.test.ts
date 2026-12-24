@@ -2,7 +2,7 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseDeck as parse, assignIds as assign, setDeckStatus as setStatus, setTargetId as setId, baseForm, blockIds, markNeed } from '../src/core/deck/index.ts';
-import type { AssignOptions, Prompt } from '../src/core/deck/index.ts';
+import type { AssignOptions, Point, Prompt, Target } from '../src/core/deck/index.ts';
 import { NEED_FORMS } from './helpers/need-forms.ts';
 import { inspectReply, planDraft, RULE_SUBJECTS } from '../src/core/ai/index.ts';
 import { COLON_CASES, NOT_COLONS, NOT_RENAMED, RENAME_CASES } from './helpers/field-fix-cases.ts';
@@ -33,7 +33,7 @@ const codes = (body: string) => deck(body).problems.map(p => p.code);
 
 void test('§2-2 自然完整例子：逐一核對屬性、目標、資料、題目與補充', () => {
   const parsed = parseDeck(examples[0]);
-  assert.deepEqual(parsed.props, { term: '國二上', subject: '自然', unit: { code: '2-2', name: '水溶液' }, materials: ['[[國二上自然 2-2 水溶液]]'], status: 'active', statusRead: 'valid', categories: [], isTranscript: false, need: null, issues: [] });
+  assert.deepEqual(parsed.props, { term: '國二上', subject: '自然', unit: { code: '2-2', name: '水溶液' }, materials: ['[[國二上自然 2-2 水溶液]]'], status: 'active', statusRead: 'valid', categories: [], isTranscript: false, need: null, format: 1, issues: [] });
   assert.deepEqual(parsed.problems, []);
   const expected = [
     ['k3m9x2', '能說出溶質與溶劑的意思', '1 溶液', ['p.43'], '定義', 'medium', ['[[國二上自然 第一次段考]]'], [
@@ -66,7 +66,7 @@ void test('§2-2 自然完整例子：逐一核對屬性、目標、資料、題
 
 void test('§2-2 英文完整例子：兩方向、typed、例句與記憶錨點', () => {
   const parsed = parseDeck(examples[1]);
-  assert.deepEqual(parsed.props, { term: '國二上', subject: '英文', unit: { code: 'L1', name: 'Back to School' }, materials: ['[[國二上英文 L1 Back to School]]'], status: 'active', statusRead: 'valid', categories: [], isTranscript: false, need: null, issues: [] });
+  assert.deepEqual(parsed.props, { term: '國二上', subject: '英文', unit: { code: 'L1', name: 'Back to School' }, materials: ['[[國二上英文 L1 Back to School]]'], status: 'active', statusRead: 'valid', categories: [], isTranscript: false, need: null, format: 1, issues: [] });
   assert.deepEqual(parsed.problems, []);
   const rows = [
     ['b4rw7k', 'borrow 英翻中', 'en-zh', 'borrow', 'borrow', 'v. 借入、向別人借', ['例句：Can I borrow your pen? 我可以借你的筆嗎？'], [], null],
@@ -204,7 +204,7 @@ void test('§3-1 沒給選項時結果和現在完全一樣，沒有 layout', ()
   const text = '- 目標 ^abc123\n    - Q :: A\n    - 出處：p.44、圖 2-14\n';
   assert.equal('layout' in parseDeck(text), false);
   const withLayout = parse(text, { layout: true });
-  assert.deepEqual([withLayout.props, withLayout.targets, withLayout.problems], Object.values(parseDeck(text)));
+  assert.deepEqual([withLayout.props, withLayout.points, withLayout.targets, withLayout.problems], Object.values(parseDeck(text)));
 });
 
 void test('§3-3 一欄出處：名稱、冒號、值、每一項與每一段的原文位置', () => {
@@ -1236,6 +1236,13 @@ after(() => {
     assert.equal(twice.text, once.text, context + '：第二次改字');
     assert.deepEqual(twice.assigned, [], context + '：第二次重新配 ID');
     assert.equal(after.targets.length, before.targets.length, context + '：目標數改變');
+    // 舊格式：一個目標一個知識點（tasks/format-2-reader.md §5 PR 1）。
+    for (const { points, targets } of [before, after]) {
+      const same = ({ id, idCandidates, line, name, implicit, ok, fields }: Target | Point) => ({ id, idCandidates, line, name, implicit, ok, fields });
+      assert.deepEqual(points.map(same), targets.map(same), context + '：知識點和目標不是一對一');
+      assert.deepEqual(points.map(point => [...point.faces]), targets.map(target => [target]), context + '：知識點底下不是那一個目標');
+      assert.deepEqual(points.map(point => point.prints), targets.map(target => target.prompts.map(prompt => prompt.fingerprint)), context + '：知識點的指紋');
+    }
     assert.deepEqual(fingerprints(once.text), fingerprints(text), context + '：題目指紋多重集合改變');
     // 標記（§3）：加得上就讀得到、第二次一字不改、題目不變；加不上是 null。
     const marked = markNeed(text, '99.0.0');

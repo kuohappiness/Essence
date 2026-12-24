@@ -1,5 +1,5 @@
 import type { Files } from '../core/files.ts';
-import { codeKey, isDeckPath, isOutside, parseDeck, setDeckStatus as setStatusLine } from '../core/deck/index.ts';
+import { codeKey, isDeckPath, isOutside, needsNewer, occupiedIds, parseDeck, setDeckStatus as setStatusLine, withoutTargets } from '../core/deck/index.ts';
 import type { Deck, Target } from '../core/deck/index.ts';
 import { buildIndex, deckInScope, editScope, SNAPSHOT_FOLDER, newScopeText, paintCatalog, parseScope, scopeCheck, scopeDate, scopeDay, scopePeriod, scopeUnitKeys, targetsInScope, unitInScope } from '../core/catalog/index.ts';
 import type { Catalog, CatalogIndex, QuizInput, QuizResolved, QuizRow, ScopeCheck, ScopeFile, ScopePeriod, ScopeUnit, UnitNode } from '../core/catalog/index.ts';
@@ -26,12 +26,12 @@ import { createSnapshots } from './snapshots.ts';
 import type { SnapshotPlan } from './snapshots.ts';
 import type { Observation } from './observe.ts';
 export type { IdIssue, IdIssueKind, Malformed } from './ids.ts';
-import { appendLine, BATCH, createLogWriter, dayOf, dayStart, formatTime, isLogPath, LOG_FOLDER, memoryColors, mergeHistory, nextCard, parseTime, planToday, progress, scopeCount, selfIds, selfLearned, selfLeft, selfRound, todayLeft, weakTargets } from '../core/study/index.ts';
+import { appendLine, BATCH, createLogWriter, dayOf, dayStart, formatTime, isLogPath, LOG_FOLDER, memoryColors, mergeHistory, nextCard, parseTime, planToday, pointOf, progress, scopeCount, selfIds, selfLearned, selfLeft, selfRound, stoppedBy, todayLeft, weakTargets } from '../core/study/index.ts';
 import type { DeckEntry, DuplicateId, ExamScope, History, NewEntry, Next, Pick, Progress, QueuedLine, ScopeCount, Settings, Today, TodayInput } from '../core/study/index.ts';
 import { DEFAULT_SETTINGS, semesterOn } from '../core/settings/index.ts';
 import type { SemesterPick, SettingsValue } from '../core/settings/index.ts';
 export type { SettingsValue } from '../core/settings/index.ts';
-import { canRead, releaseOf } from '../core/version/index.ts';
+import { releaseOf } from '../core/version/index.ts';
 import { lastVersions } from '../core/backup/index.ts';
 import type { VersionReport } from '../core/backup/index.ts';
 
@@ -411,8 +411,8 @@ export function createState(options: StateOptions): State {
   const files = refuseIncomplete(options.files);
   /** 這台的正式版號（syntax.md §0-1）；null 是版本不明。 */
   const version = options.build === undefined ? null : releaseOf(options.build);
-  /** 「需要版本」讀不懂（§2-1）：整篇不出題，Cards 也不寫它。 */
-  const needsUpdate = (deck: Deck): boolean => deck.props.need !== null && !canRead(deck.props.need, version);
+  /** 這一版讀不懂這一篇（§2-1、§12-1）：整篇不出題，Cards 也不寫它。 */
+  const needsUpdate = (deck: Deck): boolean => needsNewer(deck.props, version);
   const now = options.now ?? Date.now;
   const offsetOf = options.offset ?? (ms => -new Date(ms).getTimezoneOffset());
   let settings = options.settings ?? DEFAULT_SETTINGS;
@@ -573,17 +573,17 @@ export function createState(options: StateOptions): State {
   /** 這台現在看到的狀態與設定（tasks/record-gaps.md §1 的表）；無效的、不確定身分的不在裡面，上次的值不動。 */
   function observations(): Observation[] {
     const list: Observation[] = [];
-    // deckList 已經不含需要新版的卡組；裡面和需要新版的卡組同 ID 的目標由 permits 擋。
+    // deckList 已經不含需要新版的卡組；裡面和需要新版的卡組同 ID 的知識點由 permits 擋。
     for (const { path, deck } of deckList) {
-      const { props, targets } = deck;
-      if (!props.isTranscript && props.statusRead !== 'invalid' && (props.statusRead === 'valid' || targets.length)) {
+      const { props, points } = deck;
+      if (!props.isTranscript && props.statusRead !== 'invalid' && (props.statusRead === 'valid' || points.length)) {
         list.push({ entry: { set: 'status', deck: path, val: STATUS_TEXT[props.status] }, baseline: true });
       }
       const skip = tracker.lines(path);
-      for (const target of targets) {
-        if (target.id === null || skip.has(target.line) || target.fields.statusInvalid) continue;
-        const entry = { set: 'status', lt: target.id, val: target.fields.paused ? '暫停' : '啟用' } as const;
-        if (permits(entry)) list.push({ entry, baseline: target.fields.paused });
+      for (const point of points) {
+        if (point.id === null || skip.has(point.line) || point.fields.statusInvalid) continue;
+        const entry = { set: 'status', lt: point.id, val: point.fields.paused ? '暫停' : '啟用' } as const;
+        if (permits(entry)) list.push({ entry, baseline: point.fields.paused });
       }
     }
     // 設定還沒讀到時手上是預設值，不是使用者的設定：不比（tasks/settings-page.md §3）。
@@ -612,18 +612,24 @@ export function createState(options: StateOptions): State {
     const newer = new Set(all.filter(entry => needsUpdate(entry.deck)));
     deckList = all.filter(entry => !newer.has(entry));
     gated = [...newer].map(entry => entry.path);
-    gatedIds = new Set([...newer].flatMap(entry => entry.deck.targets.flatMap(t => [...(t.id ? [t.id] : []), ...(t.idCandidates ?? [])])));
+    gatedIds = new Set([...newer].flatMap(entry => occupiedIds(entry.deck)));
     // 讀得懂的卡組裡和需要新版的卡組同一個 ID 的目標也不出：舊版分不出那個 ID 現在屬於哪一篇、是什麼意思。
     planList = deckList.map(entry => {
       const skip = tracker.lines(entry.path);
-      const drop = (t: Target): boolean => skip.has(t.line) || (t.id !== null && gatedIds.has(t.id));
-      return entry.deck.targets.some(drop) ? { path: entry.path, deck: { ...entry.deck, targets: entry.deck.targets.filter(t => !drop(t)) }, whole: entry.deck.targets } : entry;
+      const drop = (t: Target): boolean => skip.has(t.line) || (t.id !== null && gatedIds.has(pointOf(t.id)));
+      return entry.deck.targets.some(drop) ? { path: entry.path, deck: withoutTargets(entry.deck, drop), whole: entry.deck.targets } : entry;
     });
   }
-  /** 這個目標的紀錄讀得懂：不是讀不懂的紀錄行停掉的、紀錄不是不完整、不在需要新版的卡組裡（§5-2、§2-1）。 */
-  const readableLog = (lt: string): boolean => !history.incomplete && !history.held.includes(lt) && !gatedIds.has(lt);
+  // 讀不懂的紀錄行停掉哪些：一個一個問的地方很多，照 history 物件的身分快取一個。
+  let stops: { of: History; stopped: (lt: string) => boolean } | null = null;
+  function stopped(lt: string): boolean {
+    if (stops?.of !== history) stops = { of: history, stopped: stoppedBy(history) };
+    return stops.stopped(lt);
+  }
+  /** 這個目標的紀錄讀得懂：不是讀不懂的紀錄行停掉的、紀錄不是不完整、那一筆不在需要新版的卡組裡（§5-2、§2-1）。 */
+  const readableLog = (lt: string): boolean => !stopped(lt) && !gatedIds.has(pointOf(lt));
   /** 能寫這個目標新的作答與狀態變更：上面的門檻，加上它的 ID 沒有重複（D-157）。 */
-  const answerable = (lt: string): boolean => readableLog(lt) && !tracker.isDuplicate(lt);
+  const answerable = (lt: string): boolean => readableLog(lt) && !tracker.isDuplicate(pointOf(lt));
   /**
    * answer 能不能寫這一行。分類和 encodeEntry 同一個順序（Codex L2 的 F2）：有 undo 就是取消，看它指到的每一筆作答的紀錄門檻（多帶的欄位
    * 不寫出、也不看；找不到那一筆照舊寫；不因 ID 重複擋：不能只因重複就禁止撤銷先前的誤記，D-157）；有 set 是變更，學習目標看 lt，卡組的狀態是從卡組的內容得出的，需要新版的卡組不寫（§2-1）；
@@ -688,7 +694,7 @@ export function createState(options: StateOptions): State {
   let indexed: { decks: DeckEntry[]; held: string; index: CatalogIndex } | null = null;
   function catalogIndex(): CatalogIndex {
     const held = history.incomplete ? '*' : history.held.join('\n');
-    if (indexed?.decks !== planList || indexed.held !== held) indexed = { decks: planList, held, index: buildIndex(planList, id => history.incomplete || history.held.includes(id)) };
+    if (indexed?.decks !== planList || indexed.held !== held) indexed = { decks: planList, held, index: buildIndex(planList, stoppedBy(history)) };
     return indexed.index;
   }
   /** 範圍換成 study 的 Pick：目標集合照現在的索引算，所以中途改暫停時總數跟著變。 */
@@ -1077,10 +1083,10 @@ export function createState(options: StateOptions): State {
   function locate(id: string): { path: string } | { why: string } {
     if (gatedIds.has(id)) return { why: EXISTING_WHY.newer };
     if (tracker.isDuplicate(id)) return { why: WHY.takenId(id) };
-    const found = deckList.flatMap(entry => entry.deck.targets.filter(t => t.id === id).map(target => ({ path: entry.path, target })));
+    const found = deckList.flatMap(entry => entry.deck.points.filter(point => point.id === id).map(point => ({ path: entry.path, point })));
     if (!found.length) return { why: EXISTING_WHY.noTarget };
     if (found.length > 1) return { why: WHY.takenId(id) };
-    return found[0].target.ok && !found[0].target.implicit ? { path: found[0].path } : { why: EXISTING_WHY.targetBroken };
+    return found[0].point.ok && !found[0].point.implicit ? { path: found[0].path } : { why: EXISTING_WHY.targetBroken };
   }
   /** 一次寫入的結果裡只能說「失敗」的那幾種，對一篇的每一項的原因；逾時記進 locked。 */
   function writeWhy(path: string, result: WriteResult, locked: string[]): string {
@@ -1316,13 +1322,13 @@ export function createState(options: StateOptions): State {
     },
     aiTarget(id) {
       if (!life.loaded || tracker.isDuplicate(id) || gatedIds.has(id)) return { kind: 'unusable' };
-      const found = deckList.flatMap(entry => entry.deck.targets.filter(t => t.id === id).map(t => ({ path: entry.path, target: t })));
+      const found = deckList.flatMap(entry => entry.deck.points.filter(point => point.id === id).map(point => ({ path: entry.path, point })));
       if (!found.length) return { kind: 'none' };
-      return found.length === 1 && found[0].target.ok ? { kind: 'one', path: found[0].path, name: found[0].target.name } : { kind: 'unusable' };
+      return found.length === 1 && found[0].point.ok ? { kind: 'one', path: found[0].path, name: found[0].point.name } : { kind: 'unusable' };
     },
     aiStopped(path) {
       const skip = life.loaded ? tracker.lines(path) : new Set<number>();
-      return target => skip.has(target.line) || tracker.isDuplicate(target.id) || gatedIds.has(target.id) || history.incomplete || history.held.includes(target.id);
+      return target => skip.has(target.line) || !answerable(target.id);
     },
     aiIds(count, avoid = [], cards = false) {
       return writes.blockedNow(cards) ?? tracker.allocate(count, avoid);

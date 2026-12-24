@@ -148,7 +148,7 @@ function saveTip(result: WriteResult, text: string, malformed: readonly Malforme
   if (result.kind === 'failed') return TIPS.failed;
   if (result.kind === 'blocked' && result.reason === 'needs-update') return TIPS.needsUpdate;
   const blocked = blockedTip(result);
-  if (blocked) return parseDeck(text).targets.some(target => !target.id) ? blocked : null;
+  if (blocked) return parseDeck(text).points.some(point => !point.id) ? blocked : null;
   return null;
 }
 

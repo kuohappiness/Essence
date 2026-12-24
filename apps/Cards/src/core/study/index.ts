@@ -8,6 +8,7 @@ export { BATCH, retiredTo, selfIds, selfLearned, selfLeft, selfRound, weakTarget
 export type { WeakDeck } from './self.ts';
 export type { SelfLeft } from './self.ts';
 export { findDuplicateIds } from './duplicates.ts';
+export { pointOf, stoppedBy } from './keys.ts';
 export { masteryOf, missCount, STABLE_DAYS, WEAK_MISSES } from './mastery.ts';
 export type { Mastery } from './mastery.ts';
 export type { DuplicateId, DuplicateTarget } from './duplicates.ts';

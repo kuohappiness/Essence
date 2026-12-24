@@ -1,11 +1,21 @@
 import { isMap, isScalar, parseDocument } from 'yaml';
 import { linesOf } from './markdown.ts';
 import { frontmatterLines, parseDeck } from './parse.ts';
-import type { Deck } from './types.ts';
+import type { Deck, DeckProps } from './types.ts';
+import { canRead, FORMAT2_NEEDS } from '../version/index.ts';
 
 // 卡組的 `需要版本`（tasks/question-type-seam.md §3、D-191）：第一個會寫它的功能是點選填空。讀的一方在 parse.ts 與 core/version。
 
 const KEY = '需要版本';
+
+/**
+ * 這一版（version，正式版號；null 是版本不明）讀不讀得懂這一篇：`需要版本` 比這一版新或讀不懂、`格式` 讀不懂，或這一版還沒有格式 2 的讀法
+ * （syntax.md §2-1、§12-1）。讀不懂的整篇不出題、不寫檔、不寫紀錄，裡面的 ID 照樣占用。每一處都問這裡，不自己比。
+ */
+export function needsNewer(props: DeckProps, version: string | null): boolean {
+  if (props.format === false || (props.format === 2 && !canRead(FORMAT2_NEEDS, version))) return true;
+  return props.need !== null && !canRead(props.need, version);
+}
 
 interface Frontmatter { start: number; close: number; body: string }
 
@@ -31,13 +41,13 @@ function values(raw: string): Record<string, unknown> | null {
 }
 
 const others = (props: Record<string, unknown>): string => JSON.stringify(Object.entries(props).filter(([key]) => key !== KEY));
-/** 除了標記之外，這篇讀起來是什麼：屬性（解析看到的）與每個目標的 ID、名稱、指紋。 */
-const meaning = (deck: Deck): string => JSON.stringify([{ ...deck.props, need: null, issues: null }, deck.targets.map(t => [t.id, t.name, t.prompts.map(p => p.fingerprint)])]);
+/** 除了標記之外，這篇讀起來是什麼：屬性（解析看到的）與每個知識點的 ID、名稱、指紋。 */
+const meaning = (deck: Deck): string => JSON.stringify([{ ...deck.props, need: null, issues: null }, deck.points.map(point => [point.id, point.name, point.prints])]);
 
 /**
  * 把 `需要版本` 設成 need：**先試再驗，不重新序列化**。沒有屬性區就建一個；YAML 解析得到這個鍵時只換它的值（用 YAML 給的位置，
  * 同一行的註解、鍵的寫法都留著）；否則加在屬性區最後一行。之後重新解析：標記要等於 need，其他屬性（含不認得的鍵）要逐一相同，
- * 每個目標的 ID、名稱、指紋要相同；不成立回 null，文字不動（單行對照表、共享錨點、區塊純量、重複的鍵、YAML 寫壞都是）。
+ * 每個知識點的 ID、名稱、指紋要相同；不成立回 null，文字不動（單行對照表、共享錨點、區塊純量、重複的鍵、YAML 寫壞都是）。
  */
 export function markNeed(text: string, need: string): string | null {
   const fm = frontmatter(text);

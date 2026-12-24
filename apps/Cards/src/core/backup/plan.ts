@@ -1,4 +1,4 @@
-import { isDeckPath, parseDeck } from '../deck/index.ts';
+import { isDeckPath, occupiedIds, parseDeck } from '../deck/index.ts';
 import type { Deck } from '../deck/index.ts';
 import { isErrorLogPath } from '../errors/index.ts';
 import { isFeedbackLogPath } from '../feedback/index.ts';
@@ -228,9 +228,9 @@ function orderWrites(files: PlannedFile[], { backup, current }: PlanInput): { or
 
 interface Occurrence { shown: string; restored: PlannedFile | null }
 
-/** 一篇卡組占用的學習目標 ID：每個目標的 ID，ambiguous 的目標是它的候選（同 state 的 targetIds、D-134），同一個目標只算一次。 */
+/** 一篇卡組占用的學習目標 ID（deck 的 occupiedIds）。 */
 export function deckIds(bytes: Uint8Array): string[] {
-  return parseDeck(text(bytes)).targets.flatMap(target => [...new Set([...target.id === null ? [] : [target.id], ...target.idCandidates ?? []])]);
+  return occupiedIds(parseDeck(text(bytes)));
 }
 
 function checkIds(files: PlannedFile[], { backup, current, sameFile }: PlanInput): void {
