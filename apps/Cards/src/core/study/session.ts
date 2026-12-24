@@ -2,7 +2,7 @@ import type { Prompt, Target } from '../deck/index.ts';
 import { cardGroupKey, cardOf, choiceCardOf, pickCardOf, rotation, singleCardKey, singleCardOf } from './compose.ts';
 import { dueAt, review } from './fsrs.ts';
 import { compareText, firstAtOrAfter } from './shared.ts';
-import { shownWith } from './shown.ts';
+import { shownFor, shownWith } from './shown.ts';
 import { dayOf, dayStart } from './time.ts';
 import { answeredAfter, apartOf, chooseSpaced, coupletKey, earlyPick, holdOrders, lastCard, partners, practiceNext, practiceProgress } from './practice.ts';
 import type { PickMate } from './compose.ts';
@@ -52,6 +52,8 @@ export function choosePrompt(slot: Past & { target: Target }, entries: readonly 
     const again = prompts.find(prompt => prompt.fingerprint === last.v);
     if (again) return again;
   }
+  const early = entries.length ? undefined : prompts.find(prompt => slot.first?.has(prompt.fingerprint));
+  if (early) return early;
   if (!slot.correct && !entries.some(entry => entry.r === 'good' || entry.r === 'easy')) return prompts[0];
   if (prompts.length === 1) return prompts[0];
   const seen = shownWith(slot.seen, entries);
@@ -68,10 +70,11 @@ export function choosePrompt(slot: Past & { target: Target }, entries: readonly 
  * 這一份混了好幾種題型（或好幾組選項）時出哪一種（格式 2，Target.variants）：每一種各挑一題它接下來會出的，出最久沒出過的那一題所在的那一種，
  * 所以每一種都輪得到。只有一種的就是它自己。今天的份與全部卡的一輪開始時選一次，之後那一天、那一輪都用它；目錄、張數與記憶顏色看整份。
  */
-export function variantOf(target: Target, { seen, correct }: Past): Target {
+export function variantOf(target: Target, past: Past): Target {
   const { variants } = target;
   if (!variants) return target;
-  const next = variants.map(each => each.kind?.id === 'single' ? rotation(each, seen)[0] : choosePrompt({ target: each, seen, correct }, []));
+  const seen = shownFor(past, []);
+  const next = variants.map(each => each.kind?.id === 'single' ? rotation(each, seen)[0] : choosePrompt({ ...past, target: each }, []));
   return variants[next.indexOf(rotation({ prompts: next }, seen)[0])];
 }
 
@@ -87,7 +90,7 @@ export function joins(entries: readonly ReviewEntry[] | undefined, early: boolea
 /** 選中的目標有 group 時的卡：範圍裡該併的目標併成一張（§5-1）。 */
 function pickCard(item: QueueItem, slot: Slot, scope: readonly QueueItem[], today: Today, input: TodayInput, answers: Answers, early: boolean): Card {
   const { valid, any } = answers;
-  const mateOf = (lt: string): PickMate => { const each = slotOf(today, lt); return { lt, target: each.target, shown: shownWith(each.seen, valid.get(lt) ?? []) }; };
+  const mateOf = (lt: string): PickMate => { const each = slotOf(today, lt); return { lt, target: each.target, shown: shownFor(each, valid.get(lt) ?? []) }; };
   const others = scope.filter(other => {
     if (other.lt === item.lt || other.deck !== item.deck) return false;
     const each = slotOf(today, other.lt);
@@ -106,7 +109,7 @@ function pickCard(item: QueueItem, slot: Slot, scope: readonly QueueItem[], toda
  */
 function singleCard(item: QueueItem, slot: Slot, today: Today, input: TodayInput, answers: Answers, early: boolean): Card {
   const { valid, any } = answers;
-  const mateOf = (lt: string): PickMate => { const each = slotOf(today, lt); return { lt, target: each.target, shown: shownWith(each.seen, valid.get(lt) ?? []) }; };
+  const mateOf = (lt: string): PickMate => { const each = slotOf(today, lt); return { lt, target: each.target, shown: shownFor(each, valid.get(lt) ?? []) }; };
   const key = singleCardKey(slot.target);
   const again = valid.has(item.lt);
   const seen = new Set([item.lt]);
@@ -168,7 +171,7 @@ export function nextCard(today: Today, input: TodayInput, pick: Pick): Next {
   // 照卡型選組卡的方式（題型模組任務說明 §1-4）：比較卡併同組的目標；多音字（tasks/polyphone-pick.md §3）一個目標一張、好幾格，題目照出題歷史挑，不併別的目標。
   switch (slot.target.kind?.id) {
     case 'group': return { kind: 'card', card: pickCard(item, slot, scope, today, input, answers, early) };
-    case 'polyphone': return { kind: 'card', card: choiceCardOf({ lt: item.lt, deck: item.deck, target: slot.target, isNew: slot.memory === null && !any.has(item.lt), early }, shownWith(slot.seen, valid.get(item.lt) ?? [])) };
+    case 'polyphone': return { kind: 'card', card: choiceCardOf({ lt: item.lt, deck: item.deck, target: slot.target, isNew: slot.memory === null && !any.has(item.lt), early }, shownFor(slot, valid.get(item.lt) ?? [])) };
     case 'single': return { kind: 'card', card: singleCard(item, slot, today, input, answers, early) };
     case 'order': case 'typing': case 'couplet': case undefined: break;
     default: { const never: never = slot.target.kind; return never; }

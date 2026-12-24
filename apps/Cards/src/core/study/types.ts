@@ -187,6 +187,8 @@ export interface Past {
   correct: boolean;
   /** 以前每個題目指紋的出題歷史。 */
   seen: Shown;
+  /** 沿用的新題要提早出時，那幾題的指紋（shown.ts 的 firstOf）：這次還沒答過這一份時先出。 */
+  first?: ReadonlySet<string> | undefined;
 }
 
 /** 今天的份裡的一份；correct、seen 只算今天以前的。 */

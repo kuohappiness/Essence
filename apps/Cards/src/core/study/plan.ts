@@ -5,9 +5,9 @@ import { dueAt, recall, replay } from './fsrs.ts';
 import { notScheduled } from './self.ts';
 import { variantOf } from './session.ts';
 import { compareNote, compareText, firstAtOrAfter, retentionOf } from './shared.ts';
-import { addShown } from './shown.ts';
+import { addShown, firstOf } from './shown.ts';
 import { dayOf, dayStart } from './time.ts';
-import type { DeckEntry, Lane, Memory, QueueItem, ReviewEntry, Shown, Slot, Today, TodayInput } from './types.ts';
+import type { DeckEntry, Lane, Memory, Past, QueueItem, ReviewEntry, Shown, Slot, Today, TodayInput } from './types.ts';
 
 const LANES: readonly Lane[] = ['relearn', 'exam-due', 'exam-new', 'due', 'new'];
 const IMPORTANCE = { high: 0, medium: 1, low: 2 } as const;
@@ -21,6 +21,7 @@ interface Candidate {
   target: Target;
   source: Target;
   id: string;
+  past: Past;
   memory: Memory | null;
   retention: number;
   inExam: boolean;
@@ -92,14 +93,17 @@ export function planToday(input: TodayInput): Today {
     const inExam = exam !== null && exam.contains(entry, target);
     const retention = retentionOf(input, entry, target);
     const memory = memories.get(id) ?? null;
-    const due = memory && dueAt(memory, retention);
+    const shownBefore = seen.get(id) ?? new Map() as Shown;
+    const asked: Past = { seen: shownBefore, correct: correct.has(id), first: firstOf(target, shownBefore) };
+    // 沿用的新題提早出：當成今天到期（syntax.md §12-8）。
+    const due = memory && (asked.first ? Math.min(dueAt(memory, retention), start) : dueAt(memory, retention));
     let lane: Lane;
     if (!memory) lane = inExam ? 'exam-new' : 'new';
     // 考試範圍生效時，課外層（延伸）連重學也排在範圍內的目標後面（D-142 第 5 點、tasks/ai-cards-deepen.md §6）：放進一般的到期那一條。
     else if ((memory.last.r === 'miss' || memory.last.r === 'near') && memory.last.src !== 'mistake') lane = exam?.outside?.(entry, target) ? 'due' : 'relearn';
     else lane = inExam ? 'exam-due' : 'due';
-    const shape = target.variants ? variantOf(target, { seen: seen.get(id) ?? new Map() as Shown, correct: correct.has(id) }) : target;
-    candidates.set(id, { entry, target: shape, source: target, id, memory, retention, inExam, due, recall: memory ? recall(memory, start) : 0, lane });
+    const shape = target.variants ? variantOf(target, asked) : target;
+    candidates.set(id, { entry, target: shape, source: target, id, past: asked, memory, retention, inExam, due, recall: memory ? recall(memory, start) : 0, lane });
   }
   const shows = (c: Candidate): boolean => c.due === null || c.due < end;
 
@@ -164,8 +168,7 @@ export function planToday(input: TodayInput): Today {
     const chosen = list ?? (more.length === 0 && (used + cost <= budget || (cells !== undefined && share.length === 0)) ? share : more);
     if (!list && chosen === share) used += cost;
     chosen.push(item);
-    slots.set(c.id, { target: c.target, pair: pairOf.get(c.id) ?? null, memory: c.memory, retention: c.retention, inExam: c.inExam,
-      correct: correct.has(c.id), seen: seen.get(c.id) ?? new Map() as Shown });
+    slots.set(c.id, { target: c.target, pair: pairOf.get(c.id) ?? null, memory: c.memory, retention: c.retention, inExam: c.inExam, ...c.past });
     return { item, list: chosen };
   };
   for (const c of ordered) {

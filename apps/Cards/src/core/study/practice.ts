@@ -5,7 +5,7 @@ import { retiredTo } from './self.ts';
 import { pointOf } from './keys.ts';
 import { compareNote, compareText, firstAtOrAfter, retentionOf } from './shared.ts';
 import { choosePrompt, joins, variantOf, wrong } from './session.ts';
-import { shownWith } from './shown.ts';
+import { firstOf, shownFor, shownWith } from './shown.ts';
 import { dayOf, dayStart } from './time.ts';
 import type { PickMate } from './compose.ts';
 import type { DeckEntry, Memory, MemoryColor, Next, Past, ReviewEntry, Slot, TodayInput } from './types.ts';
@@ -219,8 +219,14 @@ function roundOrder(items: readonly Item[], memories: ReadonlyMap<string, Memory
   return ordered;
 }
 
-/** 這幾次作答的出題歷史，與答對過沒有。 */
-const slotHistory = (prior: readonly ReviewEntry[]): Past => ({ seen: shownWith(new Map(), prior), correct: prior.some(entry => entry.r === 'good' || entry.r === 'easy') });
+/** 這一份在這一輪以前的作答（不含錯題補強）：出題歷史、答對過沒有，與要提早出的沿用新題（today 是這一輪開始那一天的界線，那一天已經答過這一份的不提早）。 */
+function pastOf(target: Target | undefined, prior: readonly ReviewEntry[], today: number): Past {
+  const seen = shownWith(new Map(), prior), last = prior.at(-1);
+  const correct = prior.some(entry => entry.r === 'good' || entry.r === 'easy');
+  // 自己背、還沒會過的不提早（第 4 條）；今天的份那一邊由 notScheduled 擋。
+  const early = target && last && last.at < today && (correct || !target.self);
+  return { seen, correct, first: early ? firstOf(target, seen) : undefined };
+}
 
 /** 這一輪下一張：規則和今天的份一樣：到時間的先，再來是新的，沒有別張時提早出（early）；成對的卡隔開（chooseSpaced）。全部答對是 done。 */
 export function practiceNext(input: TodayInput, ids: readonly string[], since: number): Next {
@@ -230,7 +236,10 @@ export function practiceNext(input: TodayInput, ids: readonly string[], since: n
   const before = reviews.slice(0, firstAtOrAfter(reviews, since)).filter(entry => wanted.has(entry.lt));
   const priorOf = (id: string): ReviewEntry[] => before.filter(entry => entry.lt === id && entry.src !== 'mistake');
   // 混了好幾種題型的一份，這一輪從頭到尾出同一種：看這一輪以前的紀錄選。
-  const items = whole.map(item => item.target.variants ? { ...item, target: variantOf(item.target, slotHistory(priorOf(item.id))) } : item);
+  // 要不要提早看整份的題目，所以從 whole 找，不從選好題型的 items。
+  const today = dayStart(dayOf(since, input.offset), input.offset);
+  const pastFor = (id: string): Past => pastOf(whole.find(item => item.id === id)?.target, priorOf(id), today);
+  const items = whole.map(item => item.target.variants ? { ...item, target: variantOf(item.target, pastFor(item.id)) } : item);
   const memories = replay(before);
   const { valid, any } = roundAnswers(reviews, since);
   // 再出的時間看到現在為止全部的作答（含這一輪），和今天的份相同。
@@ -255,9 +264,9 @@ export function practiceNext(input: TodayInput, ids: readonly string[], since: n
       return each && wrong(valid.get(lt)?.at(-1)) ? cardGroupKey(each.path, each.target) : null;
     });
   if (!item) return { kind: 'done' };
-  const { seen, correct } = slotHistory(priorOf(item.id));
+  const past = pastFor(item.id);
   // 併卡的目標（比較卡、單選）：出題歷史是本輪以前加上這一輪；答錯的到時間了才併（joins）。
-  const mateOf = (each: Item): PickMate => ({ lt: each.id, target: each.target, shown: shownWith(shownWith(new Map(), priorOf(each.id)), valid.get(each.id) ?? []) });
+  const mateOf = (each: Item): PickMate => ({ lt: each.id, target: each.target, shown: shownFor(pastFor(each.id), valid.get(each.id) ?? []) });
   const dueBy = (each: Item): boolean => {
     const memory = latest.get(each.id);
     return !memory || dueAt(memory, retentionOf(input, each.entry, each.target)) <= input.now;
@@ -282,20 +291,20 @@ export function practiceNext(input: TodayInput, ids: readonly string[], since: n
     }
     // 多音字（tasks/polyphone-pick.md §3）：出題歷史是本輪以前加上這一輪，和今天的份同一種組法。
     case 'polyphone':
-      return { kind: 'card', card: choiceCardOf({ lt: item.id, deck: item.path, target: item.target, isNew: !memories.has(item.id) && !any.has(item.id), early }, shownWith(seen, valid.get(item.id) ?? [])) };
+      return { kind: 'card', card: choiceCardOf({ lt: item.id, deck: item.path, target: item.target, isNew: !memories.has(item.id) && !any.has(item.id), early }, shownFor(past, valid.get(item.id) ?? [])) };
     case 'order': case 'typing': case 'couplet': case undefined: break;
     default: { const never: never = item.target.kind; return never; }
   }
   const slot: Slot = {
     target: item.target, pair: null, memory: memories.get(item.id) ?? null, retention: retentionOf(input, item.entry, item.target), inExam: input.exam?.contains(item.entry, item.target) ?? false,
-    correct, seen,
+    ...past,
   };
   const prompt = choosePrompt(slot, valid.get(item.id) ?? []);
   return { kind: 'card', card: cardOf({
     lt: item.id, deck: item.path, target: item.target, prompt,
     isNew: slot.memory === null && !any.has(item.id),
     early: !ready.length && !fresh.length,
-  }, shownWith(seen, valid.get(item.id) ?? []).get(prompt.fingerprint)?.count) };
+  }, shownWith(past.seen, valid.get(item.id) ?? []).get(prompt.fingerprint)?.count) };
 }
 
 /** 卡組裡這些目標現在的記憶顏色（D-062）：灰未複習、橙到期或剛答錯、綠還沒到期、藍間隔超過 21 天。 */
