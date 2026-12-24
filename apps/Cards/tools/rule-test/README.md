@@ -68,6 +68,12 @@
 - **加另一課**：`init <新的測試資料夾> --from <這一輪的資料夾>`，只把「課」換掉。凍結時會核對：除了課以外的設定、範本、規則都要和那一輪相同，課也不能重複；不同就停下。
 - **換規則**：開新的一輪（`init` 不加 `--from`）。
 
+## 反例檢查的驗證
+
+`counter <新的資料夾> <第幾次>`：把 [counter.md](../../docs/card-rules/next/v2/counter.md) 和 `counter-samples.ts` 的 20 條打散，用 Codex 送一次，印出抓到幾條、誤殺幾條；資料夾裡的 `結果.md` 逐條看反例成不成立。次數、過關與停損照[任務說明](../../docs/tasks/english-cards-v2.md)〈4〉，開跑前先問使用者。
+
+每次跑完看週額度：在 repo 根目錄用 `tools/codex.ts` 的 `usageFromRollout`、`usageLine` 讀 `~/.codex/sessions/` 裡檔名結尾是那個 session 的 `.jsonl`。
+
 ## 還沒做的
 
 - `materials`（把教材轉成頁面圖）不做：`claude` 與 Codex 都讀得了整份 PDF（2026-11-25 探針，任務說明 §5-1、§9）。CLI 改版後探針的 P3a 或 P6 不過，才照 §5-1 做。
