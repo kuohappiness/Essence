@@ -4,8 +4,8 @@
 
 > 新格式（[syntax.md §12](../../../syntax.md#12-卡組筆記格式-2)）的製卡規則，還沒接進外掛。怎麼從現行三份規則整理來的、哪一條去了哪裡：[英文製卡規則瘦身](../../../../../../history/apps/Cards/docs/tasks/english-rules-slim.md)〈3〉。
 >
-> - **組法**：想通的內容送這一份加科目那一份（英文是 [english.md](english.md)，自然是 [science.md](science.md)）；單字表是另一個任務，只送 [words.md](words.md)；[counter.md](counter.md) 送給另一家的 AI。
-> - **現在給英文與自然用**（自然是 [science.md](science.md)）。自然的分類、看圖寫在它自己那一份；配對、詩等整理國語、社會時再加。
+> - **組法**：想通的內容送這一份加科目那一份（英文是 [english.md](english.md)，自然是 [science.md](science.md)，國小國語是 [chinese.md](chinese.md)）；單字表與國語字詞是另一個任務，各自只送 [words.md](words.md)、[chinese-words.md](chinese-words.md)；[counter.md](counter.md) 送給另一家的 AI。
+> - **現在給英文、自然與國語用**。各科自己的例子、分類、看圖、詩寫在它自己那一份，不加進這裡。
 > - **改規則之前**：同一種毛病在兩課以上出現、會讓孩子學錯，才改；先試著換一個例子，例子講不清楚才寫條文（計畫〈九〉第 6 點）。例子不取自留著驗證或還沒重出的課（[D-257](../../../../../../docs/decisions.md#d-257-固定的小型驗證集照課分讀之前先封存一半用過就降級) 第 5 點）。
 > - 規則假設外掛會做的事：[瘦身〈4〉](../../../../../../history/apps/Cards/docs/tasks/english-rules-slim.md#4-交給程式的第-34-a-步要接)。那些做好之前，這一份不能換成正式的。
 
