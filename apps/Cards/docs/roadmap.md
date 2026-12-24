@@ -13,13 +13,13 @@ v1 開發中（2026-10-20 開始寫程式）。開工只讀這一節；還沒開
 | 國小國語預設 | 待實機 | 外掛的國語製作改送三層的 [elementary-chinese-v1.md](card-rules/elementary-chinese-v1.md)（[D-265](../../../docs/decisions.md#d-265-國小國語與國中自然也不再比現行直接換成三層)），這一份只給國語的加深；v0.11 的多音字與 v0.12 跟著外掛 0.7.0 上線，iPhone 實機併那一次（[任務說明](tasks/polyphone-pick.md)） | 實機 | [預設草稿](card-rules/elementary-chinese.md) |
 | 入口與目錄 | 討論中 | 決定第三批（管理模式）要不要進 v1 | 使用者 | [四批](plans/entry-and-catalog.md) |
 | 英文的學習地圖與預設 | 待實機 | 下一次 iPhone 實機測試看換行、句首大寫與朗讀；外掛的英文製作改送三層的 [english-v1.md](card-rules/english-v1.md)，這一份只給英文的加深 | 實機 | [英文預設](card-rules/english.md) |
-| 製卡規則與學習閉環優化（一串監督，分八步） | 實作中 | 第 1 步（單字與字詞的複習方式）和第 2 步的兩份文件同時做，進度看〈十八〉 | Claude | [計畫](../../../docs/plans/card-rules-and-learning-optimization.md) |
+| 製卡規則與學習閉環優化（一串監督，分八步） | 實作中 | 第 1 步（單字與字詞的複習方式）合併後開第 3 步（新格式的程式），進度看〈十八〉 | Claude | [計畫](../../../docs/plans/card-rules-and-learning-optimization.md) |
+| 背單字、學字詞：新的字由孩子自己背，會過一次才排進每天的複習 | 實作中 | 第二個 PR 做目錄的「背不熟的」（§2-5），發版等使用者說要發（使用者 2026-12-24 選「先合併，發版再等等」） | Claude | [任務說明](tasks/self-study-words.md) |
 | 自家孩子的提早試用 | 實作中 | 用 AI 製卡做 Unit 4～6 的卡組；12 月 2 日起開始算數字 | 使用者、Claude | [計畫](plans/early-trial.md) |
 | 家長的手機也能製卡與啟用 | 實作中 | 第一步（手機製卡、存成草稿）L2 四輪審完（[報告](<Claude Codex Discussion/2026-11-24-phone-cards-l2.md>)），使用者同意第四輪的 P1 記成限制並合併；開關文字使用者 2026-11-25 同意（「在這台裝置製卡」）；iPhone 實機測試在提早試用之後；第二步（手機啟用）另開；格式查核已做（[回報](<Claude Codex Discussion/2026-11-24-phone-cards-format-review.md>)，第二步開工前再查一次 §3） | 使用者 | [任務說明](tasks/phone-cards.md) |
 | 驗證卡片評估機制（先確定 AI 評審判得出好卡片，才比規則） | 實作中 | Codex 補跑完，Fable 與 Codex 合起來第 2 層仍沒過、判錯也沒過（§6-5）；判錯改成只報告（D-264），比較測試工具照改；第 3 層等孩子的複習紀錄 | Claude | [討論稿](<Claude Codex Discussion/2026-11-27-validate-evaluation.md>) |
 | 北極星的評估工具（什麼才能判斷製卡系統對準北極星） | 討論中 | 12-21 起使用者把手機給孩子做一次 U3 抽測（§6，手機頁已做好，01-04 前）；做完 Claude 讀結果，和 U3 的紀錄與 §5 的指標表對照 | 使用者 | [討論稿](<Claude Codex Discussion/2026-11-29-north-star-evaluation.md>) |
 | 製卡規則重整的比較測試 | 實作中 | 國小社會改用三層（[D-259](../../../docs/decisions.md#d-259-國小社會改用三層優化好後重做五上後半)），優化三層的社會回歸 2026-11-30 過了，外掛施工（[另一份任務說明](tasks/rule-restructure-plugin.md) §5）在 PR #183 等審查與合併；英文照 §7 維持現行，下一版照 §9 與[三層架構檢討](<Claude Codex Discussion/2026-11-25-three-layer-review.md>)測試 1 改，用[比較測試工具](tasks/rule-test-tool.md)跑 | Claude | [任務說明](tasks/rule-restructure-test.md) |
-| 英文製卡規則瘦身（優化計畫第 2-B 步） | 實作中 | 格式規範定稿後對一次格式例子（〈7〉第 3 項），其餘等計畫第 3、4 步 | Claude | [任務說明](tasks/english-rules-slim.md) |
 | 使用說明書 | 討論中 | 使用者看〈自己寫卡組〉的內容；其他部分已定案，正文等 v1 的功能都合併才寫 | 使用者 | [規畫](plans/manual.md) |
 
 正式使用的兩個 vault 現在是 `0.7.1`（2026-12-20，[清單](tasks/release-0.7.1.md)），換版時外掛做了備份；更新與相容的下一步見〈等觸發點〉。
@@ -67,6 +67,7 @@ flowchart LR
 
 | 日期 | 工作 |
 |---|---|
+| 2026-12-24 | **英文製卡規則瘦身（優化計畫第 2-B 步）**：四份新規則寫好，例子照定稿的格式 2 用程式讀過；〈4〉由計畫第 3、4 步接，兩版比過才換成正式的（已結案，[入口](tasks/english-rules-slim.md)） |
 | 2026-12-16 | **英文換三層的外掛程式**：§4、§5 都做完，PR #217 已合併（main 065553a8，契約查核 F1～F3 與 L2 兩輪）；iPhone 例句分行 0.7.0 第二項 A5 通過，隨 0.7.0 上線（已合併，[入口](tasks/english-three-layer-plugin.md)） |
 | 2026-12-16 | **升正式版 0.7.0**：兩個正式 vault 升到 `0.7.0+88c9ec8b`，電腦與 iPhone 都換好（2026-12-16）；A8 找到的問題 0.7.1 修（Cards backlog）（已合併，[入口](tasks/release-0.7.0.md)） |
 | 2026-12-16 | **0.6.0 的四個手感問題（D-266：排序按沒印象整題揭曉、剛答錯的不緊接著重出、相似字的對照、英文句首小寫）**：PR #213、#214 合併；iPhone 實機 0.7.0 第二項 A3 通過（〈登高〉整首揭曉、等待畫面、句首字鍵小寫），隨 0.7.0 上線（已合併，[入口](tasks/feel-fixes-0.6.0.md)） |

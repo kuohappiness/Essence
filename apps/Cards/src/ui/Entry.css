@@ -24,6 +24,17 @@
 .ec-sb-bar i { display: block; height: 100%; background: var(--ec-ink); }
 .ec-sb.is-done .ec-sb-bar i { background: var(--ec-done); }
 .ec-sb.is-done .ec-en-n { color: var(--ec-done); font-weight: 600; }
+/* 一科底下還沒背的字（tasks/self-study-words.md §2-4）：科目的細線移到整組的最下面 */
+.ec-sb-group { position: relative; }
+.ec-sb-group > .ec-sb { position: static; }
+.ec-sb-idle { flex: none; font-size: 14px; color: var(--ec-muted); }
+.ec-sw { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 0 0 12px; }
+.ec-sw-text { min-width: 0; font-size: var(--ec-size-base); overflow-wrap: anywhere; }
+.ec-sw-text b { margin: 0 2px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ec-app .ec-sw-more { display: flex; align-items: center; justify-content: flex-start; gap: 6px; width: 100%; min-height: 44px; height: auto; margin: -4px 0 4px; padding: 0; border: 0; border-radius: 0; background: none; font-size: var(--ec-size-base); font-variant-numeric: tabular-nums; }
+.ec-app .ec-sw-more:hover, .ec-app .ec-sw-more:focus { background: none; }
+.ec-app .ec-sw-more svg { flex: none; color: var(--ec-muted); transition: transform .2s ease; }
+.ec-app .ec-sw-more[aria-expanded="true"] svg { transform: rotate(90deg); }
 .ec-app .ec-sb-btn { flex: none; width: 108px; height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0; border: 1px solid var(--ec-line); border-radius: 20px; background: none; color: var(--ec-ink); font-size: var(--ec-size-base); font-weight: 600; font-variant-numeric: tabular-nums; }
 .ec-app .ec-sb-btn:hover, .ec-app .ec-sb-btn:focus { background: none; }
 .ec-app .ec-sb-btn:not(:disabled):active { background: color-mix(in srgb, var(--ec-press) 45%, transparent); }

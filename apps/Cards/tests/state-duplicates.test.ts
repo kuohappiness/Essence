@@ -5,6 +5,7 @@ import { encodeEntry } from '../src/core/study/index.ts';
 import { createState } from '../src/state/index.ts';
 import type { IdIssue, State, StateOptions } from '../src/state/index.ts';
 import { createMemoryFiles, type MemoryFiles } from './helpers/memory-files.ts';
+import { studyBatch } from './helpers/learned.ts';
 import { createMemoryEditor } from './helpers/editor.ts';
 
 // D-157：重複的學習目標 ID 先停、家長選（tasks/duplicate-ids.md §8）。只透過公開介面：createState、記憶體 Files、記憶體編輯器；
@@ -313,7 +314,8 @@ void test('duplicate 問題的樣子：每個衝突的目標在它那一篇一�
 void test('第 3 項三份同一個 ID，家長選第二份：只有那一行換成新 ID，第一、三份仍衝突，別篇的檔逐字不變', async t => {
   const second = '- second 英翻中 ^b4rw7k\n    - second :: 第二\n', third = '- third 英翻中 ^b4rw7k\n    - third :: 第三\n';
   const text = ORIGINAL + second + third;
-  const h = await setup(t, { [P]: text, [Q]: OTHER });
+  const clock = { now: Date.parse(NOW) };
+  const h = await setup(t, { [P]: text, [Q]: OTHER }, { now: () => clock.now });
   const editor = createMemoryEditor(h, P, text);
   const firstIssue = issueAt(h, P, 0);
   assert.deepEqual(await h.state.resolve(issueAt(h, P, 2), 'new', editor), { kind: 'done', added: 0 });
@@ -321,13 +323,16 @@ void test('第 3 項三份同一個 ID，家長選第二份：只有那一行換
   assert.equal(h.texts.get(P), editor.value);
   assert.equal(h.texts.get(Q), OTHER);
   assert.deepEqual(h.state.conflicts(), [{ id: ID, targets: [{ path: P, line: 0, name: 'borrow 英翻中' }, { path: P, line: 4, name: 'third 英翻中' }] }]);
-  assert.ok(!h.share().includes(ID));
-  assert.ok(h.share().includes('aaaaaa'), '新加的那一個用新 ID 出題');
-  assert.deepEqual(h.state.today().share.filter(item => item.lt === 'aaaaaa').map(item => item.lane), ['new'], '從頭複習');
+  assert.deepEqual(h.state.deckTargets(P), ['aaaaaa'], '新加的那一個用新 ID 出題，還衝突的兩個不出');
   assert.equal(h.state.canAnswer('aaaaaa'), true);
   assert.deepEqual(duplicateIssues(h, P).map(issue => issue.line), [0, 4]);
   assert.equal(duplicateIssues(h, P)[0], firstIssue, '只有 others 變了：同一個物件');
   assert.deepEqual(h.state.history().reviews.map(review => review.lt), [ID], '紀錄不變');
+  // 新的字從背單字進去，會過了才排進每天的複習（D-273）。
+  assert.ok(!h.share().includes('aaaaaa') && !h.share().includes(ID));
+  assert.deepEqual(studyBatch(h.state, clock), ['aaaaaa']);
+  clock.now += 60 * 86_400_000;
+  assert.ok(h.share().includes('aaaaaa') && !h.share().includes(ID));
 });
 
 void test('家長選新加的之後，同一篇其他沒有 ID 的目標照一般規則補；只剩一個時問題消失、剩下的恢復', async t => {

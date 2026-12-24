@@ -1,36 +1,18 @@
 import type { Target } from '../deck/index.ts';
 import { cardGroupKey, SINGLE } from './compose.ts';
-import { findDuplicateIds } from './duplicates.ts';
+import { eligibleTargets } from './eligible.ts';
 import { dueAt, recall, replay } from './fsrs.ts';
+import { notScheduled } from './self.ts';
+import { compareText, firstAtOrAfter, retentionOf } from './shared.ts';
 import { addShown } from './shown.ts';
 import { dayOf, dayStart } from './time.ts';
 import type { DeckEntry, Lane, Memory, QueueItem, ReviewEntry, Shown, Slot, Today, TodayInput } from './types.ts';
 
 const LANES: readonly Lane[] = ['relearn', 'exam-due', 'exam-new', 'due', 'new'];
 const IMPORTANCE = { high: 0, medium: 1, low: 2 } as const;
-const IMPORTANCE_LABEL = { 高: 'high', 中: 'medium', 低: 'low' } as const;
 const DEFAULT_SECONDS = 15;
 const MIN_GAPS = 30;
 const MAX_GAP = 120_000;
-
-export const compareText = (a: string, b: string): number => a < b ? -1 : a > b ? 1 : 0;
-
-/** 這個目標現在用的保持率（tasks/exam-scope.md §5）：今天的份、全部卡與顏色都看這一個。考試範圍內、有考試期間才提高。 */
-export function retentionOf(input: Pick<TodayInput, 'exam' | 'settings'>, entry: DeckEntry, target: Target): number {
-  const { exam, settings } = input;
-  return exam?.hasPeriod && exam.contains(entry, target) ? Math.max(settings.retention, 0.9) : settings.retention;
-}
-
-/** 第一筆 at ≥ time 的位置；reviews 依時間排好（mergeHistory 的結果）。 */
-export function firstAtOrAfter(reviews: readonly ReviewEntry[], time: number): number {
-  let low = 0, high = reviews.length;
-  while (low < high) {
-    const middle = (low + high) >>> 1;
-    if (reviews[middle].at < time) low = middle + 1;
-    else high = middle;
-  }
-  return low;
-}
 
 interface Candidate {
   entry: DeckEntry;
@@ -81,40 +63,13 @@ export function planToday(input: TodayInput): Today {
   const start = dayStart(day, offset), end = dayStart(day + 1, offset);
   const decks = [...input.decks].sort((a, b) => compareText(a.path, b.path));
 
-  const levels = new Set<string>(), categories = new Set<string>();
-  for (const label of settings.filter) {
-    const level = /^重要性\s*[：:]\s*(高|中|低)$/.exec(label)?.[1] as keyof typeof IMPORTANCE_LABEL | undefined;
-    if (level) levels.add(IMPORTANCE_LABEL[level]);
-    else categories.add(label);
-  }
-
-  // 前提是 state 交進來的 ID 不重複（D-157：用了重複 ID 的目標已經拿掉）。直接收到重複的 ID 時（測試）是防呆：
-  // 不照位置或路徑決定誰保留，輸入裡這個 ID 的目標都不出、不占配對、作答不算進估秒。只看輸入裡的，不冒充檢查過 state 已經拿掉的。
-  const duplicated = new Set(findDuplicateIds(decks).map(each => each.id));
-  const subjectOf = new Map<string, string | null>();
-  const chosen: { entry: DeckEntry; target: Target; id: string }[] = [];
-  // 會排程、只是紀錄讀不懂停掉的目標（變化的開始條件要等它們，tasks/english-typed-order.md §3-3、L2 R3）。
-  const heldOnly = new Set<Target>();
-  // 讀不懂的紀錄行停掉的目標（syntax.md §5-2）：只是不排程，科目與配對照算。
-  const held = new Set(input.history.held);
-  const stopped = (id: string): boolean => input.history.incomplete || held.has(id);
-  for (const entry of decks) {
-    const { props, targets } = entry.deck;
-    const active = !props.isTranscript && props.status === 'active';
-    const filtered = props.categories.some(category => categories.has(category));
-    for (const target of targets) {
-      const id = target.id;
-      if (id === null || duplicated.has(id)) continue;
-      subjectOf.set(id, props.subject);
-      const eligible = active && target.ok && !target.fields.paused && target.prompts.length > 0 && !filtered && !levels.has(target.fields.importance);
-      if (eligible && !stopped(id)) chosen.push({ entry, target, id });
-      else if (eligible) heldOnly.add(target);
-    }
-  }
+  const { items, duplicated, subjectOf } = eligibleTargets(input);
+  const chosen = items.filter(item => !item.stopped);
 
   // 只用今天以前的紀錄；記憶狀態只有候選用得到，各目標的重播互不影響。
   const ids = new Set(chosen.map(c => c.id));
-  const before = reviews.slice(0, firstAtOrAfter(reviews, start)).filter(entry => ids.has(entry.lt));
+  const past = reviews.slice(0, firstAtOrAfter(reviews, start));
+  const before = past.filter(entry => ids.has(entry.lt));
   const memories = replay(before);
   const correct = new Set<string>();
   const seen = new Map<string, Shown>();
@@ -126,8 +81,11 @@ export function planToday(input: TodayInput): Today {
     else seen.set(entry.lt, addShown(new Map(), entry));
   }
 
+  // 還沒會過的字、拼對後退場的英翻中、等字會過的變化與比較：哪一種隊伍都不進（D-273）。
+  const out = notScheduled(items, past);
   const candidates = new Map<string, Candidate>();
   for (const { entry, target, id } of chosen) {
+    if (out.has(id)) continue;
     const inExam = exam !== null && exam.contains(entry, target);
     const retention = retentionOf(input, entry, target);
     const memory = memories.get(id) ?? null;
@@ -140,20 +98,19 @@ export function planToday(input: TodayInput): Today {
     candidates.set(id, { entry, target, id, memory, retention, inExam, due, recall: memory ? recall(memory, start) : 0, lane });
   }
   const shows = (c: Candidate): boolean => c.due === null || c.due < end;
-  const remembered = (c: Candidate): boolean => c.memory !== null && (c.memory.last.r === 'good' || c.memory.last.r === 'easy') && !shows(c);
 
-  // 英文的兩個方向：同一篇裡 pairKey 相同，各方向取行號小的；重複的 ID 不算，另一個方向照「這個方向不在」排。
+  // 英文的兩個方向：同一篇裡同一個字（word.exact，和背單字同一個鍵），各方向取行號小的；重複的 ID 不算，另一個方向照「這個方向不在」排。
   const pairOf = new Map<string, string>();
   const dropped = new Set<string>();
   for (const entry of decks) {
     if (entry.deck.props.isTranscript || entry.deck.props.status !== 'active') continue;
     const pairs = new Map<string, { en?: Target; zh?: Target }>();
     for (const target of entry.deck.targets) {
-      if (target.pairKey === null || target.direction === null || target.id === null || duplicated.has(target.id)) continue;
-      const pair = pairs.get(target.pairKey) ?? {};
+      if (!target.word || target.direction === null || target.id === null || duplicated.has(target.id)) continue;
+      const pair = pairs.get(target.word.exact) ?? {};
       const side = target.direction === 'en-zh' ? 'en' : 'zh';
       if (!pair[side] || target.line < pair[side].line) pair[side] = target;
-      pairs.set(target.pairKey, pair);
+      pairs.set(target.word.exact, pair);
     }
     for (const { en, zh } of pairs.values()) {
       if (!en || !zh) continue;
@@ -162,30 +119,8 @@ export function planToday(input: TodayInput): Today {
       const z = zh.id === null ? undefined : candidates.get(zh.id);
       if (!z || z.target !== zh) continue;
       if (!e || e.target !== en) continue;
-      // 中翻英還沒開始時，英翻中「記得」才出。
-      if (!z.memory && !remembered(e)) { dropped.add(z.id); continue; }
-      // 兩個方向今天都要出時，只留比較快忘的；相同時留英翻中。
+      // 兩個方向今天都要出時（這個字有別的意思，英翻中沒有退場），只留比較快忘的；相同時留英翻中。
       if (shows(e) && shows(z)) dropped.add(z.recall < e.recall ? e.id : z.id);
-    }
-  }
-
-  // 變化目標（D-193 第 5 點、tasks/english-typed-order.md §3）：還沒開始時，同一篇配對得上、今天是候選的英翻中有一個記得了才出；
-  // 一個候選都沒有就照常出。名稱有括號的只配同一個意思，沒有括號的配這個字任一個意思。
-  // 紀錄讀不懂停掉的英翻中（§3-3）也算配對，記得與否不知道，等它恢復；暫停、被濾網篩掉、重複 ID 的不算（和候選同一組條件）。
-  for (const entry of decks) {
-    if (entry.deck.props.isTranscript || entry.deck.props.status !== 'active') continue;
-    const words = entry.deck.targets.flatMap((target): { c: Candidate | null; word: NonNullable<Target['pairWord']> }[] => {
-      if (!target.pairWord || target.id === null) return [];
-      const c = candidates.get(target.id);
-      if (c && c.target === target) return [{ c, word: target.pairWord }];
-      return heldOnly.has(target) ? [{ c: null, word: target.pairWord }] : [];
-    });
-    for (const target of entry.deck.targets) {
-      const pair = target.kind?.id === 'typing' ? target.kind.typing.pair : undefined;
-      const c = pair && target.id !== null ? candidates.get(target.id) : undefined;
-      if (!pair || !c || c.target !== target || c.memory) continue;
-      const mates = words.filter(({ word }) => (pair.exact ? word.exact : word.base) === pair.key);
-      if (mates.length && !mates.some(({ c: en }) => en !== null && remembered(en))) dropped.add(c.id);
     }
   }
 

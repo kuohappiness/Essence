@@ -1,5 +1,5 @@
 // 外掛英文換三層之後的比較測試工具（tasks/english-three-layer-plugin.md §4，D-263）：外掛來源的英文製作送核心＋製作＋英文 v1.1、交三段；
-// 加深照外掛照舊送通用＋英文 v0.18（不交三段）；對照的設定差別照這兩組檔列。其他工具測試用 helpers/legacy-english.ts 的單段英文。
+// 加深照外掛照舊送通用＋英文 v0.19（不交三段）；對照的設定差別照這兩組檔列。其他工具測試用 helpers/legacy-english.ts 的單段英文。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readConfig } from '../tools/rule-test/config.ts';
@@ -20,13 +20,13 @@ const config = () => readConfig(`
 門檻: { 基準: 舊英文, 候選: [外掛], 生成器: [claude], 收益: [{ 指標: 傷到學習, 至少: 20% }] }
 `);
 
-void test('外掛來源的英文：製作送三層的三份、任務段交三段；加深送通用＋英文 v0.18', () => {
+void test('外掛來源的英文：製作送三層的三份、任務段交三段；加深送通用＋英文 v0.19', () => {
   const { groups, lessons } = config();
   const plugin = groups[0];
   const built = buildFor(plugin.steps[0].rules, { lesson: lessons[0], snapshot: null, testFolder: '' });
   assert.deepEqual(built.parts.map(part => [part.name, part.version]), [['共用核心', 'v1.0'], ['製作', 'v1.0'], ['英文', 'v1.1']]);
   assert.ok(built.text.includes('<<<卡組>>>'), '任務段要交三段');
-  assert.deepEqual(deepenRulesFor(plugin).map(rule => [rule.name, rule.version]), [['通用', 'v0.16'], ['英文', 'v0.18']]);
+  assert.deepEqual(deepenRulesFor(plugin).map(rule => [rule.name, rule.version]), [['通用', 'v0.16'], ['英文', 'v0.19']]);
 });
 
 // 已知缺口（backlog 技術債「比較測試工具…不認三層核心」）：外掛英文的任務段其實也不送點選填空說明、用精簡清單，對照還沒列這兩項。

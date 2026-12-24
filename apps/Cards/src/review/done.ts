@@ -1,6 +1,6 @@
 import { dayStart } from '../core/study/index.ts';
-import type { History, Pick, Progress, ReviewEntry, Today } from '../core/study/index.ts';
-import type { StudyPick } from '../state/index.ts';
+import type { History, Progress, ReviewEntry, Today } from '../core/study/index.ts';
+import type { SelfBatch, StudyPick } from '../state/index.ts';
 
 /** 完成畫面（W6 §2-6、D-070、D-120）。 */
 export interface DoneView {
@@ -9,10 +9,10 @@ export interface DoneView {
   score?: string;
   detail: string;
   /**
-   * more：再複習一些（{ more: true }）；next：接著做那一科；again：等待畫面的「現在再試」；resume、restart：全部卡開頭的接著做、從頭練一輪（D-269）；
+   * more：再複習一些（{ more: true }）；next：接著做那一科，或再背一批單字；again：等待畫面的「現在再試」；resume、restart：全部卡開頭的接著做、從頭練一輪（D-269）；
    * close：結束複習。
    */
-  buttons: { kind: 'more' | 'next' | 'again' | 'resume' | 'restart' | 'close'; label: string; pick?: Pick }[];
+  buttons: { kind: 'more' | 'next' | 'again' | 'resume' | 'restart' | 'close'; label: string; pick?: StudyPick }[];
   /** 等待畫面（D-266 第 2 點）：只剩剛答錯的那張，還沒到再出的時間。 */
   wait?: true;
   /** 全部卡開頭的選擇（D-269）：下方的按鈕是「從頭練一輪」，不是結束複習。 */
@@ -74,15 +74,26 @@ const subjectName = (subject: string | null): string => subject ?? '其他';
 const statsText = ({ count, minutes }: { count: number; minutes: number }): string =>
   `今天複習了 ${String(count)} 張・${minutes < 1 ? '不到 1 分鐘' : '約 ' + String(minutes) + ' 分鐘'}`;
 
+/** 背單字、學字詞的一批做完（tasks/self-study-words.md §2-3 第 5 點）：還有字就能再來一批，不接著問今天的份。 */
+function selfView(pick: StudyPick, { name, words, left, next }: SelfBatch): DoneView {
+  return {
+    title: words ? `這 ${String(words)} 個都會了` : '都會了',
+    detail: left ? `${name}還有 ${String(left)} 個` : `${name}沒有要背的了，會了的之後排進每天的複習`,
+    buttons: [...(left ? [{ kind: 'next' as const, label: `再 ${String(next)} 個`, pick }] : []), { kind: 'close', label: '先到這裡' }],
+  };
+}
+
 /** 單元與卡組的範圍（任務說明 §5）的標題；其他範圍是 null。 */
 function scopeTitle(pick: StudyPick): string | null {
   if ('unit' in pick) return 'since' in pick ? '這個單元練完了！' : '這個單元今天的份完成了！';
   if ('deck' in pick) return 'since' in pick ? '這篇練完了！' : '這一篇今天的份完成了！';
-  return 'targets' in pick ? '這一輪完成了！' : null;
+  return 'targets' in pick || 'self' in pick ? '這一輪完成了！' : null;
 }
 
-export function doneView(pick: StudyPick, progress: Progress, stats: { count: number; minutes: number }, tried: { right: number; total: number } | null = null, name: (subject: string | null) => string = subjectName): DoneView {
+export function doneView(pick: StudyPick, progress: Progress, stats: { count: number; minutes: number }, tried: { right: number; total: number } | null = null, name: (subject: string | null) => string = subjectName, batch: SelfBatch | null = null): DoneView {
+  if (batch) return selfView(pick, batch);
   if ('more' in pick) return { title: '又多複習了一些', detail: statsText(stats), buttons: [{ kind: 'close', label: '結束複習' }] };
+  // 背到一半那一課不見了（batch 是 null）也走這裡。
   const scoped = scopeTitle(pick);
   if (scoped) return { title: scoped, ...(tried ? { score: `這輪第一次就答對 ${String(tried.right)}／${String(tried.total)}` } : {}), detail: statsText(stats), buttons: [{ kind: 'close', label: '結束複習' }] };
   const unfinished = progress.subjects.find(row => row.done < row.total);

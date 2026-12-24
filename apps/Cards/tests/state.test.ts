@@ -32,7 +32,7 @@ const baseVault: Record<string, string> = {
   'Essence Cards/筆記.txt': goal('zzzzz2'),
   '其他/外面（卡片）.md': goal('zzzzz3'),
   [PC]: review('2026-10-20T19:00:00.000+08:00', 'b', 'miss') + '\n',
-  [PHONE]: review('2026-10-21T19:00:00.000+08:00', 'e1') + '\n' + review('2026-10-22T19:00:00.000+08:00', 'zzzzz2') + '\n',
+  [PHONE]: review('2026-10-10T19:00:00.000+08:00', 'z1') + '\n' + review('2026-10-22T19:00:00.000+08:00', 'zzzzz2') + '\n',
   'Essence Cards/紀錄/舊/x.jsonl': review('2026-10-22T19:00:00.000+08:00', 'a') + '\n',
 };
 
@@ -100,14 +100,14 @@ void test('T6 讀取：只讀卡組與紀錄資料夾正下方的紀錄，today 
   assert.deepEqual(state.decks().map(entry => entry.path), [NATURAL, TRANSCRIPT, ENGLISH]);
   await state.flush();
   assert.deepEqual(state.history(), await readHistory(files));
-  assert.deepEqual(state.history().reviews.map(entry => entry.lt), ['b', 'e1', 'zzzzz2']);
+  assert.deepEqual(state.history().reviews.map(entry => entry.lt), ['z1', 'b', 'zzzzz2']);
   const input = state.input();
   assert.deepEqual(input, { decks: state.decks(), history: state.history(), settings: { capMinutes: 30, retention: 0.8, filter: [] }, exam: input.exam, now: clock.now, offset: 480 });
   assert.equal(input.exam?.hasPeriod, false, '範圍資料夾裡的筆記照範圍檔讀，沒有期間');
   const today = state.today();
   assert.deepEqual(today, planToday(input));
-  // b 前一天 miss；e1 記得了，換出中翻英 z1。
-  assert.deepEqual(ids(today.share), ['b', 'a', 'z1']);
+  // b 前一天 miss；z1 拼對過，到期了；e1 退場（D-273）。
+  assert.deepEqual(ids(today.share), ['b', 'z1', 'a']);
   for (const item of [...today.share, ...today.more]) assert.ok(!item.lt.startsWith('zzzzz'), item.lt);
 });
 
@@ -249,7 +249,7 @@ void test('T9 卡組變動：只重讀那一篇；新增、刪除、改名、資
   await h.settle();
   assert.deepEqual(h.reads, [NATURAL]);
   assert.equal(h.changed(), 1);
-  assert.deepEqual(ids(h.state.today().share), ['b', 'a', 'c', 'z1']);
+  assert.deepEqual(ids(h.state.today().share), ['b', 'z1', 'a', 'c']);
 
   const NEW = 'Essence Cards/國二上/自然/2-3（卡片）.md';
   h.write(NEW, goal('n1'));
@@ -418,7 +418,7 @@ void test('S1 第一次載入一篇卡組讀不到：ready() 照樣完成、跳�
   assert.deepEqual(h.state.decks().map(entry => entry.path), [NATURAL, TRANSCRIPT, ENGLISH]);
   assert.equal(h.changed(), 1);
   assert.deepEqual(h.state.unread(), []);
-  assert.deepEqual(ids(h.state.today().share), ['b', 'a', 'z1']);
+  assert.deepEqual(ids(h.state.today().share), ['b', 'z1', 'a']);
   assert.deepEqual(sources(h), ['read', 'read']);
   samePlan(h);
   // 讀到之後等待歸零：再讀不到一次，1 秒後就重試。
@@ -458,7 +458,7 @@ void test('S2 載入後才讀不到的紀錄：保留上一份內容、unread() 
   h.failing.add(PHONE);
   h.append(PHONE, review('2026-10-23T19:00:00.000+08:00', 'a', 'easy'));
   await h.settle();
-  assert.deepEqual(h.state.history().reviews.map(entry => entry.lt), ['b', 'e1', 'zzzzz2']);
+  assert.deepEqual(h.state.history().reviews.map(entry => entry.lt), ['z1', 'b', 'zzzzz2']);
   assert.deepEqual(h.state.unread(), [PHONE]);
   h.failing.delete(PHONE);
   await h.settle(1000);

@@ -55,9 +55,10 @@
 ## 打字題
 
 ```markdown
-- 打字：My sister ==does== her homework after dinner every day. She never forgets. (do)
-    - 詳解：主詞 my sister 是一個人；every day、never forgets 說的是平常都這樣，用現在式
-    - 詳解：do 的字尾是 o，加 es
+- 平常都這樣做的事，主詞是 he、she、it 時，動詞加 s
+    - 打字：My sister ==does== her homework after dinner every day. She never forgets. (do)
+        - 詳解：主詞 my sister 可以換成 she；every day、never forgets 說的是平常都這樣，用現在式
+        - 詳解：do 的字尾是 o，加 es
 ```
 
 - 一句只有一個空格，只放這個文法要寫的部分。

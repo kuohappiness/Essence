@@ -13,6 +13,7 @@ const NO_OWNER = { term: null, subject: null, unit: null };
 import { renderReview, type ReviewUi } from './helpers/review-ui.ts';
 import type { ReviewProps } from '../src/ui/Review.tsx';
 import { resolveSource } from '../src/ui/sources.ts';
+import { learned } from './helpers/learned.ts';
 import { isObserved } from './helpers/observed.ts';
 
 // 複習畫面元件（src/ui/Review.tsx）的時序：Codex L2 審查的 F1（動畫期間的按鍵）、F3（自動朗讀被換卡停掉）、F7（第 2 步拼對的打勾）；
@@ -34,10 +35,12 @@ const englishText = [
   '- light（輕的） 英翻中 ^e3', '    - light :: adj. 輕的',
   '',
 ].join('\n');
+/** 只要認得的字：今天的份出英翻中。 */
+const readText = '---\n科目: 英文\n---\n' + ['borrow', 'lend', 'return'].map((word, i) => `- ${word} 英翻中 ^e${String(i + 1)}\n    - ${word} :: 意思\n`).join('');
 
 interface Opened { ui: ReviewUi; session: Session; clock: { now: number }; log: () => string[]; speech: string[]; saved: boolean[]; flush: () => Promise<void> }
 async function open(t: TestContext, pick: Pick, options: { autoRead?: boolean; texts?: Record<string, string>; props?: Partial<ReviewProps> } = {}): Promise<Opened> {
-  const memory = createMemoryFiles(options.texts ?? { [NATURAL]: naturalText, [ENGLISH]: englishText });
+  const memory = createMemoryFiles(learned(options.texts ?? { [NATURAL]: naturalText, [ENGLISH]: englishText }));
   const clock = { now: START };
   const state = createState({ files: memory.files, device: 'PC-test', delay: 30, fillIds: false, now: () => clock.now, offset: () => 480 });
   t.after(() => state.close());
@@ -146,7 +149,7 @@ void test('F1 動畫期間的翻面、確認、沒印象也不算：目前這張
 });
 
 void test('F3 自動朗讀：英翻中的題目一出現就念，沒有被換卡的停止取消；回看與關掉開關時停', async t => {
-  const o = await open(t, { subject: '英文' }, { autoRead: true, texts: { [ENGLISH]: englishText } });
+  const o = await open(t, { subject: '英文' }, { autoRead: true, texts: { [ENGLISH]: readText } });
   await o.ui.settle();
   const first = lt(o.session);
   assert.ok(first?.startsWith('e'));
@@ -176,7 +179,7 @@ const autoSwitch = (o: Opened): unknown => {
 };
 
 void test('D-188 上方的喇叭：點一下立刻停、之後每張都不念；再點打開，這張不補念，下一張才念', async t => {
-  const o = await open(t, { subject: '英文' }, { autoRead: true, texts: { [ENGLISH]: englishText } });
+  const o = await open(t, { subject: '英文' }, { autoRead: true, texts: { [ENGLISH]: readText } });
   await o.ui.settle();
   assert.equal(autoSwitch(o), true);
   assert.equal(o.speech.at(-1)?.startsWith('say '), true, '開著：英翻中的題目一出現就念');
@@ -471,7 +474,7 @@ void test('D-145 自然卡（沒有自動朗讀開關）的上方列和英文卡
 
 // Codex L2 F4：切走超過 60 秒回來，目前這張從頭開始，畫面當成換了一張（捲回最上面、收起出處、先停再念題目）。
 void test('F4 切走超過 60 秒回來：卡回到正面、捲回最上面，先停掉再重念英翻中的題目', async t => {
-  const o = await open(t, { subject: '英文' }, { autoRead: true, texts: { [ENGLISH]: englishText } });
+  const o = await open(t, { subject: '英文' }, { autoRead: true, texts: { [ENGLISH]: readText } });
   await o.ui.settle();
   o.ui.key(' ');
   const stage = o.ui.find('ec-stage')[0].props.ref as { current: { scrollTop: number } };

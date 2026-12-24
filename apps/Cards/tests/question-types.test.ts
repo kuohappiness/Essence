@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { questionType } from '../src/core/study/index.ts';
 import type { QuestionType } from '../src/core/study/index.ts';
+import { learned } from './helpers/learned.ts';
 import { DECK, setup, view } from './helpers/pick-session.ts';
 
 // 題型接點（tasks/question-type-seam.md §1、L2 的 R3）：作答與畫面是 Record<QuestionType, …> 的表，解析與組卡是專屬函式。
@@ -15,7 +16,7 @@ const SAMPLES: Record<QuestionType, string> = {
 
 for (const [type, text] of Object.entries(SAMPLES)) {
   void test(`${type}：從筆記的文字經過解析、組卡、作答流程，出來就是這個題型`, async t => {
-    const h = await setup(t, { [DECK]: `---\n科目: 國語\n---\n${text}` });
+    const h = await setup(t, learned({ [DECK]: `---\n科目: 國語\n---\n${text}` }));
     const s = await h.open({ subject: '國語' });
     assert.equal(questionType(view(s).card), type);
   });

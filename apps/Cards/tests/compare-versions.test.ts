@@ -383,7 +383,7 @@ const KINDS_EN = '---\n科目: 英文\n---\n' + `- go 過去式 ^gopast
 `;
 
 void test('卡型摘要：每一種卡型照筆記寫出卡型、樣子與內容，沒有卡型是 null（題型模組任務說明 §1-7）', async () => {
-  const snap = await snapshot(root, { now: NOW, offset: 480, files: { [A]: KINDS_ZH, [B]: KINDS_EN } });
+  const snap = await snapshot(root, { now: NOW, offset: 480, files: { [A]: KINDS_ZH, [B]: KINDS_EN, [LOG]: review('2026-10-01T20:00:00.000+08:00', 'borrow') + '\n' } });
   const kinds = Object.fromEntries(snap.decks.flatMap(deck => deck.targets.map(target => [target.key, target.kind])));
   assert.deepEqual(kinds, {
     zhai00: { id: 'group', style: null, items: [['寨'], ['寨', '塞']], marks: [] },
@@ -398,7 +398,7 @@ void test('卡型摘要：每一種卡型照筆記寫出卡型、樣子與內容
     borrow: null,
   });
   assert.deepEqual(snap.decks.flatMap(deck => deck.problems), []);
-  // 今天的份每張卡的題型與格數（都是新卡）：寨、塞同一組併成一張兩格（L2 第一輪 R1）；多音字兩個讀音、只有兩句，一張兩格（tasks/polyphone-pick.md 出題第 1 點）；全詩兩格、句子排序三格。
+  // 今天的份每張卡的題型與格數（borrow 認得過，其他都是新卡）：寨、塞同一組併成一張兩格（L2 第一輪 R1）；多音字兩個讀音、只有兩句，一張兩格（tasks/polyphone-pick.md 出題第 1 點）；全詩兩格、句子排序三格。
   const today = Object.fromEntries(snap.today.map(item => [item.lt, [item.type, item.cells]]));
   assert.deepEqual(today, {
     zhai00: ['pick', 2], sai000: ['pick', 2], chang0: ['pick', 2], flip00: ['flip', 1], poem00: ['order', 2], coup00: ['flip', 1],
@@ -442,17 +442,18 @@ void test('比較卡多放的那一句換了要比得出來：只換第二格，
 });
 
 void test('再複習一些照它自己的範圍出卡：英文另一個方向今天答過，這個方向在再複習一些就不出（L2 第二輪 F1）', async () => {
-  // 20 個到期的目標正好占滿每天 5 分鐘（每張 15 秒），borrow 的兩個方向排進再複習一些。
+  // 20 個到期的目標正好占滿每天 5 分鐘（每張 15 秒）。borrow 有別的意思，拼對過、還沒到期，英翻中留著，排進再複習一些（D-273）。
+  const spelled = JSON.stringify({ t: '2026-10-20T20:00:00.000+08:00', lt: 'zh0001', r: 'easy', v: '12345678' });
   const due = Array.from({ length: 20 }, (_, i) => `due${String(i).padStart(3, '0')}`);
-  const english = '---\n科目: 英文\n---\n- borrow 英翻中 ^en0001\n    - borrow :: 借入\n- borrow 中翻英 ^zh0001\n    - 我可以借你的筆嗎？Can I ＿＿ your pen? :: borrow\n';
-  const log = [...due.map(id => review('2026-10-01T20:00:00.000+08:00', id)), review('2026-10-29T19:00:00.000+08:00', 'zh0001')].join('\n') + '\n';
+  const english = '---\n科目: 英文\n---\n- borrow（借入） 英翻中 ^en0001\n    - borrow :: 借入\n- borrow（借入） 中翻英 ^zh0001\n    - 我可以借你的筆嗎？Can I ＿＿ your pen? :: borrow\n';
+  const log = [...due.map(id => review('2026-10-01T20:00:00.000+08:00', id)), spelled, review('2026-10-29T19:00:00.000+08:00', 'zh0001')].join('\n') + '\n';
   const snap = await snapshot(root, { now: NOW, offset: 480, data: '{"capMinutes":5}', files: { [A]: due.map(id => goal(id)).join(''), [B]: english, [LOG]: log } });
   const more = snap.today.filter(item => item.list === 'more');
   assert.deepEqual(more.map(item => [item.lt, item.prompt]), [['en0001', null]], '另一個方向今天答過：再複習一些不出這張');
   assert.ok(snap.today.filter(item => item.list === 'share').every(item => item.prompt !== null));
   // 錯題補強不算一般作答：另一個方向只有錯題補強，這個方向照出。
   const mistake = JSON.stringify({ t: '2026-10-29T19:00:00.000+08:00', lt: 'zh0001', r: 'miss', src: 'mistake' });
-  const both = await snapshot(root, { now: NOW, offset: 480, data: '{"capMinutes":5}', files: { [A]: due.map(id => goal(id)).join(''), [B]: english, [LOG]: [...due.map(id => review('2026-10-01T20:00:00.000+08:00', id)), mistake].join('\n') + '\n' } });
+  const both = await snapshot(root, { now: NOW, offset: 480, data: '{"capMinutes":5}', files: { [A]: due.map(id => goal(id)).join(''), [B]: english, [LOG]: [...due.map(id => review('2026-10-01T20:00:00.000+08:00', id)), spelled, mistake].join('\n') + '\n' } });
   const en = both.today.find(item => item.lt === 'en0001');
   assert.equal(en?.list, 'more');
   assert.notEqual(en?.prompt, null, '只有錯題補強：再複習一些照出這張');

@@ -47,8 +47,12 @@ export interface Target {
   ok: boolean;
   /** 只有 ambiguous-id 的目標才有：那一行出現的 ID 寫法，照出現的順序、不重複（W5 §8-3）。 */
   idCandidates?: string[];
-  /** 只有英翻中才有：pairKey 正規化後的寫法，變化目標找配對用（D-193 第 5 點）；base 是去掉最後一組括號的。 */
-  pairWord?: { exact: string; base: string };
+  /**
+   * 這個目標在背哪一個字（tasks/self-study-words.md §2-1），正規化後的寫法：有方向的是 pairKey，exact 含意思、base 去掉最後一組括號；
+   * 國語的是名稱第一個括號或空白前面的字，兩個相同。其他目標沒有這一欄。要不要自己背不在這裡決定（core/study/self.ts）。
+   * group：國語翻面作答的比較（辨字、辨詞，沒成為點選填空的相似字、相似詞）才有，整組的字，一定有自己；點選填空的組在 kind。
+   */
+  word?: { exact: string; base: string; group?: readonly string[] };
   /** 卡型（題型模組任務說明 §1-2）：一個目標最多一種；一般問答、填空、英翻中、中翻英沒有。 */
   kind?: Kind;
 }

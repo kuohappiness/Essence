@@ -1,8 +1,8 @@
 import type { Files } from '../core/files.ts';
-import { isDeckPath, isOutside, parseDeck, setDeckStatus as setStatusLine } from '../core/deck/index.ts';
+import { codeKey, isDeckPath, isOutside, parseDeck, setDeckStatus as setStatusLine } from '../core/deck/index.ts';
 import type { Deck, Target } from '../core/deck/index.ts';
-import { buildIndex, deckInScope, editScope, SNAPSHOT_FOLDER, newScopeText, paintCatalog, parseScope, scopeCheck, scopeDate, scopeDay, scopePeriod, scopeUnitKeys, targetsInScope } from '../core/catalog/index.ts';
-import type { Catalog, CatalogIndex, QuizInput, QuizResolved, QuizRow, ScopeCheck, ScopeFile, ScopePeriod, ScopeUnit } from '../core/catalog/index.ts';
+import { buildIndex, deckInScope, editScope, SNAPSHOT_FOLDER, newScopeText, paintCatalog, parseScope, scopeCheck, scopeDate, scopeDay, scopePeriod, scopeUnitKeys, targetsInScope, unitInScope } from '../core/catalog/index.ts';
+import type { Catalog, CatalogIndex, QuizInput, QuizResolved, QuizRow, ScopeCheck, ScopeFile, ScopePeriod, ScopeUnit, UnitNode } from '../core/catalog/index.ts';
 export type { Catalog, QuizInput, QuizProblem, QuizRef, QuizResolved, QuizRow, ScopeCheck, ScopeFile, ScopePeriod, ScopeUnit, TermView, UnitProblem, UnitView } from '../core/catalog/index.ts';
 export type { DuplicateId, DuplicateTarget } from '../core/study/index.ts';
 import { createExamFiles, unitsOf } from './exam.ts';
@@ -26,7 +26,7 @@ import { createSnapshots } from './snapshots.ts';
 import type { SnapshotPlan } from './snapshots.ts';
 import type { Observation } from './observe.ts';
 export type { IdIssue, IdIssueKind, Malformed } from './ids.ts';
-import { appendLine, createLogWriter, dayOf, dayStart, formatTime, isLogPath, LOG_FOLDER, memoryColors, mergeHistory, nextCard, parseTime, planToday, progress, scopeCount, todayLeft } from '../core/study/index.ts';
+import { appendLine, BATCH, createLogWriter, dayOf, dayStart, formatTime, isLogPath, LOG_FOLDER, memoryColors, mergeHistory, nextCard, parseTime, planToday, progress, scopeCount, selfIds, selfLearned, selfLeft, selfRound, todayLeft } from '../core/study/index.ts';
 import type { DeckEntry, DuplicateId, ExamScope, History, NewEntry, Next, Pick, Progress, QueuedLine, ScopeCount, Settings, Today, TodayInput } from '../core/study/index.ts';
 import { DEFAULT_SETTINGS, semesterOn } from '../core/settings/index.ts';
 import type { SemesterPick, SettingsValue } from '../core/settings/index.ts';
@@ -96,9 +96,27 @@ export type ErrorSource = 'write' | 'read' | 'listener' | 'init';
 export type ActivateResult = WriteResult | { kind: 'unwritable' } | { kind: 'changed' } | { kind: 'already' };
 /**
  * 一次複習的範圍：study 的 Pick，加上要經過單元索引才知道目標集合的（D-142 原則 5）。unit 是單元的鍵（Catalog 的 key）；
- * 沒有 since 是單元的當日卡，有 since 是單元的全部卡；deck 加 since 是卡組筆記的全部卡（D-146）。目標集合每次都照 state 現在讀到的內容算。
+ * 沒有 since 是單元的當日卡，有 since 是單元的全部卡；deck 加 since 是卡組筆記的全部卡（D-146）；self 加 since 是背單字、學字詞的一批
+ * （D-273），self 也是單元的鍵，since 是按下去的時間。目標集合每次都照 state 現在讀到的內容算。
  */
-export type StudyPick = Pick | { unit: string } | { unit: string; since: number } | { deck: string; since: number };
+export type StudyPick = Pick | { unit: string } | { unit: string; since: number } | { deck: string; since: number } | { self: string; since: number };
+/** 還有字沒背的一列（tasks/self-study-words.md §2-4）：一個單元，或沒有寫單元的一篇。 */
+export interface SelfRow {
+  /** 單元的鍵（Catalog 的 key）：開始背用它。 */
+  key: string;
+  /** 「U5 單字」「L10 字詞」；沒有單元編號的是檔名。同一科有別的學期也是這個編號時，前面加學期。 */
+  name: string;
+  subject: string | null;
+  english: boolean;
+  /** 還有幾個字沒會過，一定大於 0。 */
+  left: number;
+  /** 最近一次背這一課的時間；沒背過是 null。 */
+  recent: number | null;
+  /** 這一課在生效的考試範圍裡。 */
+  inExam: boolean;
+}
+/** 背單字的一批現在的樣子（§2-3 第 5 點）：words 是這一批會了幾個字；left 是這一課還剩幾個；next 是再來一批有幾個。 */
+export interface SelfBatch { name: string; words: number; left: number; next: number }
 /** 目錄的暫停／恢復寫進卡組屬性 `狀態` 的值。 */
 export type DeckStatusValue = '啟用' | '暫停';
 /** 引言框的候選加入的結果（State.addCandidates）。nothing：一項都沒搬（left 寫原因）。 */
@@ -215,6 +233,10 @@ export interface State {
   scope(pick: StudyPick): ScopeCount | null;
   /** 目錄的資料（D-097、D-142）：索引加上每個目標現在的記憶顏色與今天的份。 */
   catalog(): Catalog;
+  /** 還有字沒背的每一課，照目錄的順序；全部會過的不在裡面。還沒 ready 是空的。 */
+  selfRows(): readonly SelfRow[];
+  /** 背單字的這一批；不是背單字的範圍、那一課不見了是 null。 */
+  selfBatch(pick: StudyPick): SelfBatch | null;
   /** 卡組筆記的全部卡的目標（D-146）：這一篇啟用中、可以出的目標 ID；草稿、暫停、轉錄稿、還沒讀完是空的。 */
   deckTargets(path: string): readonly string[];
   /** 跨單元的出處要在哪裡找（§10）：那個單元的每一篇，照路徑，各自的材料照原順序；對不到單元是空的。科目算 path 這一篇的。 */
@@ -674,8 +696,58 @@ export function createState(options: StateOptions): State {
       const targets = catalogIndex().unitTargets(pick.unit);
       return 'since' in pick ? { targets, since: pick.since } : { targets };
     }
+    if ('self' in pick) {
+      // 選好的照留，只拿掉現在不能練、不用自己背的（中途暫停、改成一般題）。
+      const usable = selfIds(input(), unitPaths(pick.self));
+      return { targets: batchOf(pick.self, pick.since).targets.filter(id => usable.has(id)), since: pick.since };
+    }
     if ('deck' in pick && 'since' in pick) return { targets: catalogIndex().deckTargets(pick.deck), since: pick.since };
     return pick;
+  }
+
+  // ── 背單字、學字詞（D-273、tasks/self-study-words.md §2-3～§2-5）──
+
+  const unitPaths = (key: string): string[] => catalogIndex().unit(key)?.decks.map(deck => deck.path) ?? [];
+  /** 正在背的這一批：第一次問時選好就留著。別台裝置更早的紀錄晚到也不重選，不然第 11 個字會跑進來（L2 R4）。 */
+  let wordBatch: { key: string; since: number; round: ReturnType<typeof selfRound> } | null = null;
+  function batchOf(key: string, since: number): ReturnType<typeof selfRound> {
+    if (wordBatch?.key !== key || wordBatch.since !== since) wordBatch = { key, since, round: selfRound(input(), unitPaths(key), since) };
+    return wordBatch.round;
+  }
+  /** 一課的名稱：編號加「單字」或「字詞」，沒有編號的用檔名。 */
+  function selfName(unit: UnitNode, english: boolean): string {
+    if (unit.code === null) return unit.name;
+    const twice = catalogIndex().units.some(other => other !== unit && other.subject === unit.subject && other.code !== null && codeKey(other.code) === codeKey(unit.code ?? ''));
+    return `${twice ? `${unit.term ?? ''} ` : ''}${unit.code} ${english ? '單字' : '字詞'}`;
+  }
+  function selfRows(): SelfRow[] {
+    const value = input();
+    const { chosen, usable } = selection(dayOf(value.now, value.offset));
+    const { units, others } = catalogIndex();
+    const decks = new Map(selfLeft(value).map(row => [row.path, row]));
+    return [...units, ...others].flatMap(unit => {
+      const rows = unit.decks.flatMap(deck => decks.get(deck.path) ?? []);
+      const left = rows.reduce((sum, row) => sum + row.left, 0);
+      if (!left) return [];
+      const english = rows.some(row => row.english && row.left > 0);
+      const { term, subject, code } = unit;
+      return {
+        key: unit.key, name: selfName(unit, english), subject, english, left,
+        recent: rows.reduce<number | null>((latest, { recent }) => recent !== null && (latest === null || recent > latest) ? recent : latest, null),
+        inExam: usable && chosen !== null && term !== null && subject !== null && code !== null && unitInScope(chosen.file, { term, subject, code }),
+      };
+    });
+  }
+  function selfBatch(pick: StudyPick): SelfBatch | null {
+    const unit = 'self' in pick ? catalogIndex().unit(pick.self) : null;
+    if (!unit || !('self' in pick)) return null;
+    const value = input(), paths = unitPaths(unit.key);
+    const rows = selfLeft(value).filter(row => paths.includes(row.path));
+    const left = rows.reduce((sum, row) => sum + row.left, 0);
+    const chosen = batchOf(unit.key, pick.since).words, words = selfLearned(value, chosen);
+    // 整課暫停、改掉了，或這一批一個都還沒會就沒得練了：不說都會了（L2 R5）。一按下去就沒有字要背的照說。
+    if (!rows.length || (chosen.length && !words)) return null;
+    return { name: selfName(unit, rows.some(row => row.english)), words, left, next: Math.min(BATCH, left) };
   }
 
   // ── 考試範圍（tasks/exam-scope.md §3、§4）──
@@ -1360,6 +1432,8 @@ export function createState(options: StateOptions): State {
       const { chosen, usable } = selection(dayOf(value.now, value.offset));
       return paintCatalog(catalogIndex(), memoryColors(value), todayLeft(today, value), usable ? chosen?.file : null, currentTerm());
     },
+    selfRows: () => life.loaded ? selfRows() : [],
+    selfBatch: pick => life.loaded ? selfBatch(pick) : null,
     deckTargets: path => life.loaded ? catalogIndex().deckTargets(path) : [],
     unitMaterials(path, term, code) {
       const subject = deckMap.get(path)?.props.subject ?? null;
