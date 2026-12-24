@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseDeck } from '../src/core/deck/index.ts';
+import { parseDeck, relate } from '../src/core/deck/index.ts';
 import { encodeEntry, findDuplicateIds, mergeHistory, pointOf, stoppedBy } from '../src/core/study/index.ts';
 import type { History } from '../src/core/study/index.ts';
 import { createState } from '../src/state/index.ts';
@@ -86,25 +86,42 @@ function* changes(text: string, from: number): Generator<Change> {
   }
 }
 
-/** 這一行往上數，最近的一個最上層項目那一行寫的 ID：另外寫的簡單算法，不用被測的程式。 */
-function idsAbove(rows: readonly string[], line: number): string[] {
-  for (let i = line; i >= 0; i--) if (/^ ?[-*+] /.test(rows[i])) return [...rows[i].matchAll(/ \^([A-Za-z0-9-]+)/g)].map(match => match[1]);
-  return [];
-}
 /** 這一題是哪幾行：清單符號壞掉的下一行會接到它後面。 */
 function linesOf(rows: readonly string[], line: number): number[] {
   const lines = [line];
   for (let i = line + 1; i < rows.length && !/^\s*[-*+] /.test(rows[i]); i++) lines.push(i);
   return lines;
 }
+/** 這一行往上數，最近的一個最上層項目寫的 ID（「沿用」的是連到的那一個）：另外寫的簡單算法，不用被測的程式。 */
+function idsAbove(rows: readonly string[], line: number): string[] {
+  for (let i = line; i >= 0; i--) if (/^ ?[-*+] /.test(rows[i])) return [...linesOf(rows, i).map(row => rows[row]).join('\n').matchAll(/[ #\n]\^([A-Za-z0-9-]+)/g)].map(match => match[1]);
+  return [];
+}
+
+/** 讀改過的那一篇：會出的每一題在第幾行、記到哪裡；keys 是整個 vault 會出的每一份。 */
+interface Reading { asked: { id: string; line: number }[]; keys: string[]; problems: unknown[] }
+function readAlone(text: string): Reading {
+  const deck = parseDeck(text), doubled = new Set(findDuplicateIds([{ path: P, deck }]).map(each => each.id));
+  const targets = deck.targets.filter((face): face is typeof face & { id: string } => face.id !== null && face.ok && !doubled.has(pointOf(face.id)));
+  return { asked: targets.flatMap(({ id, prompts }) => prompts.map(({ line }) => ({ id, line }))), keys: targets.map(({ id }) => id), problems: deck.problems };
+}
+/** 「沿用」的那一篇：原來那幾筆在另一篇、不改。 */
+function readCarrying(origin: string): (text: string) => Reading {
+  const fixed = { path: 'O.md', deck: parseDeck(origin) };
+  return text => {
+    const deck = parseDeck(text), { decks, problems } = relate([fixed, { path: P, deck }], () => 0);
+    const faces = decks.flatMap(entry => entry.deck.targets.flatMap(({ id, ok, prompts }) => id !== null && ok ? [{ path: entry.path, id, prompts }] : []));
+    return { asked: faces.flatMap(({ path, id, prompts }) => prompts.filter(({ from }) => (from?.path ?? path) === P).map(({ line }) => ({ id, line }))), keys: faces.map(({ id }) => id), problems: [...deck.problems, ...problems.values()] };
+  };
+}
 
 /** 每一種改法之後，會出的題目記到哪裡；回傳記錯的是哪些改法，後面接原本的鍵與現在的鍵。 */
-function mistakes(text: string, from: number, adjust: (history: History) => History = history => history): { tried: number; wrong: Map<string, string[]> } {
-  const original = parseDeck(text);
+function mistakes(text: string, from: number, read: (text: string) => Reading = readAlone, adjust: (history: History) => History = history => history): { tried: number; wrong: Map<string, string[]> } {
+  const original = read(text);
   assert.deepEqual(original.problems, [], text);
-  const recorded = new Set(original.targets.flatMap(face => face.id ?? []));
+  const recorded = new Set(original.keys);
   /** 原本每一行的題目記在哪裡。 */
-  const keyAt = new Map(original.targets.flatMap(face => face.prompts.map(prompt => [prompt.line, face.id] as const)));
+  const keyAt = new Map(original.asked.map(({ id, line }) => [line, id] as const));
   const history = adjust(mergeHistory([{ path: LOG, text: [...recorded].map((lt, i) =>
     encodeEntry(`2026-10-20T19:00:0${String(i)}.000+08:00`, { lt, r: 'good', v: '12345678' })).join('\n') }]));
   const wrong = new Map<string, string[]>();
@@ -114,15 +131,12 @@ function mistakes(text: string, from: number, adjust: (history: History) => Hist
   let tried = 0;
   for (const change of changes(text, from)) {
     tried++;
-    const deck = parseDeck(change.text), rows = change.text.split('\n');
-    const doubled = new Set(findDuplicateIds([{ path: P, deck }]).map(each => each.id));
-    for (const { id, ok, prompts } of deck.targets) {
-      if (id === null || !ok || stopped(id) || doubled.has(pointOf(id))) continue;
-      for (const prompt of prompts) {
-        const own = linesOf(rows, prompt.line).flatMap(row => change.origins[row]).flatMap(line => keyAt.get(line) ?? []);
-        if (!idsAbove(rows, prompt.line).includes(pointOf(id))) report(change.label, `${id} 不是上面那一筆的`);
-        else if (recorded.has(id) ? own.length && !own.includes(id) : splitBefore.has(id)) report(change.label, `${own.join('、')} → ${id}`);
-      }
+    const rows = change.text.split('\n');
+    for (const { id, line } of read(change.text).asked) {
+      if (stopped(id)) continue;
+      const own = linesOf(rows, line).flatMap(row => change.origins[row]).flatMap(at => keyAt.get(at) ?? []);
+      if (!idsAbove(rows, line).includes(pointOf(id))) report(change.label, `${id} 不是上面那一筆的`);
+      else if (recorded.has(id) ? own.length && !own.includes(id) : splitBefore.has(id)) report(change.label, `${own.join('、')} → ${id}`);
     }
   }
   return { tried, wrong };
@@ -157,8 +171,37 @@ for (const { name, where, text, from } of PLACES) void test(`只改一個地方�
   assert.deepEqual(known.filter(label => !wrong.has(label)), [], '已經不會記錯的例外要拿掉');
 });
 
+// ── 沿用（§12-8）：改的是寫「沿用」的那一篇 ──
+
+/** 沿用每一個樣本：這一課另外加的幾題。 */
+const CARRIED: Record<string, string> = {
+  比較組: '    - 為什麼：看部首\n    - ==側==著睡。\n    - ==測==驗\n',
+  只有拼字的字: '    - 出處：p.143\n    - 拼字：the ==metro== map（捷運）\n',
+  三份進度的單字: '    - 過去式：He ==broke== it.\n    - 過去分詞：It is ==broken==.\n    - 拼字：Do not ==break== it.\n',
+  多音字: '    - 讀音：校長（＿＿） :: ㄓㄤˇ\n        - 選項：ㄓㄤˇ;;ㄔㄤˊ\n    - 字義：「長度」的長是什麼意思？ :: 長短\n',
+  帶連結題的一般一筆: '    - 熱氣球為什麼會飛？ :: 裡面的空氣熱\n    - 出處：p.9｜份量：完整\n    - 煙為什麼往上？ :: 比較熱\n',
+  混好幾種題型的一筆: '    - get ==on== the train\n    - 打字：get ==off== the bus\n    - 排序：==he goes== ==to school== ==by bus==.\n',
+};
+const LINK = (id: string): string => `- 沿用：[[甲#^${id}|那一筆]]\n`;
+const CARRYING = Object.entries(CARRIED).flatMap(([name, own]) => {
+  const { subject, before, own: origin } = SAMPLES[name], h = HEAD(subject);
+  // 前面那一筆也沿用時，用它原來的題目當這一課加的。
+  const other = LINK('bbbbbb') + before.split('\n').slice(1).filter(row => !row.startsWith('    - 比較')).join('\n');
+  return [['單獨一篇', ''], ['前面有同種類的一筆', before.replace('^bbbbbb', '^cccccc')], ['前面有另一處沿用', other]].map(([where, first]) => ({ name, where, origin: h + (where === '前面有同種類的一筆' ? '' : before) + origin, text: h + first + LINK('aaaaaa') + own, from: (h + first).length }));
+});
+/** 「沿用」那一行不見了、和上下一行對調，和名稱那一行的例外一樣；0 是和上一行，1 是和下一行。 */
+const CARRIED_SWAPS: Record<string, readonly number[]> = { 比較組: [0], 只有拼字的字: [0], 三份進度的單字: [0, 1], 多音字: [1], 帶連結題的一般一筆: [0, 1], 混好幾種題型的一筆: [1] };
+for (const { name, where, origin, text, from } of CARRYING) void test(`只改一個地方：沿用${name}，${where}`, () => {
+  const { tried, wrong } = mistakes(text, from, readCarrying(origin));
+  assert.ok(tried > 900, String(tried));
+  const row = text.slice(0, from).split('\n').length - 1;
+  const known = where === '單獨一篇' ? [] : [...nameLost(row), ...CARRIED_SWAPS[name].map(after => swapped(row + after))];
+  assert.deepEqual([...wrong].filter(([label]) => !known.includes(label)), [], '記到別的地方');
+  assert.deepEqual(known.filter(label => !wrong.has(label)), [], '已經不會記錯的例外要拿掉');
+});
+
 void test('上面的測試抓得到：拿掉「以前分開記的先停」，改一個地方就會讀成一份的樣本都有記錯的', () => {
-  const caught = PLACES.filter(({ where, text, from }) => where === '單獨一篇' && mistakes(text, from, history => ({ ...history, split: [] })).wrong.size).map(({ name }) => name);
+  const caught = PLACES.filter(({ where, text, from }) => where === '單獨一篇' && mistakes(text, from, readAlone, history => ({ ...history, split: [] })).wrong.size).map(({ name }) => name);
   assert.deepEqual(caught, ['比較組', '只有拼字的字', '只挖一句的一聯詩'], '其他的要壞掉好幾個地方才會，或本來就是一份');
 });
 

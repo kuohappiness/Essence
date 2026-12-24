@@ -310,7 +310,7 @@ function lowersHead(block: string, names: ReadonlySet<string>): boolean {
   return !ALWAYS_CAPITAL.has(bare) && !names.has(bare);
 }
 
-/** 英文卡組的句子排序，句首那塊要照小寫出的題標上 lower（parse.ts 讀完整份才呼叫，人名要看整份卡組）。 */
+/** 英文卡組的句子排序，句首那塊要照小寫出的題標上 lower（parse.ts 讀完整份才呼叫，人名要看整份卡組）。`沿用` 併進新的題目之後會再算一次，上次標的不算數。 */
 export function markLowerHeads(targets: readonly Target[]): void {
   let names: Set<string> | null = null;
   for (const target of targets) {
@@ -320,6 +320,6 @@ export function markLowerHeads(targets: readonly Target[]): void {
     if (!order.prompts.some(cells => cells.starts[0] && /^\p{Lu}/u.test(cells.words[0]))) continue;
     names ??= capitalNames(targets);
     const seen = names;
-    target.kind = { id: 'order', order: { ...order, prompts: order.prompts.map(cells => cells.starts[0] && lowersHead(cells.words[0], seen) ? { ...cells, lower: true as const } : cells) } };
+    target.kind = { id: 'order', order: { ...order, prompts: order.prompts.map(({ lower: _, ...cells }) => cells.starts[0] && lowersHead(cells.words[0], seen) ? { ...cells, lower: true as const } : cells) } };
   }
 }

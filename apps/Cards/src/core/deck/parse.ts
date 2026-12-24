@@ -5,7 +5,7 @@ import { splitUnit } from './sources.ts';
 import { createFieldReader, defaultFields, fieldStart, FORMAT1_FIELDS } from './fields.ts';
 import { linesOf, listTree, markdownOf, nameIds, questionSyntax, rawItem, stripId } from './markdown.ts';
 import type { Item, Line } from './markdown.ts';
-import { ALT_LIKE, altMentions, bareOptionProblems, comparedWith, markLowerHeads, hasOptionSeparator, optionsTaken, leadWordOf, pairWordOf, readKind, readTyping, typedAnswer } from './question-types.ts';
+import { ALT_LIKE, altMentions, bareOptionProblems, comparedWith, hasOptionSeparator, optionsTaken, leadWordOf, pairWordOf, readKind, readTyping, settleTargets, typedAnswer } from './question-types.ts';
 import type { OptionLine } from './question-types.ts';
 import { readFormat2 } from './format2/read.ts';
 import type { Deck, DeckProps, Point, Problem, ProblemCode, Prompt, Target, TargetLayout } from './types.ts';
@@ -152,9 +152,9 @@ export function parseDeck(text: string, options?: { layout?: boolean; subject?: 
   // 文法、變化與句子排序只在英文的卡組（§1-1）：結尾的詞別科也會用。
   const subject = (props.subject ?? options?.subject ?? null)?.trim();
   if (props.format === 2) {
-    const points = readFormat2(lines, start, props, { subject: subject ?? null, problems, layouts });
+    const { points, carries } = readFormat2(lines, start, props, { subject: subject ?? null, problems, layouts });
     targets.push(...points.flatMap(point => point.faces));
-    return finish(points);
+    return { ...finish(points), carries };
   }
   const english = subject === '英文';
   const bare = options?.bare === true;
@@ -326,11 +326,8 @@ export function parseDeck(text: string, options?: { layout?: boolean; subject?: 
   }
   return finish(targets.map(pointOfTarget));
 
-  /** 要整篇讀完才知道的：一列可以放好幾個的單選、英文句子排序句首那塊寫成大寫的（D-266 第 4 點：哪些字在句中也大寫）。 */
   function finish(points: Point[]): ReturnType<typeof result> {
-    const shown = targets.flatMap(target => target.variants ?? [target]);
-    manyGroups(shown);
-    if (subject === '英文') markLowerHeads(shown);
+    settleTargets(targets, subject === '英文');
     problems.sort((a, b) => a.line - b.line);
     return result(points);
   }
@@ -349,16 +346,4 @@ function unreadPoints(lines: readonly Line[]): Point[] {
     const ids = new Set([...trailing ? [trailing.id] : [], ...middle.map(each => each.id)]);
     return [...ids].map((id): Point => ({ id, line: at, name: line.raw.trim(), implicit: false, fields: defaultFields(), ok: false, prints: [], faces: [] }));
   });
-}
-
-/**
- * 一列可以放好幾個是整組的（tasks/matching-many.md §3）：同一篇、key 相同的單選目標（有沒有 ID、暫停沒有都算）只要有一題的答案兩個以上，
- * 這些目標的 many 都是 true。今天只出一部分的列時，卡的樣子才不會變。
- */
-function manyGroups(targets: readonly Target[]): void {
-  const many = new Set<string>();
-  for (const target of targets) if (target.kind?.id === 'single' && target.kind.single.many) many.add(target.kind.single.key);
-  for (const target of targets) {
-    if (target.kind?.id === 'single' && !target.kind.single.many && many.has(target.kind.single.key)) target.kind = { id: 'single', single: { ...target.kind.single, many: true } };
-  }
 }

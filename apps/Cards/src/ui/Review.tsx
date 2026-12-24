@@ -240,7 +240,7 @@ export function Review(props: ReviewProps): React.JSX.Element {
   /** 選了一項：交出畫面上那張卡（回看時是回看的那張），關掉選單；卡片的狀態不動（D-160 第 2、3 點）。 */
   const choose = (kind: ReportKind): void => {
     const current = latest.current;
-    if (current.kind === 'card') props.onReport?.(kind, { deck: current.card.card.deck, lt: current.card.card.lt, v: current.card.card.prompt.fingerprint });
+    if (current.kind === 'card') props.onReport?.(kind, { deck: current.card.card.prompt.from?.path ?? current.card.card.deck, lt: current.card.card.lt, v: current.card.card.prompt.fingerprint });
     closeMenu();
   };
 

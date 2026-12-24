@@ -33,15 +33,18 @@ const KINDS = new Map<string, NonNullable<Opening['kind']>>([
   ...DATA.map(word => [word, 'data'] as const), ...BELOW.map(word => [word, 'below'] as const), ['選項', 'options'], ['比較', 'compare'],
 ]);
 
+/** 有沒有中文字：分英文單字那一行的兩邊、例句的英文與中文。 */
+export const hasHan = (text: string): boolean => /\p{Script=Han}/u.test(text);
+
 /** 冒號：全形，或後面不是冒號的半形（`複數 :: plural` 是問答，不是開頭詞）。 */
-const COLON = '(?:：|:(?!:))';
+export const COLON = '(?:：|:(?!:))';
 const WORD = [...KINDS.keys()].join('|');
 /** 沒有加粗的；加粗的兩種（`**拼字**：`、`**拼字：**`）。內容自己開頭的粗體（`比較：**測**;;側`）留在內容裡。 */
 const PLAIN = new RegExp(`^\\s*(${WORD})\\s*${COLON}\\s*`);
 const BOLD = new RegExp(`^\\s*\\*\\*\\s*(${WORD})\\s*(?:\\*\\*\\s*${COLON}|${COLON}\\s*\\*\\*)\\s*`);
 
 /** 認開頭詞時看的字：第一個冒號以前看不見的字元不算（`比<零寬空白>較：`），不然比較組會默默讀成一般的一筆。冒號後面照原文。 */
-function shownLead(text: string): string {
+export function shownLead(text: string): string {
   const colon = text.search(/[：:]/), end = colon < 0 ? text.length : colon;
   return withoutUnseen(text.slice(0, end)) + text.slice(end);
 }

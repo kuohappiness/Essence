@@ -102,7 +102,7 @@ function groupOf(chosen: Target, deckTargets: readonly Target[], random: () => n
 }
 
 /**
- * 一張比較卡（§5-2、§5-3）。mates[0] 是選中的目標；只有兩個選項的組，出過的字出兩句；每個字鍵剛好一格時多放一句，從還有別句的字裡選。
+ * 一張比較卡（§5-2、§5-3）。mates[0] 是選中的目標；只有兩個選項的組，出過的字出兩句（格式 2 第一次也是，PickGroup.twice）；每個字鍵剛好一格時多放一句，從還有別句的字裡選。
  * deckTargets 是這篇卡組全部的目標。
  */
 export function pickCardOf(fields: { deck: string; isNew: boolean; early: boolean }, mates: readonly PickMate[], deckTargets: readonly Target[]): Card {
@@ -114,7 +114,7 @@ export function pickCardOf(fields: { deck: string; isNew: boolean; early: boolea
   // 照筆記順序排，範圍怎麼排都是同一張卡。
   for (const mate of [...mates].sort((a, b) => compareNote(a.target, b.target))) {
     const order = rotation(mate.target, mate.shown);
-    const count = group.members.length === 2 && mate.shown.size > 0 ? 2 : 1;
+    const count = group.members.length === 2 && (group.twice || mate.shown.size > 0) ? 2 : 1;
     for (const prompt of order.slice(0, count)) cells.push(cellOf(group, mate, prompt));
     if (order.length > count) rest.push({ mate, prompt: order[count] });
   }
@@ -242,12 +242,13 @@ function singleAssembled(fields: { deck: string; isNew: boolean; early: boolean 
 /**
  * 一張單選或配對的卡（§4、§5）：mates[0] 是選中的目標，其他是要併的同一張的目標（呼叫的一方照 singleCardKey 找、照今天答過沒有決定整組或只出答錯的）。
  * 每個目標一格，題目照出題歷史輪替（第一次出基本題，之後出最久沒出的，同比較卡）；格子照筆記順序排好再打散，範圍怎麼排都是同一張卡。
+ * 只有兩個選項時一個目標兩格，防止用猜的（格式 2，syntax.md §12-5；舊格式最少三個選項）。
  */
 export function singleCardOf(fields: { deck: string; isNew: boolean; early: boolean }, mates: readonly PickMate[]): Card {
   const chosen = mates[0];
   const single = singleOf(chosen.target);
   if (!single) throw TypeError('不是單選：' + chosen.target.name);
-  const cells = [...mates].sort((a, b) => compareNote(a.target, b.target)).map(mate => singleCell(single, mate, rotation(mate.target, mate.shown)[0]));
+  const cells = [...mates].sort((a, b) => compareNote(a.target, b.target)).flatMap(mate => rotation(mate.target, mate.shown).slice(0, single.options.length === 2 ? 2 : 1).map(prompt => singleCell(single, mate, prompt)));
   return singleAssembled(fields, chosen, single, cells);
 }
 

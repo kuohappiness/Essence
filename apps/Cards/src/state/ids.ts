@@ -1,5 +1,5 @@
 import { assignIds, blockIds, newId, occupiedIds, parseDeck, setTargetId } from '../core/deck/index.ts';
-import type { Deck, Point, ProblemCode } from '../core/deck/index.ts';
+import type { Deck, Point, Problem, ProblemCode } from '../core/deck/index.ts';
 import { findDuplicateIds, pointOf } from '../core/study/index.ts';
 import type { DuplicateId, DuplicateTarget, History } from '../core/study/index.ts';
 import { canRead } from '../core/version/index.ts';
@@ -32,13 +32,13 @@ export interface Malformed { line: number; at: number; name: string; code: Probl
 const NESTED = '少縮了一層？要拆出來自成一筆，就在上面寫一行名稱';
 /**
  * 這一版寫法有問題的目標：解析時的 error（目標的 ok 是 false），不含 ambiguous-id（它已經是待處理的問題，小視窗會列）；
- * 同一個目標只列一次，原因用它第一個問題（problems 照行號排好）。nested 是看紀錄才知道少縮了一層的。
+ * 同一個目標只列一次，原因用它第一個問題（problems 照行號排好）；「沿用」的一項也列。related 是要看整個 vault 才知道的（core/deck 的 relate）。nested 是看紀錄才知道少縮了一層的。
  */
-function malformedOf(deck: Deck, nested: readonly Point[]): Malformed[] {
+function malformedOf(deck: Deck, nested: readonly Point[], related: readonly Problem[]): Malformed[] {
   const found = new Map<number, Malformed>(nested.map(point => [point.line, { line: point.line, at: point.line, name: point.name, code: 'entry-invalid', reason: NESTED }]));
-  for (const problem of deck.problems) {
+  for (const problem of [...deck.problems, ...related]) {
     if (problem.level !== 'error' || problem.code === 'ambiguous-id' || problem.targetLine === null || found.has(problem.targetLine)) continue;
-    const point = deck.points.find(each => each.line === problem.targetLine);
+    const point = deck.points.find(each => each.line === problem.targetLine) ?? deck.carries?.find(each => each.line === problem.targetLine);
     if (point) found.set(point.line, { line: point.line, at: problem.line, name: point.name, code: problem.code, reason: problem.message });
   }
   return [...found.values()].sort((a, b) => a.line - b.line);
@@ -404,11 +404,11 @@ export function createIdTracker(options: IdTrackerOptions) {
       return found;
     },
     /** 寫法有問題的目標從最近一版已解析的卡組拿，不另外解析（技術債 A8、D1）。 */
-    status(path: string): { missing: number; issues: IdIssue[]; malformed: Malformed[] } {
+    status(path: string, related: readonly Problem[] = []): { missing: number; issues: IdIssue[]; malformed: Malformed[] } {
       const text = texts.get(path), deck = versions.get(path);
       const missing = text === undefined ? 0 : assignIds(text, { taken: new Set(), skip: lines(path) }).assigned.length;
       const issues = [...pending.get(path) ?? [], ...conflicted.get(path) ?? []].map(item => item.issue).sort((a, b) => a.line - b.line);
-      return { missing, issues, malformed: deck ? malformedOf(deck, nested.get(path) ?? []) : [] };
+      return { missing, issues, malformed: deck ? malformedOf(deck, nested.get(path) ?? [], related) : [] };
     },
     /**
      * 讀不到的卡組與紀錄都讀到了（state-load §3-2）：暫定的 changed 換成的 ID 現在出現在紀錄裡（那份紀錄讀不到時才被當成

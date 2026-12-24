@@ -1,7 +1,7 @@
 import { PICK_NEEDS } from '../version/index.ts';
 import { readPick } from './kinds/group.ts';
 import { readChoice } from './kinds/polyphone.ts';
-import { readOrder, readSentence } from './kinds/order.ts';
+import { markLowerHeads, readOrder, readSentence } from './kinds/order.ts';
 import { readCouplet } from './kinds/couplet.ts';
 import { optionsInvalid, readOptionLines, readSingle } from './kinds/single.ts';
 import type { PickReading } from './kinds/group.ts';
@@ -17,7 +17,7 @@ export { pickWord } from './kinds/group.ts';
 export { choiceProblems } from './kinds/polyphone.ts';
 export { comparedWith } from './kinds/group.ts';
 export { leadWordOf, mentions, pairWordOf, readTyping } from './kinds/typing.ts';
-export { ALT_LIKE, altMentions, markLowerHeads, movingTails, otherSentences, poemOf, sentenceOf, shownTails } from './kinds/order.ts';
+export { ALT_LIKE, altMentions, movingTails, otherSentences, poemOf, sentenceOf, shownTails } from './kinds/order.ts';
 export { coupletLines } from './kinds/couplet.ts';
 export { countBlanks } from './kinds/shared.ts';
 export { forbiddenOption, hasOptionSeparator } from './kinds/single.ts';
@@ -84,4 +84,26 @@ export function needsOf(deck: Pick<Deck, 'targets' | 'problems'>): string[] {
   }
   if (deck.problems.some(problem => problem.code === 'pick-answer-invalid')) needs.add(PICK_NEEDS);
   return [...needs];
+}
+
+/**
+ * 要整篇讀完才知道的：一列可以放好幾個的單選、英文句子排序句首那塊寫成大寫的（D-266 第 4 點：哪些字在句中也大寫）。
+ * 直接換掉目標的 kind，所以格式 2 併進別篇的題目之後要再跑時，先複製目標（format2/relate.ts）。
+ */
+export function settleTargets(targets: readonly Target[], english: boolean): void {
+  const shown = targets.flatMap(target => target.variants ?? [target]);
+  manyGroups(shown);
+  if (english) markLowerHeads(shown);
+}
+
+/**
+ * 一列可以放好幾個是整組的（tasks/matching-many.md §3）：同一篇、key 相同的單選目標（有沒有 ID、暫停沒有都算）只要有一題的答案兩個以上，
+ * 這些目標的 many 都是 true。今天只出一部分的列時，卡的樣子才不會變。
+ */
+function manyGroups(targets: readonly Target[]): void {
+  const many = new Set<string>();
+  for (const target of targets) if (target.kind?.id === 'single' && target.kind.single.many) many.add(target.kind.single.key);
+  for (const target of targets) {
+    if (target.kind?.id === 'single' && !target.kind.single.many && many.has(target.kind.single.key)) target.kind = { id: 'single', single: { ...target.kind.single, many: true } };
+  }
 }

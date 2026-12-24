@@ -183,7 +183,8 @@ export function nextCard(today: Today, input: TodayInput, pick: Pick): Next {
 
 /** 今天的份裡屬於這個範圍的；再複習一些不算。 */
 function shareOf(today: Today, pick: Exclude<Pick, { more: true }>): QueueItem[] {
-  if ('deck' in pick) return today.share.filter(item => item.deck === pick.deck);
+  // 用「沿用」帶到這一篇的也算（syntax.md §12-8）。
+  if ('deck' in pick) return today.share.filter(item => item.deck === pick.deck || slotOf(today, item.lt).target.homes?.some(home => home.path === pick.deck));
   if ('targets' in pick) { const ids = new Set(pick.targets); return today.share.filter(item => ids.has(item.lt)); }
   return today.share.filter(item => item.subject === pick.subject);
 }

@@ -1,5 +1,5 @@
 import { codeKey, sourceLinks, termKey, termRank } from '../deck/index.ts';
-import type { Deck, Target } from '../deck/index.ts';
+import type { Deck, SourceItem, Target } from '../deck/index.ts';
 import type { MemoryColor, WeakDeck } from '../study/index.ts';
 import { compareCode, compareTerm } from './order.ts';
 export { compareCode, compareTerm };
@@ -174,19 +174,31 @@ export function buildIndex(decks: readonly CatalogDeck[], stopped: (id: string) 
     }
     deckIds.set(entry.path, ids);
   }
+  // 別篇用「沿用」帶到的（syntax.md §12-8）：那一篇的單篇練習也算；單元與考試範圍在下面，和出處寫到的單元同一條路。
+  const byPath = new Map(sorted.map(entry => [entry.path, entry.deck.props]));
+  for (const { target } of owned) for (const { path } of target.homes ?? []) deckIds.get(path)?.push(target.id);
   for (const { entry, target, own, label } of owned) {
     const { subject, term, unit: ownUnit } = entry.deck.props;
     const written = new Set<string>();
-    const items = sourceLinks(target.fields.sources, entry.deck.props);
+    const links = sourceLinks(target.fields.sources, entry.deck.props), homes = target.homes ?? [];
+    // 自己的單元寫的是課外，別的單元沿用它：只在沿用的單元算考試範圍。
+    const outside = links.length > 0 && links.every(item => item.outside === true);
+    const carried = homes.flatMap(({ path, sources }): Pick<SourceItem, 'link' | 'basis' | 'missed'>[] => {
+      const props = byPath.get(path);
+      if (!props) return [];
+      const unit = props.term !== null && props.unit !== null ? [{ link: { kind: 'unit' as const, term: props.term, unit: props.unit.code, rest: null } }] : [];
+      return [...unit, ...sourceLinks(sources, props)];
+    });
+    const items = [...links, ...carried];
     const belongs = new Map<string, MemberUnit>();
-    if (subject !== null && term !== null && ownUnit !== null) belongs.set(own, { term, subject, code: ownUnit.code, basis: 'own' });
+    if (subject !== null && term !== null && ownUnit !== null && !(outside && homes.length)) belongs.set(own, { term, subject, code: ownUnit.code, basis: 'own' });
     for (const { link, basis = 'written' } of items) {
       if (link.kind !== 'unit' || subject === null) continue;
       const key = unitKey(link.term, subject, link.unit), known = belongs.get(key);
       if (!known) belongs.set(key, { term: link.term, subject, code: link.unit, basis });
       else if (known.basis === 'carried') known.basis = basis;
     }
-    if (subject !== null) members.push({ id: target.id, name: target.name, path: entry.path, line: target.line, sources: target.fields.sources, subject, own: label ?? fileName(entry.path), units: [...belongs.values()], missed: items.some(item => item.missed), outside: items.length > 0 && items.every(item => item.outside === true) });
+    if (subject !== null) members.push({ id: target.id, name: target.name, path: entry.path, line: target.line, sources: target.fields.sources, subject, own: label ?? fileName(entry.path), units: [...belongs.values()], missed: items.some(item => item.missed), outside: outside && !homes.length });
     for (const { link } of items) {
       if (link.kind !== 'unit') continue;
       const key = subject !== null ? unitKey(link.term, subject, link.unit) : null;

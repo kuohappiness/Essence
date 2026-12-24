@@ -69,10 +69,12 @@ function QaCard({ props, parts }: { props: BodyProps; parts: QaParts }): React.J
   const extras = [...prompt.extras, ...card.target.shared];
   const say = sayWith(speech);
   const speak = speakWith(view);
-  const sources = sourceLinks(card.target.fields.sources, owner(card.deck));
-  const deckMaterials = materials(card.deck);
-  const links = sources.map(item => ({ ...item, label: sourceLabel(item), target: resolveSource(app, card.deck, deckMaterials, item.link, (term, code) => units(card.deck, term, code)) }));
-  const fallback = sources.length ? null : firstMaterial(app, card.deck, deckMaterials);
+  // 題目寫在別篇的「沿用」底下時，出處看那一篇的（syntax.md §12-8）。
+  const path = prompt.from?.path ?? card.deck;
+  const sources = sourceLinks(prompt.from?.sources ?? card.target.fields.sources, owner(path));
+  const deckMaterials = materials(path);
+  const links = sources.map(item => ({ ...item, label: sourceLabel(item), target: resolveSource(app, path, deckMaterials, item.link, (term, code) => units(path, term, code)) }));
+  const fallback = sources.length ? null : firstMaterial(app, path, deckMaterials);
   const hasSource = links.some(item => item.target) || fallback !== null || links.length > 0;
   // 接句卡（D-185、tasks/couplet-cards.md §3）：詩名在最上面；每一句一段不換行的字，放不下才換行；記憶錨點的子項目一行一列。
   const couplet = card.target.kind?.id === 'couplet' ? card.target.kind.couplet : undefined;
@@ -94,7 +96,7 @@ function QaCard({ props, parts }: { props: BodyProps; parts: QaParts }): React.J
       {couplet
         ? <div className="ec-couplet">{couplet.lines.map((line, index) => <Markdown key={index} className={'ec-couplet-line' + (couplet.lines.length === 1 ? ' is-whole' : '')} app={app} text={line} sourcePath={card.deck} mode="cloze" revealed={parts.revealedQuestion}
           tail={index === lastLine ? <Speaker texts={speak(parts.spoken)} say={say} /> : undefined} onReady={index === lastLine ? onPainted : undefined} onFail={(error, path) => { onFail('front', error, path); }} />)}</div>
-        : <Markdown app={app} text={question} sourcePath={card.deck} mode={parts.mode} revealed={parts.revealedQuestion}
+        : <Markdown app={app} text={question} sourcePath={path} mode={parts.mode} revealed={parts.revealedQuestion}
           lines={parts.lines} words={parts.words} onSlot={parts.lines > 0 ? onSlot : undefined}
           english={view.english} tail={<Speaker texts={speak(parts.spoken)} say={say} />} onReady={onPainted} onFail={(error, path) => { onFail('front', error, path); }} />}
     </div>
@@ -105,7 +107,7 @@ function QaCard({ props, parts }: { props: BodyProps; parts: QaParts }): React.J
       {extras.length > 0 && <div className="ec-ex">{extras.map((extra, index) => {
         const { label, body } = extraLabel(extra);
         const row = (text: string, spoken: string | null, lang?: string): React.JSX.Element => <div className="ec-ex-row" lang={lang}>
-          <Markdown app={app} text={text} sourcePath={card.deck} revealed tail={spoken === null ? undefined : <Speaker texts={speak(spoken)} say={say} />} onFail={(error, path) => { onFail('back', error, path); }} />
+          <Markdown app={app} text={text} sourcePath={index < prompt.extras.length ? path : card.deck} revealed tail={spoken === null ? undefined : <Speaker texts={speak(spoken)} say={say} />} onFail={(error, path) => { onFail('back', error, path); }} />
         </div>;
         // 記憶錨點在冒號後面換行（D-184 補充，使用者 2026-11-06），喇叭在第二行最後、念整項的英文（一項一個喇叭）。
         const broken = label === ANCHOR_LABEL ? anchorBreak(body) : null;
@@ -134,7 +136,7 @@ function QaCard({ props, parts }: { props: BodyProps; parts: QaParts }): React.J
         <span className={'ec-srcw' + (tipOpen ? ' is-tip' : '')}>
           <button type="button" className="ec-ico sm" aria-label="出處" onClick={() => { setTipOpen(!tipOpen); }}><Icon type="book" /></button>
           {tipOpen && (links.length ? links : [{ label: '出處', target: fallback }]).map((item, index) => item.target
-            ? <button key={index} type="button" className="ec-tip" onClick={() => { openLink(item.target ?? '', card.deck); }}>{item.label} ↗</button>
+            ? <button key={index} type="button" className="ec-tip" onClick={() => { openLink(item.target ?? '', path); }}>{item.label} ↗</button>
             : <span key={index} className="ec-tip is-text">{item.label}</span>)}
         </span>
       </div>}
@@ -150,7 +152,7 @@ function FlipBody(props: BodyProps): React.JSX.Element {
   const answer = prompt.kind === 'qa' ? prompt.answer : null;
   return <QaCard props={props} parts={{
     mode: prompt.kind === 'cloze' ? 'cloze' : 'plain', revealedQuestion: revealed, lines: 0, words: [], spoken: questionOf(prompt), copying: false, middle: null, last: null,
-    head: answer !== null && <div className="ec-a"><Markdown app={app} text={answer} sourcePath={card.deck} revealed tail={<Speaker texts={speakWith(view)(answer)} say={sayWith(speech)} />} onFail={(error, path) => { onFail('back', error, path); }} /></div>,
+    head: answer !== null && <div className="ec-a"><Markdown app={app} text={answer} sourcePath={prompt.from?.path ?? card.deck} revealed tail={<Speaker texts={speakWith(view)(answer)} say={sayWith(speech)} />} onFail={(error, path) => { onFail('back', error, path); }} /></div>,
   }} />;
 }
 

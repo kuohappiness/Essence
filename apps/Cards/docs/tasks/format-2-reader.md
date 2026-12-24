@@ -36,7 +36,7 @@
 interface Deck {
   props: DeckProps;     // 多兩欄：format: 1 | 2 | false（有寫但讀不懂）、selfPaced: boolean（新卡: 自己背）
   points: Point[];      // 新：照行號
-  carries: Carry[];     // 新：沿用；舊格式是空的
+  carries?: Carry[];    // 新：沿用；舊格式沒有
   targets: Target[];    // 舊格式照舊；格式 2 是每個 point 的 faces 照順序接起來
   problems: Problem[];
 }
@@ -50,6 +50,7 @@ interface Point {
   loose?: true;                     // 可能是少縮了一層：答過沒有要看紀錄，由 state/ids.ts 判斷
   prints: readonly string[];        // 底下每一題的指紋，用來認出改動前後是同一筆
   faces: readonly Target[];         // 展開的進度；沒有題目、只占用 ID 的是空的
+  source?: { /* … */ };             // 格式 2 才有：讀好、還沒展開的題目，別篇的沿用併進來時重新展開
 }
 /** 格式 2 的 Target：id 是完整的鍵（k7m2qa、u4a2tr.spell、x9k2mq:測），那一筆還沒有 ID 時是 null；line 是那一筆的行。 */
 interface Target {
@@ -57,8 +58,10 @@ interface Target {
   order?: number;                   // 同一行好幾份時的先後；舊格式沒有
   self?: true;                      // 由孩子自己背（讀的時候定，跟著原來那一篇，搬到沿用那一篇也不變）
   variants?: readonly Target[];     // 這一份混了好幾種題型時，一種一個（下面）；只有一種時沒有
+  homes?: readonly Place[];         // 別篇用沿用帶到的每一處（只有啟用的）：考試範圍、單篇的全部卡與小考也算那幾篇
 }
-type Prompt = /* …照舊 */ { front?: string; from?: { path: string; line: number } };
+interface Place { path: string; line: number; sources: readonly string[] }   // 一項沿用在哪裡，和它自己的出處
+type Prompt = /* …照舊 */ { front?: string; from?: Place };
 ```
 
 - **同一份進度可以混好幾種題型**：規範讓 `選項` 只管一題，一般的一筆也可以同時有翻面、`打字`、`排序`。現在的型別是一個目標一種 `kind`，`compose.ts` 遇到對不上的會丟錯。做法是照「題型＋哪一組選項」分成幾個 `variants`，每個都是只帶自己那幾題的 `Target`，現有的組卡、判分、配對直接能用。
@@ -75,11 +78,11 @@ optionKey(text: string): string | null           // 五步；空的、還留著 
 compareValue(text: string): string | null        // 比對值，不進紀錄；讀不成鍵的是 null
 // core/deck/need.ts       「這一篇這一版讀不讀」只有這一個函式
 needsNewer(props: DeckProps, version: string | null): boolean
-// core/deck/types 旁邊    裁掉幾份時 points 與 targets 一起裁，只有這一個函式能裁
-withoutTargets(deck: Deck, drop: (target: Target) => boolean): Deck
+// core/deck/types 旁邊    裁掉幾個知識點時 points 與 targets 一起裁，只有這一個函式能裁
+withoutPoints(deck: Deck, drop: (point: Point) => boolean): Deck
 // core/deck/format2/relate.ts  要看整個 vault 才知道的：沿用、好幾個意思
-relate(decks: readonly { path: string; deck: Deck }[], order: (a: string, b: string) => number):
-  { decks: { path: string; deck: Deck }[]; problems: ReadonlyMap<string, readonly Problem[]> }
+relate(decks: readonly { path: string; deck: Deck }[], order: (a: Deck, b: Deck) => number):
+  { decks: readonly { path: string; deck: Deck }[]; problems: ReadonlyMap<string, readonly Problem[]> }
 // core/study/history.ts
 interface History { /* …照舊 */ split: string[] }   // 紀錄裡有分開記過的那一筆的 ID，排好順序（和其他欄位一樣，增量與整批的結果可以直接比）
 ```
@@ -128,7 +131,7 @@ interface History { /* …照舊 */ split: string[] }   // 紀錄裡有分開記
 | `state/index.ts` | `isDuplicate(lt)`、`gatedIds.has(lt)`、`history.held.includes(lt)`；`locate`、`aiTarget`、`aiStopped` 用 `t.id === id` 找 | 前兩種切過再比；`held` 見下一點；找的是 point |
 | `state/index.ts` 的 `observations()` | 每個 target 一行 `set: status` | 每個 point 一行，`lt` 是那一筆的 ID |
 | `core/backup/{plan,take}.ts`、`core/deck/need.ts` 的 `meaning` | 讀 `targets` 的 ID | 讀 `points` |
-| `state/index.ts` 的 `rebuild()` | `{ ...deck, targets: 過濾後 }` | `withoutTargets` |
+| `state/index.ts` 的 `rebuild()` | `{ ...deck, targets: 過濾後 }` | `withoutPoints` |
 | `core/catalog/snapshot.ts`、`state/need.ts` | 讀 `targets` 的出處 | 不用改 |
 
 - **讀不懂的紀錄行**（`held`）：`lt` 有後面那一段的，只停那一份；是裸 ID 的，那一筆的每一份都停。
@@ -137,7 +140,7 @@ interface History { /* …照舊 */ split: string[] }   // 紀錄裡有分開記
 
 驗收：
 
-- [x] 現有測試的**預期值一個都不改**；手寫的 `Deck` 與屬性只多 `points`、`format`（`carries` 還沒有人讀，跟用到它的 PR 3 一起加）。
+- [x] 現有測試的**預期值一個都不改**；手寫的 `Deck` 與屬性只多 `points`、`format`（`carries` 跟用到它的 PR 3 一起加）。
 - [x] `deckCases` 每一篇：`points` 與 `targets` 一對一，ID、行、名稱、`ok` 相同。
 - [x] 用 `格式: 2`、`格式: 3`、`格式: 新`、`格式:`、屬性區寫壞而原文有「格式」的各一篇，和「剛打上 `格式: 2` 還沒存檔」：不出題、存檔不改一個字、不寫紀錄、還原與填出處也不寫；別篇有同一個 ID 的目標也停；AI 配新 ID 避得開裡面的 ID。
 - [x] 內文出現「格式」兩個字、屬性區正常的舊卡組不受影響。
@@ -192,11 +195,11 @@ interface History { /* …照舊 */ split: string[] }   // 紀錄裡有分開記
 
 驗收：
 
-- [ ] **和舊格式排得一樣**：同樣內容各寫一篇舊格式、一篇格式 2（英文單字含變化、國語字詞與比較、選項配對、句子排序、接句），餵同一串作答（鍵對應過去），模擬 30 天，每天的份、順序、題目都相同。只有兩個選項的組是已知的不同，另外寫預期值。
-- [ ] `lt` 不重複：任意組合的暫停、草稿、兩處沿用，交給排程的清單沒有重複的 `lt`（固定種子產生 500 組），`points` 與 `targets` 也還是同一組。
-- [ ] 規範 §12-8 的範圍表每一列一個測試。
-- [ ] `also`：一題 `good`、一題 `miss` 時主紀錄是 `miss`，`also` 留著另一題的 `good`；出題歷史兩題都算。
-- [ ] 兩台裝置（〈6〉）。
+- [x] **和舊格式排得一樣**：同樣內容各寫一篇舊格式、一篇格式 2（英文單字含變化、國語字詞與比較、選項配對、句子排序、接句），餵同一串作答（鍵對應過去），模擬 30 天，每天的份、順序、題目都相同。只有兩個選項的組是已知的不同，另外寫預期值。
+- [x] `lt` 不重複：任意組合的暫停、草稿、兩處沿用，交給排程的清單沒有重複的 `lt`（固定種子產生 500 組），`points` 與 `targets` 也還是同一組。
+- [x] 規範 §12-8 的範圍表每一列一個測試。
+- [x] `also`：一題 `good`、一題 `miss` 時主紀錄是 `miss`，`also` 留著另一題的 `good`；出題歷史兩題都算。
+- [x] 兩台裝置（〈6〉）。
 
 ### PR 4　單元與考試
 
@@ -213,7 +216,7 @@ interface History { /* …照舊 */ split: string[] }   // 紀錄裡有分開記
 
 ### PR 5　畫面與打開
 
-- **複習畫面**（只有格式 2，舊卡的畫面不變）：`為什麼` 放最上面，其他說明照筆記的順序；`詳解` 在點選的題目也顯示，先詳解再整筆的說明；沒有中文的拼字與變化接上意思。用現有的元件，不加新畫面。
+- **複習畫面**（只有格式 2，舊卡的畫面不變）：正面改放例句的那一張，背面要看得到整個名稱（字、括號、詞性與意思）；`為什麼` 放最上面，其他說明照筆記的順序；`詳解` 在點選的題目也顯示，先詳解再整筆的說明；沒有中文的拼字與變化接上意思。用現有的元件，不加新畫面。
 - **排序的詞塊**（只有格式 2）：`另一種排法` 不分大小寫配、字鍵的大小寫看兩行（規範 §12-4）。詞塊以開引號、開括號開頭的，先寫測試看現在壞在哪裡，修不好就標錯誤。
 - **編輯器**：一筆一條左線；錯誤標在寫錯的那一行；填出處的表單、鎖住 ID、狀態的切換在格式 2 照常。
 - **預覽**：`沿用` 底下的題目也要看得到（由 state 交進 `relate` 的結果），第 4 步的草稿靠它審。
@@ -242,20 +245,21 @@ interface History { /* …照舊 */ split: string[] }   // 紀錄裡有分開記
 - 樣本：比較組、只有拼字的字、三份進度的單字、一聯詩、多音字、帶連結題的一般一筆、混好幾種題型的一筆。**每個都測兩次：單獨一篇，和前面有另一筆同種類的**。只測單獨一篇會假通過，因為名稱那一行壞掉時，題目沒有別的地方可以去。
 - 改法：每一個字各試刪掉、換成與插入分號、冒號、空白、等號、換行、`｜`、`.`；前後兩字對調；每一行各試刪掉、縮排、退縮排、和上一行對調、重複一次；每一個開頭詞換成打錯的、漏冒號的。
 - 前提：以前每一份都答過一次。
-- 判斷：改完之後，每一題都要同時成立：
+- 判斷：改完之後，每一題都要同時成立（`沿用` 的看它連到的 ID）：
   1. 它的 `lt` 切出來的 ID，是這一題往上數、最近的一個最上層項目的 ID（用另外寫的簡單算法找，不用被測的程式）。
   2. 它的 `lt` 是下面三種之一：同一題原來的鍵；停出；以前沒有任何紀錄的新鍵（例如選項改了字，規範說從頭）。
-- **已知的例外**逐一列在測試裡，不用通則放過：〈7〉第 4 條的名稱那一行不見。規範 §12-3 記的一聯詩兩句對調著寫，改一個地方到不了。
+- **已知的例外**逐一列在測試裡，不用通則放過：〈7〉第 4 條的名稱那一行不見；`沿用` 那一行不見時也一樣，題目併到上一筆。規範 §12-3 記的一聯詩兩句對調著寫，改一個地方到不了。
 - 拿掉「以前分開記的先停」再跑一次，要看到有記錯的：證明測試抓得到。
 
-**兩台裝置**（`tests/format2-two-devices.test.ts`，PR 3）：兩個 state 接同一份記憶體裡的檔案，四個情境，每個各跑兩種固定的送達先後，不做通用的模擬器。
+**兩台裝置**（`tests/format2-two-devices.test.ts`，PR 3）：兩台各有一份記憶體裡的檔案、各接一個 state，測試決定哪一篇什麼時候送到另一台；五個情境，每個各跑兩種固定的送達先後，不做通用的模擬器。
 
 1. 一台加題、改選項、刪題，另一台同時在複習那一筆。
 2. 兩台各答同一筆的不同一份、同一份；衝突副本合起來。
 3. 電腦補 ID 時，手機還拿著沒有 ID 的舊文字。
 4. 一台把比較組改成一般，另一台分開記的作答晚到：晚到之後要停。
+5. 一台把 `沿用` 那一行刪掉，另一台正在答底下的題目。
 
-判斷：每一行作答的 `lt`，等於那台寫的當時看到的文字裡那一題的鍵；照最後的文字，那一題要嘛是同一個鍵、要嘛停出；紀錄的行數等於真的答過的次數；最後兩台算出來的今天的份相同。只比最後一條一定會過，所以前三條才是重點。
+判斷：每一行作答的 `lt`，等於那台寫的當時看到的文字裡那一題的鍵；照最後的文字，那一題要嘛是同一個鍵、要嘛停出，要嘛是還沒有紀錄的新鍵（選項改了字，規範說從頭）；紀錄的行數等於真的答過的次數；最後兩台算出來的今天的份相同。只比最後一條一定會過，所以前三條才是重點。
 
 **延後的那一類**（第 2 類）：速度用 `npm run bench` 量一組 1,500 個知識點的格式 2，和同樣份數的舊格式比，慢超過三成就查原因；iPhone 上連線題與縮兩層的 `選項` 好不好讀、滑鼠停在連結上的預覽、反向連結，記成「補測：」，和其他 iPhone 項目集中一次。
 
@@ -268,6 +272,9 @@ interface History { /* …照舊 */ split: string[] }   // 紀錄裡有分開記
 3. `沿用` 底下寫 `狀態` 不採用，提示；要停就停原來那一筆或這一篇。
 4. **記成限制**：名稱那一行被刪掉、縮排、最前面的 `- ` 打壞，或和上一行對調時，底下的題目會併到上一筆，記在上一筆。和家長故意把題目搬過去的樣子完全相同，程式分不出來；現在的舊格式也是這樣。改回來之後，原來那一筆照原來的鍵接著算。
 5. 同一筆的幾份同一天都是新的時，先後照題目在筆記上的順序。
+6. 沒寫 `新卡: 自己背` 的英文單字，照每天的份自動出；拼字答對之後看英文想意思退場、變化才開始，和舊格式一樣。
+7. `沿用` 整項寫錯（出處寫 `課外：`、選項那一行寫壞）時，當成沒有這一項，也不算進那一課的範圍。只有例句、沒有題目的照樣算進範圍。
+8. `沿用` 底下的題目，出處只看 `沿用` 自己寫的；沒寫時開那一篇的第一份材料，不借原來那一筆的出處。
 
 ## 8. 平台事實
 

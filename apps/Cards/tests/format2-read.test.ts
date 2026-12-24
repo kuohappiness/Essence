@@ -186,7 +186,7 @@ table('§12-5', [
   { name: '比較、選項重複、空的、只有一個：整筆不出', body: ['比較：測;;側;;測', '比較：US;;us', '選項：a;;', '選項：a', '比較：a;;**'].map((row, i) => `- 甲 ^${'abcde'[i].repeat(6)}\n    - ${row}\n    - ==a== 題\n`).join(''), faces: {}, issues: [1, 4, 7, 10, 13].map(line => `${line} error entry-invalid`) },
   { name: '選項有不能寫的字、換行接著寫：比較與同一層的整筆不出，題目底下的只有那一題不出', body: '- 甲 ^aaaaaa\n    - 比較：$H_2O$;;b\n    - ==b== 題\n- 乙 ^bbbbbb\n    - 選項：[[水]];;b\n    - ==b== 題\n- 丙 ^cccccc\n    - ==b== 題\n        - 選項：a_c;;b\n    - 二？ :: 答\n- 丁 ^dddddd\n    - 比較：測;;側\n      廁\n    - ==測== 量\n',
     faces: { cccccc: ['翻面', '二？ → 答'] }, issues: ['1 error entry-invalid', '4 error entry-invalid', '8 error question-invalid', '11 error entry-invalid'] },
-  { name: '開頭詞與資料欄位名稱裡有看不見的字：照認', subject: '國語', body: '- 甲 ^aaaaaa\n    - 比\u200b較\u200b：測;;側\n    - 用尺＿＿量 :: 測\n    - \u200b狀態：暫停\n- 乙 ^bbbbbb\n    - **\ufeff比較**：測;;側\n    - 用尺＿＿量 :: 測\n    - \u200e出處：p.3\n', faces: { 'aaaaaa:測': ['group', '用尺＿＿量 → 測'], 'bbbbbb:測': ['group', '用尺＿＿量 → 測'] }, issues: [] },
+  { name: '開頭詞與資料欄位名稱裡有看不見的字：照認', subject: '國語', body: '- 甲 ^aaaaaa\n    - 比\u200b較\u{e0100}：測;;側\n    - 用尺＿＿量 :: 測\n    - \u200b狀態：暫停\n- 乙 ^bbbbbb\n    - **\ufeff比較**：測;;側\n    - 用尺＿＿量 :: 測\n    - \u200e出處：\n        - p.3\n        - p.4\n', faces: { 'aaaaaa:測': ['group', '用尺＿＿量 → 測'], 'bbbbbb:測': ['group', '用尺＿＿量 → 測'] }, issues: [] },
   { name: '開頭詞前面有看不見的字：照認；答案裡的註解不算', subject: '國語', body: '- 甲 ^aaaaaa\n    - \u200b比較：測;;側\n    - 用尺＿＿量 :: 測%%水部%%\n    - 右＿＿ :: 側\n- 乙 ^bbbbbb\n    - \u2060比交：測;;側\n    - ==測== 量\n', faces: { 'aaaaaa:測': ['group', '用尺＿＿量 → 測%%水部%%'], 'aaaaaa:側': ['group', '右＿＿ → 側'] }, issues: ['5 error entry-invalid'] },
   { name: '同一層兩行：整筆不出', body: '- 甲 ^aaaaaa\n    - 選項：a;;b\n    - 選項：a;;c\n    - ==a== 題\n- 乙 ^bbbbbb\n    - 選項：a;;b\n    - 比較：a;;b\n    - ==a== 題\n', faces: {}, issues: ['2 error entry-invalid', '6 error entry-invalid'] },
   { name: '同一題底下兩行：只有那一題不出', body: '- 甲 ^aaaaaa\n    - ==a== 題\n        - 選項：a;;b\n        - 選項：a;;c\n    - 二？ :: 乙\n', faces: { aaaaaa: ['翻面', '二？ → 乙'] }, issues: ['3 error question-invalid'] },
@@ -259,7 +259,7 @@ void test('§12-3 選項的鍵：表上的寫法、清單外的字元、再算�
 void test('§12-5 不能寫的字進不了鍵：選項用這些片段亂數拼出來，收下的鍵都看不到（L2 的 F1、第二輪 B-1）', () => {
   const pieces = ['a', 'on', '測', '**', '\u200b', '\ufe0f', ':', '：', ';', '；', '_', '`', '$', '[[', ']]', '|', '｜', '<u>', '==', '%%', '出處', '選項', ' ', '\u3000', '.', '5'];
   let seed = 20261224;
-  const next = (n: number): number => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % n; };
+  const next = (n: number): number => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return Math.floor(seed / 65536) % n; };
   let kept = 0;
   for (let i = 0; i < 6000; i++) {
     const option = Array.from({ length: 1 + next(6) }, () => pieces[next(pieces.length)]).join('');

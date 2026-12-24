@@ -1,3 +1,6 @@
+import type { EntryInfo, ReadQuestion } from './format2/faces.ts';
+import type { EntryContext } from './format2/judge.ts';
+import type { Row } from './format2/rows.ts';
 import type { SourcePart } from './sources.ts';
 
 export interface Deck {
@@ -6,6 +9,8 @@ export interface Deck {
   points: Point[];
   /** 每個 point 的 faces 照順序接起來。 */
   targets: Target[];
+  /** `沿用` 的每一項，照行號；格式 2 才有。 */
+  carries?: readonly Carry[];
   problems: Problem[];
   /** 這一篇的格式讀不出來：points 只有占用的 ID，不是知識點。不能拿來和讀得出來的一版比（state/ids.ts）。 */
   unread?: true;
@@ -62,7 +67,16 @@ export interface Point {
   prints: readonly string[];
   /** 展開的進度，一份一個目標；沒有題目、只占用 ID 的是空的。 */
   faces: readonly Target[];
+  /** 格式 2 才有：讀好、還沒展開的題目，別篇的 `沿用` 併進來時重新展開（format2/relate.ts）。 */
+  source?: { info: EntryInfo; context: EntryContext; questions: readonly ReadQuestion[] };
 }
+/**
+ * 一項 `沿用`（syntax.md §12-8）：id 是連到的那一筆（沒寫是空字串），rows 是這裡的題目，還沒判斷算哪一份（看原來那一筆，format2/relate.ts）。
+ * ok 是 false 時整項不採用。
+ */
+export interface Carry { line: number; id: string; name: string; sources: readonly string[]; rows: readonly Row[]; ok: boolean }
+/** 一項 `沿用` 在哪裡：哪一篇、它那一行、它自己的出處。 */
+export interface Place { path: string; line: number; sources: readonly string[] }
 export interface Target {
   id: string | null;
   name: string;
@@ -85,7 +99,8 @@ export interface Target {
   /**
    * 這個目標在背哪一個字（tasks/self-study-words.md §2-1），正規化後的寫法：有方向的是 pairKey，exact 含意思、base 去掉最後一組括號；
    * 國語的是名稱第一個括號或空白前面的字，兩個相同。其他目標沒有這一欄。要不要自己背不在這裡決定（core/study/self.ts）。
-   * group：國語翻面作答的比較（辨字、辨詞，沒成為點選填空的相似字、相似詞）才有，整組的字，一定有自己；點選填空的組在 kind。
+   * group：國語翻面作答的比較（辨字、辨詞，沒成為點選填空的相似字、相似詞）才有，整組的字，一定有自己；舊格式點選填空的組在 kind，
+   * 格式 2 國語的比較組兩邊都有（kind 的 memberKeys 是另一種正規化）。
    */
   word?: { exact: string; base: string; group?: readonly string[] };
   /** 卡型（題型模組任務說明 §1-2）：一個目標最多一種；一般問答、填空、英翻中、中翻英沒有。 */
@@ -97,6 +112,13 @@ export interface Target {
    * 出卡前用 variantOf（core/study）選一個；這時 kind 沒有值，prompts 是全部的題目。
    */
   variants?: readonly Target[];
+  /** 格式 2 才有：由孩子自己決定今天背幾個（`新卡: 自己背`，syntax.md §12-1）。讀的時候定，跟著原來那一篇，`沿用` 搬到別篇也不變。 */
+  self?: true;
+  /**
+   * 格式 2 才有：別篇用 `沿用` 帶到的每一處（一篇一處，不含這個目標自己的那一篇，只有啟用的）：
+   * 考試範圍、單篇的全部卡與小考，那幾篇也算（§12-8）。
+   */
+  homes?: readonly Place[];
 }
 /**
  * 卡型（題型模組任務說明 §1-1、§1-2）：孩子看到的那一種卡。認法在 kinds/，一種一個檔，先後在 question-types.ts。
@@ -154,8 +176,9 @@ export interface Couplet { title: string | null; index: number | null; lines: re
 /**
  * 點選填空的組：名稱的字或詞、字鍵（照括號裡寫的）、組的身分（正規化後排序的陣列的 JSON）、結尾（卡片的標題）。
  * wordKey、memberKeys 是 word、members 正規化後的寫法（memberKeys 和 members 對齊）：出題端從 deck 只拿型別，比對同一個字用它們。
+ * twice：只有兩個選項時，第一次出也是一個字兩句（格式 2，syntax.md §12-5）；舊格式第一次只出一句，沒有這一欄。
  */
-export interface PickGroup { word: string; members: readonly string[]; key: string; title: string; wordKey: string; memberKeys: readonly string[] }
+export interface PickGroup { word: string; members: readonly string[]; key: string; title: string; wordKey: string; memberKeys: readonly string[]; twice?: true }
 /**
  * 多音字（tasks/polyphone-pick.md §1、§4-2）：選項屬於這個目標的點選填空，選項是名稱最後一個括號裡的讀音（optionKeys 是正規化後的，和 options 對齊）。
  * 不放進 group：group.key 是好幾個目標的組。answers 對齊 prompts，是每一題的答案在 options 的位置（解析時已確認畫面上沒有同一句寫兩次，
@@ -179,10 +202,12 @@ export interface Fields {
   remarks: string[];
   mistakes: string[];
 }
+// front：畫面上的題目和筆記不同時才有（同一個字有好幾個意思，正面改放例句，syntax.md §12-6）；指紋照筆記算，不看它。
+// from：題目寫在 `沿用` 底下時是哪一處；line 是題目在那一篇的行。
 export type Prompt =
   // typed：中翻英的正確答案，答案格照 | 拆開，第一個是課本用的（D-122）；其他題目是 null。answer 與指紋仍是整個答案格。
-  | { kind: 'qa'; line: number; question: string; answer: string; extras: string[]; typed: readonly string[] | null; fingerprint: string }
-  | { kind: 'cloze'; line: number; text: string; blanks: { start: number; end: number }[]; extras: string[]; fingerprint: string };
+  | { kind: 'qa'; line: number; question: string; answer: string; extras: string[]; typed: readonly string[] | null; fingerprint: string; front?: string; from?: Place }
+  | { kind: 'cloze'; line: number; text: string; blanks: { start: number; end: number }[]; extras: string[]; fingerprint: string; from?: Place };
 export interface Problem {
   line: number;
   level: 'error' | 'hint';
@@ -233,7 +258,8 @@ export type ProblemCode =
   | 'options-invalid'
   // 格式 2（syntax.md §12）：question-invalid 是 error，那一題不出；entry-invalid 是 error，整筆不出；row-ignored 是 error，那一行不採用、題目照出；
   // row-note 是 hint，題目照出；entry-note 是 hint，那一項是一般筆記、不是知識點。
-  | 'question-invalid' | 'entry-invalid' | 'row-ignored' | 'row-note' | 'entry-note';
+  // carry-waiting 是 error，`沿用` 的原來那一筆現在用不了（找不到、舊格式、草稿），底下的題目先不出，好了自動恢復。
+  | 'question-invalid' | 'entry-invalid' | 'row-ignored' | 'row-note' | 'entry-note' | 'carry-waiting';
 export interface AssignOptions {
   taken: ReadonlySet<string>;
   random?: () => number;

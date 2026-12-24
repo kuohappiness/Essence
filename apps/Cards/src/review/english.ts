@@ -50,8 +50,8 @@ export function fillBlank(question: string, answer: string): string | null {
   return part ? part.replace(BLANK, answer) : null;
 }
 
-/** 題目的文字。 */
-export const questionOf = (prompt: Prompt): string => prompt.kind === 'qa' ? prompt.question : prompt.text;
+/** 畫面上題目的文字：正面改放例句的（syntax.md §12-6）用那一句。 */
+export const questionOf = (prompt: Prompt): string => prompt.kind === 'qa' ? prompt.front ?? prompt.question : prompt.text;
 /** 英文的打字卡：中翻英、文法、變化（tasks/english-typed-order.md §6-3）：答案出現時念、之後才有喇叭。 */
 const typedEnglish = (card: Card): boolean => card.target.direction === 'zh-en' || card.target.kind?.id === 'typing';
 /** 有喇叭的英文卡：英翻中與英文的打字卡。 */
