@@ -2,7 +2,7 @@
 
 更新：2026-11-21｜狀態：三個外掛的入口；2026-11-20 拆開（[D-208](decisions.md#d-208-三個外掛在同一個-repo-開發每個外掛有自己的資料夾) 第 8 點，第二步 B）：這裡只留跨外掛的工作，每個外掛的進度在自己的 roadmap。
 
-手機看進度：[進度白板](https://kuohappiness.github.io/Essence/roadmap.html)，由各份 roadmap 的〈現在在哪裡〉〈已完成〉與決策紀錄自動產生，合併進 `main` 後一兩分鐘更新（`tools/roadmap-board.ts`）。
+手機看進度：[進度白板](https://kuohappiness.github.io/Essence/roadmap.html)，由各份 roadmap 的〈現在在哪裡〉〈已完成〉自動產生，合併進 `main` 後一兩分鐘更新（`tools/roadmap-board.ts`）。
 
 ## 現在在哪裡
 
