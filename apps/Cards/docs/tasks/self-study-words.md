@@ -1,6 +1,6 @@
 # 背單字、學字詞：新的字由孩子自己背，會過一次才排進每天的複習
 
-狀態：待審｜下一步：Codex Sol high 查核程式（L2），改完再走一次測試 vault｜等誰：使用者、Codex
+狀態：待審｜下一步：Codex Sol high 第二輪查核（第一輪九項已修），再走一次測試 vault｜等誰：Codex
 
 遵守 repo 根目錄的 `AGENTS.md`。來自[製卡規則與學習閉環優化計畫](../../../../docs/plans/card-rules-and-learning-optimization.md)〈十六〉第 1 步；為什麼這樣排、孩子怎麼用、怎麼試用在同一份〈八〉，這裡只寫要做成什麼樣子。三條決定的內容使用者 2026-12-24 同意。動到排程，合併前做 L2（[quality.md](../../../../docs/agents/quality.md#高風險範圍要做-l2)）。
 
