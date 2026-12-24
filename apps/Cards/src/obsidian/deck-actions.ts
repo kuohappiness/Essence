@@ -6,6 +6,7 @@ import { createPreview } from '../review/index.ts';
 import type { FeedbackSink, Session } from '../review/index.ts';
 import type { State, StudyPick } from '../state/index.ts';
 import { noRemind, previewButton, previewFeedback, previewReveal } from '../ui/prefs.ts';
+import { PANEL_NAME } from './notes-panel.ts';
 import { readAndReload } from './stale-views.ts';
 
 // 卡組筆記標題列的「全部卡」（D-146）與「預覽」（D-161、D-163 第 3 點）：按鈕與同名命令，電腦與 iPhone 都有；
@@ -29,6 +30,8 @@ export interface DeckActionsHost {
    */
   feedback?: (path: string, text: string) => FeedbackSink;
   notify: (message: string) => void;
+  /** 檢視卡組的側欄（notes-panel.ts）：格式 2 的卡組才有按鈕。 */
+  notes?: { can(path: string): boolean; open(): void };
   /** 草稿的「啟用」（tasks/ai-cards-mvp.md §7）：只在電腦傳；回傳要提示的字，沒事是 null。 */
   activate?: (path: string, confirmed: string) => Promise<string | null>;
 }
@@ -120,13 +123,14 @@ export function wireDeckActions(host: DeckActionsHost): { refresh: () => void } 
   const full = new Map<MarkdownView, HTMLElement>();
   const previews = new Map<MarkdownView, HTMLElement>();
   const activates = new Map<MarkdownView, HTMLElement>();
+  const checks = new Map<MarkdownView, HTMLElement>();
   /** 開著的提醒：停用外掛時關掉（任務說明 §1：停用之後什麼都不寫）。 */
   const modals = new Set<Modal>();
   let alive = true;
   plugin.register(() => {
     alive = false;
     for (const modal of [...modals]) modal.close();
-    for (const buttons of [full, previews, activates]) {
+    for (const buttons of [full, previews, activates, checks]) {
       for (const button of buttons.values()) button.remove();
       buttons.clear();
     }
@@ -142,6 +146,8 @@ export function wireDeckActions(host: DeckActionsHost): { refresh: () => void } 
     const entry = host.state()?.decks().find(each => each.path === path);
     return !!entry && !entry.deck.props.isTranscript;
   }
+
+  const canCheck = (path: string): boolean => alive && (host.notes?.can(path) ?? false);
 
   /** 啟用：只有電腦、讀得懂的草稿（§7）。 */
   function canActivate(path: string): boolean {
@@ -221,10 +227,11 @@ export function wireDeckActions(host: DeckActionsHost): { refresh: () => void } 
       const click = (act: (path: string) => void) => (): void => { const now = view.file?.path; if (now) act(now); };
       sync(view, full, targetsOf(path).length > 0, 'play', FULL, 'essence-cards-full', click(startFull));
       sync(view, previews, canPreview(path), 'eye', PREVIEW, 'essence-cards-preview', click(each => { openPreview(view, each); }));
+      sync(view, checks, canCheck(path), 'list-checks', PANEL_NAME, 'essence-cards-check', () => { host.notes?.open(); });
       sync(view, activates, canActivate(path), 'toggle-right', ACTIVATE, 'essence-cards-activate', click(each => { void askActivate(view, each).catch(() => { host.notify('讀不到這一篇，沒有打開啟用的確認視窗；請再按一次'); }); }));
     }
     // 換成別的筆記、或分頁關掉了：拿掉按鈕。
-    for (const buttons of [full, previews, activates]) for (const [view, button] of buttons) if (!seen.has(view)) { button.remove(); buttons.delete(view); }
+    for (const buttons of [full, previews, activates, checks]) for (const [view, button] of buttons) if (!seen.has(view)) { button.remove(); buttons.delete(view); }
   }
 
   /** 使用中的那一篇；不是卡組是 null。 */
@@ -250,6 +257,16 @@ export function wireDeckActions(host: DeckActionsHost): { refresh: () => void } 
       const now = active();
       if (!now || !canPreview(now.path)) return false;
       if (!checking) openPreview(now.view, now.path);
+      return true;
+    },
+  });
+  plugin.addCommand({
+    id: 'check-notes',
+    name: PANEL_NAME,
+    checkCallback: checking => {
+      const now = active();
+      if (!now || !canCheck(now.path)) return false;
+      if (!checking) host.notes?.open();
       return true;
     },
   });

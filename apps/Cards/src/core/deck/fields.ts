@@ -113,7 +113,8 @@ export function createFieldReader(fields: Fields, report: ReportProblem, options
             report(node, 'unknown-field', `格式 2 不用「${key}」了，可以刪掉`, 'hint', valueSpan());
             continue;
           }
-          if (key === '份量' && value !== '標準' && value !== '完整') report(node, 'unknown-field-value', '份量只能寫「標準」或「完整」，沒寫就是必學；這一行先當作沒寫', 'hint', valueSpan());
+          if (key === '份量' && (value === '標準' || value === '完整')) fields.scope = value;
+          else if (key === '份量') report(node, 'unknown-field-value', '份量只能寫「標準」或「完整」，沒寫就是必學；這一行先當作沒寫', 'hint', valueSpan());
           if (key === '類型') fields.type = value || null;
           if (key === '重要性') {
             const importance = Object.hasOwn(IMPORTANCE, value) ? IMPORTANCE[value as keyof typeof IMPORTANCE] : null;

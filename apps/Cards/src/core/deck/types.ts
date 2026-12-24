@@ -202,6 +202,8 @@ export interface Fields {
   statusInvalid?: true;
   remarks: string[];
   mistakes: string[];
+  /** 格式 2 的 `份量`（syntax.md §12-4）；沒寫是必學，沒有這一欄。 */
+  scope?: '標準' | '完整';
 }
 // front：畫面上的題目和筆記不同時才有（同一個字有好幾個意思，正面改放例句，syntax.md §12-6）；指紋照筆記算，不看它。
 // from：題目寫在 `沿用` 底下時是哪一處；line 是題目在那一篇的行。
