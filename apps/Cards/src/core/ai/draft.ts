@@ -1,5 +1,5 @@
-import { stringify } from 'yaml';
-import { needsOf, parseDeck, readSourceParts, SOURCE_PROBLEM_ORDER, SOURCE_PROBLEM_TEXT, splitUnit, TRAILING_ID } from '../deck/index.ts';
+import { Scalar, stringify } from 'yaml';
+import { needsOf, parseDeck, readSourceParts, SOURCE_PROBLEM_ORDER, SOURCE_PROBLEM_TEXT, splitUnit, topicName, TRAILING_ID } from '../deck/index.ts';
 import type { DeckProps } from '../deck/index.ts';
 import { laterRelease } from '../version/index.ts';
 import { sha256Hex } from './prompt.ts';
@@ -182,15 +182,18 @@ export interface PlannedDraft {
 
 /** 屬性用 YAML 序列化寫（§5）：`L3 Sports: Week 1` 這種值才會加引號。more 是格式 2 多的那幾項（notes-draft.ts）。 */
 export function properties(form: CardForm, subject: PromptSubject, need: string | null, more: Record<string, string | number> = {}): string {
-  const unit = form.unit.trim().replace(/[ \t　]+/g, ' ');
-  const props: Record<string, string | number> = { ...subject.subject === null ? { 狀態: '草稿' } : { 年級學期: form.term.trim(), 科目: subject.subject, 單元: unit, 狀態: '草稿' }, ...more };
+  const text = form.unit.trim().replace(/[ \t　]+/g, ' ');
+  let unit: string | Scalar = text;
+  // 沒有課本的單元一律加引號（syntax.md §12-10）：家長之後改成半形冒號，屬性區也不會壞。
+  if (more['格式'] === 2 && topicName(text) !== null) { unit = new Scalar(text); unit.type = Scalar.QUOTE_DOUBLE; }
+  const props: Record<string, string | number | Scalar> = { ...subject.subject === null ? { 狀態: '草稿' } : { 年級學期: form.term.trim(), 科目: subject.subject, 單元: unit, 狀態: '草稿' }, ...more };
   if (need !== null) props['需要版本'] = need;
   return '---\n' + stringify(props, { lineWidth: 0 }) + '---\n';
 }
 
 /** 寫好的屬性讀回來和要寫的一樣（§5）：狀態是草稿，年級學期、科目、單元相同。 */
 export function propsMatch(props: DeckProps, form: CardForm, subject: PromptSubject): boolean {
-  const unit = splitUnit(form.unit);
+  const unit = splitUnit(form.unit, props.format === 2);
   return props.status === 'draft' && (subject.subject === null
     ? props.term === null && props.subject === null
     : props.term === form.term.trim() && props.subject === subject.subject && props.unit?.code === unit.code && props.unit.name === unit.name.replace(/[ \t　]+/g, ' '));

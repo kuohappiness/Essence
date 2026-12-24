@@ -1,9 +1,9 @@
-import { compareValue, frontmatterLines, linesOf, listTree, nameIds, parseDeck, refsOf, removeMiddle } from '../deck/index.ts';
+import { compareValue, frontmatterLines, linesOf, listTree, nameIds, parseDeck, refsOf, removeMiddle, splitUnit } from '../deck/index.ts';
 import type { Deck, Point, Ref } from '../deck/index.ts';
 import { FORMAT2_NEEDS } from '../version/index.ts';
 import { deckFolder, freeName, linkOf, properties, propsMatch, snapshotAt, withCode } from './draft.ts';
 import type { PlannedDraft } from './draft.ts';
-import { sha256Hex, titlePrefix } from './prompt.ts';
+import { sha256Hex } from './prompt.ts';
 import type { CardForm, PromptSubject } from './prompt.ts';
 import { safeFileName } from './reply.ts';
 
@@ -58,7 +58,8 @@ export function bodyLines(body: string): string[] {
 export function planNotes(pieces: readonly NotesPiece[], form: CardForm, subject: PromptSubject, known: readonly KnownPoint[],
   next: () => string, taken: Set<string>, date: string, code: string | null = null, checklist = ''): NotesDraft {
   const edits: string[] = [], waiting: WaitingRef[] = [];
-  const prefix = titlePrefix(form, subject) ?? form.unit.trim();
+  // 沒有課本的單元整串是編號（syntax.md §12-10），所以不用舊格式的 titlePrefix。
+  const prefix = subject.subject === null ? form.unit.trim() : `${form.term.trim()}${subject.subject} ${splitUnit(form.unit, true).code}`;
   const drafts = pieces.map(({ title, body, selfPaced }) => {
     const base = withCode(safeFileName(`${prefix} ${title}`), code), path = `${deckFolder(form, subject)}/${freeName(base, taken)}.md`;
     const head = properties(form, subject, null, { 格式: 2, ...selfPaced ? { 新卡: '自己背' } : {}, 需要版本: FORMAT2_NEEDS }) + '\n';
