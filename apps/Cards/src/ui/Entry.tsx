@@ -319,7 +319,7 @@ function UnitRow(props: TreeProps & { unit: UnitView }): React.JSX.Element {
         <button type="button" className="ec-u-btn" disabled={unit.today === 0} onClick={() => { start({ unit: unit.key }); }}><Icon type="play" size={12} />當日卡 {unit.today}</button>
         <button type="button" className="ec-u-btn" disabled={unit.targets.length === 0} onClick={() => { start({ unit: unit.key, since: Date.now() }); }}><Icon type="play" size={12} />全部卡 {unit.targets.length}</button>
         {words && <button type="button" className="ec-u-btn" onClick={() => { start({ self: unit.key, since: Date.now() }); }}><Icon type="play" size={12} />{words.action} {words.left}</button>}
-        {unit.weak.length > 0 && unit.weak.length < unit.targets.length && <button type="button" className="ec-u-btn" onClick={() => { start({ targets: unit.weak, since: Date.now() }); }}><Icon type="play" size={12} />背不熟的 {unit.weak.length}</button>}
+        {unit.weak.length > 0 && <button type="button" className="ec-u-btn" onClick={() => { start({ weak: unit.key, targets: unit.weak, since: Date.now() }); }}><Icon type="play" size={12} />背不熟的 {unit.weak.length}</button>}
         {marks && (unit.code === null
           ? <QuizButton {...props} input={{ deck: unit.decks[0].path }} at={{ deck: unit.decks[0].path }} />
           : <QuizButton {...props} input={{ unit: { term: unit.term ?? '', subject: unit.subject ?? '', code: unit.code } }} at={{ unit: unit.key }} />)}

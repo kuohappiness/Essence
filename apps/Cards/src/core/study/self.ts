@@ -149,15 +149,23 @@ export function retiredTo(input: Pick<TodayInput, 'decks' | 'history' | 'setting
   return retired(selfWords(eligibleTargets(input).items), passedIds(input.history.reviews));
 }
 
+/** 一篇背不熟的（§2-5）：begun 是這一篇開始背了沒有（有不是灰點的）；ids 照筆記順序。 */
+export interface WeakDeck { begun: boolean; ids: string[] }
 /**
- * 背不熟的（§2-5）：要自己背的那幾篇裡，目錄上是灰點（還沒背）和橙點（到期、剛答錯）的，也就是全部卡拿掉記得的。
+ * 背不熟的（§2-5）：要自己背的那幾篇裡，目錄上是灰點（還沒背）和橙點（到期、剛答錯）的，也就是全部卡拿掉記得的；鍵是路徑。
  * 拼對後退場的英翻中不算，顏色是跟著中翻英的。colors 是 memoryColors 算好的，不再重播一次紀錄。
  */
-export function weakTargets(input: TodayInput, colors: ReadonlyMap<string, MemoryColor>): Set<string> {
+export function weakTargets(input: TodayInput, colors: ReadonlyMap<string, MemoryColor>): Map<string, WeakDeck> {
   const { items } = eligibleTargets(input);
-  const words = selfWords(items), paths = new Set(words.map(word => word.path)), gone = retired(words, passedIds(input.history.reviews));
-  const weak = (color: MemoryColor | undefined): boolean => color === 'new' || color === 'near';
-  return new Set(items.filter(item => !item.stopped && paths.has(item.entry.path) && !gone.has(item.id) && weak(colors.get(item.id))).map(item => item.id));
+  const words = selfWords(items), gone = retired(words, passedIds(input.history.reviews));
+  const decks = new Map<string, WeakDeck>(words.map(word => [word.path, { begun: false, ids: [] }]));
+  for (const { id, entry, stopped } of items) {
+    const deck = decks.get(entry.path), color = colors.get(id) ?? 'new';
+    if (!deck || stopped) continue;
+    if (color !== 'new') deck.begun = true;
+    if (!gone.has(id) && (color === 'new' || color === 'near')) deck.ids.push(id);
+  }
+  return decks;
 }
 
 /** 一篇還沒會過的（§2-4）：left 是幾個字；recent 是最近一次背這一篇（作答時還沒交給每天的複習）的時間，沒背過是 null。 */

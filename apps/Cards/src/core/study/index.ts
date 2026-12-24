@@ -5,6 +5,7 @@ export { appendLine, changesInOrder, isLogPath, mergeHistory, readablePieces, re
 export { review, replay, intervalDays, dueAt, recall } from './fsrs.ts';
 export { planToday } from './plan.ts';
 export { BATCH, retiredTo, selfIds, selfLearned, selfLeft, selfRound, weakTargets } from './self.ts';
+export type { WeakDeck } from './self.ts';
 export type { SelfLeft } from './self.ts';
 export { findDuplicateIds } from './duplicates.ts';
 export { masteryOf, missCount, STABLE_DAYS, WEAK_MISSES } from './mastery.ts';

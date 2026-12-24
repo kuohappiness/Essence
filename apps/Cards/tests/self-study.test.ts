@@ -399,7 +399,7 @@ void test('退場的英翻中：顏色跟著中翻英，不會一直是到期；
 
 // ── 背不熟的（§2-5）──
 
-const weak = (decks: readonly DeckEntry[], lines: readonly string[] = []): string[] => { const input = inputOf(decks, lines); return [...weakTargets(input, memoryColors(input))]; };
+const weak = (decks: readonly DeckEntry[], lines: readonly string[] = []): string[] => { const input = inputOf(decks, lines); return [...weakTargets(input, memoryColors(input)).values()].flatMap(each => each.ids); };
 
 void test('背不熟的：還沒背、到期、剛答錯的；記得的與退場的英翻中不算，變化照算', () => {
   const past = '- go 過去式 ^gopast\n    - （過去式） ＿＿ :: went\n';
