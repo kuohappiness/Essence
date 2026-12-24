@@ -26,7 +26,7 @@ import { createSnapshots } from './snapshots.ts';
 import type { SnapshotPlan } from './snapshots.ts';
 import type { Observation } from './observe.ts';
 export type { IdIssue, IdIssueKind, Malformed } from './ids.ts';
-import { appendLine, BATCH, createLogWriter, dayOf, dayStart, formatTime, isLogPath, LOG_FOLDER, memoryColors, mergeHistory, nextCard, parseTime, planToday, progress, scopeCount, selfLeft, selfRound, todayLeft } from '../core/study/index.ts';
+import { appendLine, BATCH, createLogWriter, dayOf, dayStart, formatTime, isLogPath, LOG_FOLDER, memoryColors, mergeHistory, nextCard, parseTime, passedIds, planToday, progress, scopeCount, selfLeft, selfRound, todayLeft } from '../core/study/index.ts';
 import type { DeckEntry, DuplicateId, ExamScope, History, NewEntry, Next, Pick, Progress, QueuedLine, ScopeCount, Settings, Today, TodayInput } from '../core/study/index.ts';
 import { DEFAULT_SETTINGS, semesterOn } from '../core/settings/index.ts';
 import type { SemesterPick, SettingsValue } from '../core/settings/index.ts';
@@ -115,7 +115,7 @@ export interface SelfRow {
   /** 這一課在生效的考試範圍裡。 */
   inExam: boolean;
 }
-/** 背單字的一批現在的樣子（§2-3 第 5 點）：words 是這一批幾個字；left 是這一課還剩幾個；next 是再來一批有幾個。 */
+/** 背單字的一批現在的樣子（§2-3 第 5 點）：words 是這一批會了幾個字；left 是這一課還剩幾個；next 是再來一批有幾個。 */
 export interface SelfBatch { name: string; words: number; left: number; next: number }
 /** 目錄的暫停／恢復寫進卡組屬性 `狀態` 的值。 */
 export type DeckStatusValue = '啟用' | '暫停';
@@ -696,7 +696,11 @@ export function createState(options: StateOptions): State {
       const targets = catalogIndex().unitTargets(pick.unit);
       return 'since' in pick ? { targets, since: pick.since } : { targets };
     }
-    if ('self' in pick) return { targets: batchOf(pick.self, pick.since).targets, since: pick.since };
+    if ('self' in pick) {
+      // 選好的照留，只拿掉現在不能練的（中途暫停、改掉了）。
+      const usable = new Set(unitPaths(pick.self).flatMap(path => catalogIndex().deckTargets(path)));
+      return { targets: batchOf(pick.self, pick.since).targets.filter(id => usable.has(id)), since: pick.since };
+    }
     if ('deck' in pick && 'since' in pick) return { targets: catalogIndex().deckTargets(pick.deck), since: pick.since };
     return pick;
   }
@@ -704,14 +708,11 @@ export function createState(options: StateOptions): State {
   // ── 背單字、學字詞（D-273、tasks/self-study-words.md §2-3～§2-5）──
 
   const unitPaths = (key: string): string[] => catalogIndex().unit(key)?.decks.map(deck => deck.path) ?? [];
-  /** 這一批，卡組、紀錄、設定或範圍變了才重算：答一張要問好幾次（下一張、還剩幾張、完成畫面）。 */
-  let wordBatch: { key: string; since: number; value: TodayInput; round: ReturnType<typeof selfRound> } | null = null;
+  /** 正在背的這一批：第一次問時選好就留著。別台裝置更早的紀錄晚到也不重選，不然第 11 個字會跑進來（L2 R4）。 */
+  let wordBatch: { key: string; since: number; round: ReturnType<typeof selfRound> } | null = null;
   function batchOf(key: string, since: number): ReturnType<typeof selfRound> {
-    const value = input(), last = wordBatch;
-    if (last?.key === key && last.since === since && (['decks', 'history', 'settings', 'exam'] as const).every(name => last.value[name] === value[name])) return last.round;
-    const round = selfRound(value, unitPaths(key), since);
-    wordBatch = { key, since, value, round };
-    return round;
+    if (wordBatch?.key !== key || wordBatch.since !== since) wordBatch = { key, since, round: selfRound(input(), unitPaths(key), since) };
+    return wordBatch.round;
   }
   /** 一課的名稱：編號加「單字」或「字詞」，沒有編號的用檔名。 */
   function selfName(unit: UnitNode, english: boolean): string {
@@ -742,8 +743,11 @@ export function createState(options: StateOptions): State {
     if (!unit || !('self' in pick)) return null;
     const value = input(), paths = unitPaths(unit.key);
     const rows = selfLeft(value).filter(row => paths.includes(row.path));
-    const left = rows.reduce((sum, row) => sum + row.left, 0);
-    return { name: selfName(unit, rows.some(row => row.english)), words: batchOf(unit.key, pick.since).words, left, next: Math.min(BATCH, left) };
+    const left = rows.reduce((sum, row) => sum + row.left, 0), passed = passedIds(value.history.reviews);
+    const chosen = batchOf(unit.key, pick.since).words, words = chosen.filter(ids => ids.every(id => passed.has(id))).length;
+    // 整課暫停、改掉了，或這一批一個都還沒會就沒得練了：不說都會了（L2 R5）。一按下去就沒有字要背的照說。
+    if (!rows.length || (chosen.length && !words)) return null;
+    return { name: selfName(unit, rows.some(row => row.english)), words, left, next: Math.min(BATCH, left) };
   }
 
   // ── 考試範圍（tasks/exam-scope.md §3、§4）──

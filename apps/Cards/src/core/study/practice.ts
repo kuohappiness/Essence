@@ -32,19 +32,19 @@ export function coupletKey(item: Placed, index?: number): string | null {
 }
 
 /**
- * 給一張卡，找它的對方（D-189 第 1 點）。english：英文的兩個方向，同一篇、pairKey 相同、方向相反，各方向取前面的；
+ * 給一張卡，找它的對方（D-189 第 1 點）。english：英文的兩個方向，同一篇、同一個字（word.exact，和背單字同一個鍵）、方向相反，各方向取前面的；
  * 每日的份照 D-069，不傳。接句卡（D-185 第 8 點）：同一篇、同一個詩名小標題（照第幾個標題，同名的兩首分得開，L2 R1），第 2k−1 句和第 2k 句；
  * 缺一邊、編號重複或沒有詩名時不配對。items 是找對方的範圍，可以比要選的卡多（每日的份從整篇找，L2 R3）。
  */
 export function partners<T extends Placed>(items: readonly T[], english: boolean): Partner<T> {
-  const keyOf = (item: Placed, side: string | number): string => JSON.stringify([item.path, item.target.pairKey, side]);
+  const keyOf = (item: Placed, side: string | number): string => JSON.stringify([item.path, item.target.word?.exact, side]);
   const sides = new Map<string, T>();
   const lines = new Map<string, T | null>();
   for (const item of items) {
-    const { pairKey, direction } = item.target;
+    const { word, direction } = item.target;
     const line = coupletKey(item);
     if (line !== null) lines.set(line, lines.has(line) ? null : item);
-    if (!english || pairKey === null || direction === null) continue;
+    if (!english || !word || direction === null) continue;
     const key = keyOf(item, direction);
     if (!sides.has(key)) sides.set(key, item);
   }
@@ -202,7 +202,7 @@ function roundOrder(items: readonly Item[], memories: ReadonlyMap<string, Memory
     return compareText(a.path, b.path) || a.target.line - b.target.line;
   };
   const ordered = [...items].sort(compare);
-  // 同一篇裡 pairKey 相同的兩個方向：英翻中排到中翻英前面。
+  // 同一篇裡同一個字的兩個方向：英翻中排到中翻英前面。
   for (const zh of ordered.filter(item => item.target.direction === 'zh-en')) {
     const en = partner(zh);
     if (!en || ordered.indexOf(en) < ordered.indexOf(zh)) continue;

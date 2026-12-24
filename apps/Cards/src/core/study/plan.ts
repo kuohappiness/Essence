@@ -2,7 +2,7 @@ import type { Target } from '../deck/index.ts';
 import { cardGroupKey, SINGLE } from './compose.ts';
 import { eligibleTargets } from './eligible.ts';
 import { dueAt, recall, replay } from './fsrs.ts';
-import { notScheduled, passedIds } from './self.ts';
+import { notScheduled } from './self.ts';
 import { compareText, firstAtOrAfter, retentionOf } from './shared.ts';
 import { addShown } from './shown.ts';
 import { dayOf, dayStart } from './time.ts';
@@ -68,7 +68,8 @@ export function planToday(input: TodayInput): Today {
 
   // 只用今天以前的紀錄；記憶狀態只有候選用得到，各目標的重播互不影響。
   const ids = new Set(chosen.map(c => c.id));
-  const before = reviews.slice(0, firstAtOrAfter(reviews, start)).filter(entry => ids.has(entry.lt));
+  const past = reviews.slice(0, firstAtOrAfter(reviews, start));
+  const before = past.filter(entry => ids.has(entry.lt));
   const memories = replay(before);
   const correct = new Set<string>();
   const seen = new Map<string, Shown>();
@@ -81,7 +82,7 @@ export function planToday(input: TodayInput): Today {
   }
 
   // 還沒會過的字、拼對後退場的英翻中、等字會過的變化與比較：哪一種隊伍都不進（D-273）。
-  const out = notScheduled(items, passedIds(reviews, start), id => memories.has(id));
+  const out = notScheduled(items, past);
   const candidates = new Map<string, Candidate>();
   for (const { entry, target, id } of chosen) {
     if (out.has(id)) continue;
@@ -98,18 +99,18 @@ export function planToday(input: TodayInput): Today {
   }
   const shows = (c: Candidate): boolean => c.due === null || c.due < end;
 
-  // 英文的兩個方向：同一篇裡 pairKey 相同，各方向取行號小的；重複的 ID 不算，另一個方向照「這個方向不在」排。
+  // 英文的兩個方向：同一篇裡同一個字（word.exact，和背單字同一個鍵），各方向取行號小的；重複的 ID 不算，另一個方向照「這個方向不在」排。
   const pairOf = new Map<string, string>();
   const dropped = new Set<string>();
   for (const entry of decks) {
     if (entry.deck.props.isTranscript || entry.deck.props.status !== 'active') continue;
     const pairs = new Map<string, { en?: Target; zh?: Target }>();
     for (const target of entry.deck.targets) {
-      if (target.pairKey === null || target.direction === null || target.id === null || duplicated.has(target.id)) continue;
-      const pair = pairs.get(target.pairKey) ?? {};
+      if (!target.word || target.direction === null || target.id === null || duplicated.has(target.id)) continue;
+      const pair = pairs.get(target.word.exact) ?? {};
       const side = target.direction === 'en-zh' ? 'en' : 'zh';
       if (!pair[side] || target.line < pair[side].line) pair[side] = target;
-      pairs.set(target.pairKey, pair);
+      pairs.set(target.word.exact, pair);
     }
     for (const { en, zh } of pairs.values()) {
       if (!en || !zh) continue;

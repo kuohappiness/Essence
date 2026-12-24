@@ -4,7 +4,7 @@ export { LOG_FOLDER, logPath, createLogWriter } from './log.ts';
 export { appendLine, changesInOrder, isLogPath, mergeHistory, readablePieces, readHistory } from './history.ts';
 export { review, replay, intervalDays, dueAt, recall } from './fsrs.ts';
 export { planToday } from './plan.ts';
-export { BATCH, retiredTo, selfLeft, selfRound } from './self.ts';
+export { BATCH, passedIds, retiredTo, selfLeft, selfRound } from './self.ts';
 export type { SelfLeft } from './self.ts';
 export { findDuplicateIds } from './duplicates.ts';
 export { masteryOf, missCount, STABLE_DAYS, WEAK_MISSES } from './mastery.ts';

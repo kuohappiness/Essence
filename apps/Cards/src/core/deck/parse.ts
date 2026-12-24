@@ -5,7 +5,7 @@ import { readSourceParts, splitOutsideLinks, splitUnit, tracedSplit } from './so
 import type { TracedPiece } from './sources.ts';
 import { expandTabs, linesOf, listTree, nameIds, questionSyntax, removeMiddle, stripId } from './markdown.ts';
 import type { Item, Line } from './markdown.ts';
-import { ALT_LIKE, altMentions, bareOptionProblems, markLowerHeads, hasOptionSeparator, optionsTaken, leadWordOf, pairWordOf, readKind, readTyping, typedAnswer } from './question-types.ts';
+import { ALT_LIKE, altMentions, bareOptionProblems, comparedWith, markLowerHeads, hasOptionSeparator, optionsTaken, leadWordOf, pairWordOf, readKind, readTyping, typedAnswer } from './question-types.ts';
 import type { OptionLine } from './question-types.ts';
 import type { Deck, DeckProps, FieldColon, FieldName, Fields, Problem, ProblemCode, Prompt, SourceFieldLayout, Span, Target, TargetLayout } from './types.ts';
 
@@ -429,6 +429,10 @@ export function parseDeck(text: string, options?: { layout?: boolean; subject?: 
     // 多音字（tasks/polyphone-pick.md §1-2）：比較卡先認，認不成又沒有提示時才看；兩種的提示一個目標只有一種。
     const pick = typing ? { kind: null, problems: optionsTaken(options, 'typing') } : readKind(target, notes ?? [], promptNotes.get(target.prompts[0]) ?? [], english, options, stacked);
     if (pick.kind) target.kind = pick.kind;
+    if (target.word && target.pairKey === null && target.kind?.id !== 'group') {
+      const group = comparedWith(target, target.word.exact);
+      if (group) target.word.group = group;
+    }
     for (const { line, level, code, message } of pick.problems) {
       problems.push({ line, targetLine: root.line, level, code, message });
       if (level === 'error') target.ok = false;

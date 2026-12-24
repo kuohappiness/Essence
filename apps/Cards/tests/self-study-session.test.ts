@@ -139,11 +139,27 @@ void test('兩台裝置各背一半：別台的紀錄進來，剩的數字與下
   await h.settle();
   assert.equal(h.state.selfRows()[0].left, 2);
   s.close();
+  h.clock.now += MINUTE;
   assert.equal((await h.open()).view().top.center, '還剩 4 張');
+  h.clock.now += MINUTE;
   h.write(PHONE, ['e0', 'z0', 'e1', 'z1', 'e2', 'z2', 'e3', 'z3'].map(line).join(''));
   await h.settle();
   const empty = done((await h.open()).view());
   assert.deepEqual([empty.title, empty.detail, empty.buttons.map(each => each.label)], ['都會了', 'L5 單字全部會了，之後排進每天的複習', ['先到這裡']]);
+});
+
+// 一批在按下去時選好（L2 R4）：別台裝置更早的紀錄晚到，不把後面的字換進來。
+void test('背到一半，別台裝置更早的紀錄才同步進來：這一批還是原來那 10 個字；做完的數字算進別台會過的', async t => {
+  const h = await setup(t, { [DECK]: words(11) });
+  const s = await h.open();
+  assert.equal(s.view().top.center, '還剩 20 張');
+  const line = (lt: string, second: number): string => encodeEntry(`2026-10-24T18:59:${String(second).padStart(2, '0')}.000+08:00`, { lt, r: 'good', v: 'x' }) + '\n';
+  h.write(PHONE, line('e0', 1) + line('z0', 2) + line('z10', 3));
+  await h.settle();
+  assert.equal(s.view().top.center, '還剩 20 張');
+  const seen = h.finish(s);
+  assert.deepEqual([...new Set(seen)].sort(), Array.from({ length: 10 }, (_, i) => [`e${String(i)}`, `z${String(i)}`]).flat().sort());
+  assert.deepEqual([done(s.view()).title, done(s.view()).detail], ['這 10 個都會了', 'L5 單字全部會了，之後排進每天的複習']);
 });
 
 void test('回看把英翻中改成沒印象：拼對過的字還是會了；只要認得的字，又是還沒會過的', async t => {
@@ -170,11 +186,35 @@ void test('背到一半那一課暫停：這一批結束，不丟錯', async t =
   h.write(DECK, words(2).replace('單元: L5', '單元: L5\n狀態: 暫停'));
   await h.settle();
   h.answer(s);
-  assert.equal(s.view().kind, 'done');
+  // 眼前那張可以答完；沒背完就不說都會了（L2 R5）。
+  assert.deepEqual([done(s.view()).title, done(s.view()).buttons.map(each => each.label)], ['這一輪完成了！', ['結束複習']]);
+  assert.equal(h.state.selfBatch(s.pick()), null);
   h.write(DECK, '# 不是卡組了\n');
   await h.settle();
   assert.equal(done(s.view()).buttons.at(-1)?.kind, 'close');
   assert.equal(h.state.selfBatch(s.pick()), null);
+  h.write(DECK, words(2));
+  await h.settle();
+  assert.equal(h.state.selfRows()[0].left, 2, '恢復之後兩個字都還在');
+  assert.equal(s.view().top.center, '還剩 3 張', '同一批接著做');
+});
+
+void test('背到一半暫停其中幾個字：這一批剩下的做完，只數真的會了的', async t => {
+  const h = await setup(t, { [DECK]: words(4) });
+  const s = await h.open();
+  h.write(DECK, words(4).replace(/ \^([ez][23])\n/g, ' ^$1\n    - 狀態：暫停\n'));
+  await h.settle();
+  assert.equal(s.view().top.center, '還剩 4 張');
+  h.finish(s);
+  assert.deepEqual([done(s.view()).title, done(s.view()).detail], ['這 2 個都會了', 'L5 單字全部會了，之後排進每天的複習']);
+});
+
+void test('剩下的字拼字那一份的紀錄讀不懂、停掉了：認得之後沒得練了，不說都會了', async t => {
+  const h = await setup(t, { [DECK]: words(1), [PHONE]: `${JSON.stringify({ t: '2026-10-23T19:00:00.000+08:00', lt: 'z0', r: 'easy', v: 'x', need: '99.0.0' })}\n` });
+  const s = await h.open();
+  assert.equal(s.view().top.center, '還剩 1 張');
+  assert.deepEqual(h.finish(s), ['e0']);
+  assert.equal(done(s.view()).title, '這一輪完成了！');
 });
 
 void test('state：不是背單字的範圍沒有這一批；清晨 4 點換日不影響剩幾個', async t => {
