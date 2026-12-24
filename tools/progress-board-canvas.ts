@@ -1,7 +1,7 @@
 // 開發進度畫板的畫布頁（progress-map-board.html）：無限白板，拖曳、縮放，越放大看越細。
 // 縮小：只看每一段的完成度；放大一點：模組與色塊；再放大：每一項功能的便利貼，點一下看現況。
 // 位置照流程自動排（PLACES 的欄列），md 不寫座標。
-import { BACK, LEGEND, LINKS, LIST_PAGE, PLACES, TOKENS, bar, count, debtNote, escape, footer, itemsOf, percent, tally, type Meta, type Stage } from './progress-board-data.ts';
+import { BACK, LEGEND, LINKS, PLACES, TOKENS, bar, count, debtNote, escape, footer, itemsOf, percent, tally, type Meta, type Stage } from './progress-board-data.ts';
 
 // 畫布上的欄列：PLACES 的字母對到 [欄, 列, 跨幾欄]。
 const CELLS: Record<string, [number, number, number]> = { a: [0, 0, 1], c: [1, 0, 1], d: [2, 0, 1], e: [3, 0, 1], b: [0, 1, 1], f: [3, 1, 1], g: [0, 2, 4] };
@@ -55,7 +55,7 @@ ${cards}
 </div></div>
 <header class="hud top">
   <div class="ttl"><h1>Essence 開發進度</h1><span class="big">${value ?? '—'}<small>%</small></span>${debtNote(meta)}</div>
-  <nav class="views" aria-label="切換畫面"><a href="${LIST_PAGE}">清單</a><span aria-current="page">畫布</span></nav>
+  <nav class="views" aria-label="切換畫面"><a href="roadmap.html#map">清單</a><span aria-current="page">畫布</span></nav>
 </header>
 <nav class="hud jump" aria-label="跳到某一段">${chips}</nav>
 <div class="hud zoom" role="group" aria-label="縮放"><button id="out" aria-label="縮小">−</button><button id="fit">全覽</button><button id="in" aria-label="放大">＋</button></div>

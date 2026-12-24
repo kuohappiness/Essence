@@ -2,7 +2,7 @@
 
 更新：2026-11-21｜狀態：2026-11-20 從最上層的 roadmap 拆出（D-208 第 8 點，第二步 B）；跨外掛的工作在[最上層的入口](../../../docs/roadmap.md#現在在哪裡)。
 
-手機看進度：[進度白板](https://kuohappiness.github.io/Essence/roadmap.html)，由各份 roadmap 的〈現在在哪裡〉〈已完成〉與決策紀錄自動產生，合併進 `main` 後一兩分鐘更新（`tools/roadmap-board.ts`）。
+手機看進度：[進度白板](https://kuohappiness.github.io/Essence/roadmap.html)，由各份 roadmap 的〈現在在哪裡〉〈已完成〉與功能地圖自動產生，合併進 `main` 後一兩分鐘更新（`tools/roadmap-board.ts`）。
 
 ## 現在在哪裡
 
