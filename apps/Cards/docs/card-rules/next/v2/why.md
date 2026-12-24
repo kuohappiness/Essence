@@ -2,7 +2,7 @@
 
 狀態：實作中｜下一步：外掛做好新格式之後，和現行規則各做兩課來比（計畫第 4 步）；比過才換成正式的｜等誰：Claude
 
-> 新格式（[syntax.md §12](../../../syntax.md)，草稿 [PR #269](https://github.com/kuohappiness/essence/pull/269)）的製卡規則，還沒接進外掛。怎麼從現行三份規則整理來的、哪一條去了哪裡：[英文製卡規則瘦身](../../../tasks/english-rules-slim.md)〈3〉。
+> 新格式（[syntax.md §12](../../../syntax.md#12-卡組筆記格式-2)）的製卡規則，還沒接進外掛。怎麼從現行三份規則整理來的、哪一條去了哪裡：[英文製卡規則瘦身](../../../tasks/english-rules-slim.md)〈3〉。
 >
 > - **組法**：想通的內容送這一份加科目那一份（英文是 [english.md](english.md)）；單字表是另一個任務，只送 [words.md](words.md)；[counter.md](counter.md) 送給另一家的 AI。
 > - **現在只給英文用**。固定幾類的分類、配對、看圖、詩這幾種，第 6 步整理別科時再加。原本寫在這裡的生物例子先移到 [science-examples.md](science-examples.md)。
