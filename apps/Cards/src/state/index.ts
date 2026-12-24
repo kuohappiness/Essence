@@ -26,7 +26,7 @@ import { createSnapshots } from './snapshots.ts';
 import type { SnapshotPlan } from './snapshots.ts';
 import type { Observation } from './observe.ts';
 export type { IdIssue, IdIssueKind, Malformed } from './ids.ts';
-import { appendLine, BATCH, createLogWriter, dayOf, dayStart, formatTime, isLogPath, LOG_FOLDER, memoryColors, mergeHistory, nextCard, parseTime, planToday, pointOf, progress, scopeCount, selfIds, selfLearned, selfLeft, selfRound, stoppedBy, todayLeft } from '../core/study/index.ts';
+import { appendLine, BATCH, createLogWriter, dayOf, dayStart, formatTime, isLogPath, LOG_FOLDER, memoryColors, mergeHistory, nextCard, parseTime, planToday, pointOf, progress, scopeCount, selfIds, selfLearned, selfLeft, selfRound, stoppedBy, todayLeft, weakTargets } from '../core/study/index.ts';
 import type { DeckEntry, DuplicateId, ExamScope, History, NewEntry, Next, Pick, Progress, QueuedLine, ScopeCount, Settings, Today, TodayInput } from '../core/study/index.ts';
 import { DEFAULT_SETTINGS, semesterOn } from '../core/settings/index.ts';
 import type { SemesterPick, SettingsValue } from '../core/settings/index.ts';
@@ -97,9 +97,10 @@ export type ActivateResult = WriteResult | { kind: 'unwritable' } | { kind: 'cha
 /**
  * 一次複習的範圍：study 的 Pick，加上要經過單元索引才知道目標集合的（D-142 原則 5）。unit 是單元的鍵（Catalog 的 key）；
  * 沒有 since 是單元的當日卡，有 since 是單元的全部卡；deck 加 since 是卡組筆記的全部卡（D-146）；self 加 since 是背單字、學字詞的一批
- * （D-273），self 也是單元的鍵，since 是按下去的時間。目標集合每次都照 state 現在讀到的內容算。
+ * （D-273），self 也是單元的鍵，since 是按下去的時間；weak 是單元的鍵，targets 是按下去時背不熟的（一輪裡答對的不會消失）。
+ * 目標集合每次都照 state 現在讀到的內容算，中途暫停、停掉的拿掉。
  */
-export type StudyPick = Pick | { unit: string } | { unit: string; since: number } | { deck: string; since: number } | { self: string; since: number };
+export type StudyPick = Pick | { unit: string } | { unit: string; since: number } | { deck: string; since: number } | { self: string; since: number } | { weak: string; targets: readonly string[]; since: number };
 /** 還有字沒背的一列（tasks/self-study-words.md §2-4）：一個單元，或沒有寫單元的一篇。 */
 export interface SelfRow {
   /** 單元的鍵（Catalog 的 key）：開始背用它。 */
@@ -701,6 +702,10 @@ export function createState(options: StateOptions): State {
     if ('unit' in pick) {
       const targets = catalogIndex().unitTargets(pick.unit);
       return 'since' in pick ? { targets, since: pick.since } : { targets };
+    }
+    if ('weak' in pick) {
+      const usable = new Set(catalogIndex().unitTargets(pick.weak));
+      return { targets: pick.targets.filter(id => usable.has(id)), since: pick.since };
     }
     if ('self' in pick) {
       // 選好的照留，只拿掉現在不能練、不用自己背的（中途暫停、改成一般題）。
@@ -1436,7 +1441,8 @@ export function createState(options: StateOptions): State {
     catalog() {
       const { today, input: value } = fresh();
       const { chosen, usable } = selection(dayOf(value.now, value.offset));
-      return paintCatalog(catalogIndex(), memoryColors(value), todayLeft(today, value), usable ? chosen?.file : null, currentTerm());
+      const colors = memoryColors(value);
+      return paintCatalog(catalogIndex(), colors, todayLeft(today, value), usable ? chosen?.file : null, currentTerm(), weakTargets(value, colors));
     },
     selfRows: () => life.loaded ? selfRows() : [],
     selfBatch: pick => life.loaded ? selfBatch(pick) : null,

@@ -6,7 +6,7 @@ import type { Rating } from '../src/core/study/index.ts';
 import { createSession, RATE_DELAY } from '../src/review/index.ts';
 import type { DoneView, Session, View } from '../src/review/index.ts';
 import { createState } from '../src/state/index.ts';
-import type { State } from '../src/state/index.ts';
+import type { State, StudyPick } from '../src/state/index.ts';
 import { createMemoryFiles, type MemoryFiles } from './helpers/memory-files.ts';
 
 // 背單字的一批接起來（D-273、tasks/self-study-words.md §2-3）：真正的 createState＋createSession。規則本身在 self-study.test.ts。
@@ -26,7 +26,8 @@ interface Harness extends MemoryFiles {
   state: State;
   clock: { now: number };
   settle: () => Promise<void>;
-  open: () => Promise<Session>;
+  /** 不給範圍就是這一課的背單字。 */
+  open: (pick?: StudyPick) => Promise<Session>;
   /** 答目前這張：英翻中自評，中翻英打對或按沒印象再照打；回傳是哪個目標。 */
   answer: (session: Session, rating?: Rating) => string;
   /** 一直答對到完成畫面，回傳出過的目標。 */
@@ -57,8 +58,8 @@ async function setup(t: TestContext, texts: Record<string, string>): Promise<Har
   return {
     ...memory, state, clock, answer,
     settle: async () => { t.mock.timers.tick(DELAY + 1); await new Promise<void>(resolve => setImmediate(resolve)); },
-    async open() {
-      const session = createSession({ state, pick: { self: UNIT, since: clock.now }, now: () => clock.now });
+    async open(pick = { self: UNIT, since: clock.now }) {
+      const session = createSession({ state, pick, now: () => clock.now });
       t.after(() => { session.close(); });
       await session.ready();
       return session;
@@ -231,6 +232,28 @@ void test('背到一半把字改成一般題，或把字詞篇改名成課文篇
   await h.settle();
   assert.deepEqual(h.state.selfRows(), []);
   assert.deepEqual([h.state.scope(pick)?.total, h.state.next(pick).kind, h.state.selfBatch(pick)], [0, 'done', null]);
+});
+
+// 目錄的「背不熟的」（§2-5）：按下去時固定，中途不能練的拿掉（L2：以前會卡在同一張）。
+void test('背不熟的：答錯的再出、都答對才完成，拼對的字算會了；中途暫停、停掉的拿掉，照樣走得完', async t => {
+  const old = ['e0', 'z0', 'e1'].map(lt => encodeEntry('2026-10-24T18:00:00.000+08:00', { lt, r: 'good', v: 'x' }) + '\n').join('');
+  const h = await setup(t, { [DECK]: words(4), [PHONE]: old });
+  const unit = h.state.catalog()?.terms[0].subjects[0].units[0];
+  assert.ok(unit);
+  assert.deepEqual(unit.weak, ['z1', 'e2', 'z2', 'e3', 'z3']);
+  const pick = { weak: unit.key, targets: unit.weak, since: h.clock.now };
+  const s = await h.open(pick);
+  assert.equal(s.view().kind, 'card', '不問接著做或從頭');
+  assert.equal(s.view().top.center, '還剩 5 張');
+  h.answer(s, 'miss');
+  h.answer(s);
+  // 第三個字暫停；第四個字的中翻英，別台寫進這一版讀不懂的紀錄，停掉。
+  h.write(DECK, words(4).replace(/ \^([ez]2)\n/g, ' ^$1\n    - 狀態：暫停\n'));
+  h.write(PHONE, old + JSON.stringify({ t: '2026-10-24T18:30:00.000+08:00', lt: 'z3', r: 'good', v: 'x', need: '99.0.0' }) + '\n');
+  await h.settle();
+  h.finish(s);
+  assert.deepEqual([done(s.view()).title, h.state.scope(pick)], ['這一輪完成了！', { done: 2, total: 2 }]);
+  assert.deepEqual(h.state.selfRows(), [], '練得了的都會了');
 });
 
 // 數會了幾個和首頁還剩幾個看同一份筆記（L2 第三輪）。

@@ -200,10 +200,10 @@ export function createSession(options: SessionOptions): Session {
   });
   /**
    * 全部卡（有 since）開頭：這個範圍今天已經有答對的、又還沒全部答對時，先問接著做或從頭（D-269）。今天從今天的界線（清晨 4 點）算，
-   * 今日卡、全部卡、別台裝置答的都算；一個都沒有或全部都答對過就直接從現在開始一輪，不問。背單字的一批不問：每次都是還沒會過的（D-273）。
+   * 今日卡、全部卡、別台裝置答的都算；一個都沒有或全部都答對過就直接從現在開始一輪，不問。背單字的一批、背不熟的不問：每次都是現在還不會的（D-273）。
    */
   function resumable(): { done: number; total: number } | null {
-    if (!('since' in pick) || 'self' in pick) return null;
+    if (!('since' in pick) || 'self' in pick || 'weak' in pick) return null;
     const today = state.today();
     const count = state.scope({ ...pick, since: dayStart(today.day, today.offset) });
     return count && count.done > 0 && count.done < count.total ? count : null;
