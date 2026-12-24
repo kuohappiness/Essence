@@ -2,19 +2,19 @@
 
 狀態：等觸發點｜下一步：Claude 網頁額度夠時再試 §8 第 3 點｜等誰：—
 
-原狀態行（2026-11-21 前）：已合併進 `main`（2026-11-09，使用者同意）；L2 第七輪與 Windows 實機通過（分支 `claude/ai-cards-mvp` 的 `a42f551`，[報告](<../Claude Codex Discussion/2026-11-07-ai-cards-mvp-l2.md#第七輪>)，不擋合併的一項記進[技術債](../backlog.md#技術債)）；§8 第 3 點做了 ChatGPT 與 Gemini（真人測試後改了兩次，Claude 網頁等額度），第 4 點（iPhone）使用者同意延後到升正式 vault 之前，見〈結果〉。原本：定稿（2026-11-07，使用者選定稿開工）；§0 的科目五科全開；Codex 格式查核四輪的發現都採用，§3～§6、§8 已照改（[回報與 Claude 回應](<../Claude Codex Discussion/2026-11-07-ai-cards-mvp-format-review.md>)），R4-1 改完沒有再審（D-171），合併前的 L2 照 §8 驗；可以開工
+原狀態行（2026-11-21 前）：已合併進 `main`（2026-11-09，使用者同意）；L2 第七輪與 Windows 實機通過（分支 `claude/ai-cards-mvp` 的 `a42f551`，[報告](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-07-ai-cards-mvp-l2.md#第七輪>)，不擋合併的一項記進[技術債](../backlog.md#技術債)）；§8 第 3 點做了 ChatGPT 與 Gemini（真人測試後改了兩次，Claude 網頁等額度），第 4 點（iPhone）使用者同意延後到升正式 vault 之前，見〈結果〉。原本：定稿（2026-11-07，使用者選定稿開工）；§0 的科目五科全開；Codex 格式查核四輪的發現都採用，§3～§6、§8 已照改（[回報與 Claude 回應](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-07-ai-cards-mvp-format-review.md>)），R4-1 改完沒有再審（D-171），合併前的 L2 照 §8 驗；可以開工
 
 原狀態板（2026-11-21 前）：
 
 - 工作：AI 製卡最小版（使用者 2026-11-07：盡早開始用外掛最關鍵的一步）
 - 狀態：已合併進 `main`（2026-11-09，見已完成）：第一次製卡的手動接法：電腦填單元 → 複製提示 → 貼到自己的 AI 對話、附課本 → 貼回 → 檢查 → 存成草稿與快照 → 按「啟用」孩子才看得到；不需要 API 金鑰與 Capture。Windows 實機通過；Codex L2 七輪，第七輪通過。引言框的「加入」、加深與主動提示、訂閱接法、規則自訂版之後各自開任務（環節 8 第 10 條）
-- 下一步：iPhone 草稿不出題、啟用後才出題通過（[A2](release-0.4.0.md)），隨 `0.4.0` 裝到正式 vault（2026-11-12，見已完成）；Claude 網頁等額度再試
+- 下一步：iPhone 草稿不出題、啟用後才出題通過（[A2](../../../../history/apps/Cards/docs/tasks/release-0.4.0.md)），隨 `0.4.0` 裝到正式 vault（2026-11-12，見已完成）；Claude 網頁等額度再試
 - 等誰：額度
-- 入口：[任務說明](ai-cards-mvp.md)、[L2 報告](<../Claude Codex Discussion/2026-11-07-ai-cards-mvp-l2.md>)
+- 入口：[任務說明](ai-cards-mvp.md)、[L2 報告](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-07-ai-cards-mvp-l2.md>)
 
 遵守 repo 根目錄的 `AGENTS.md`。建議模型與推理等級：**Opus、高**。會新建卡組與 `紀錄/AI 輸出/` 的檔、改 `state` 的 ID 占用與狀態寫入，屬於高風險（寫到使用者的檔、跨模組），合併前做 Codex L2（[quality.md](../../../../docs/agents/quality.md#高風險範圍要做-l2)）；§4～§6 寫進檔案的格式開工前做格式查核（[D-140](../../../../docs/decisions.md#d-140-fable-規劃opus-執行codex-查核) 第 4 點）。
 
-依據：[D-039](../../../../docs/decisions.md#d-039-v1-範圍)（複製貼上、草稿、改成啟用）、[D-042](../../../../docs/decisions.md#d-042-ai-製卡快照)（快照）、[D-115](../../../../docs/decisions.md#d-115-回頭查要用的證據先收好) 第 4 點（送出的規則與材料）、[D-126](../../../../docs/decisions.md#d-126-訂閱優先的-ai-製卡與側欄修改) 第 1、4 點（「交給其他 AI／匯入結果」是共通備援、證據只寫拿得到的）、[D-151](../../../../docs/decisions.md#d-151-內建製卡規則改版內建跟著外掛改了就是自訂版) 第 1、5、6 點（內建規則嵌進外掛、快照記規則組）、[D-134](../../../../docs/decisions.md#d-134-學習目標-id-的補上時機與保護)、[D-157](../../../../docs/decisions.md#d-157-重複的學習目標-id先停家長選)（ID）、[D-081](../../../../docs/decisions.md#d-081-卡組屬性與檔名)（屬性與檔名）、[D-191](../../../../docs/decisions.md#d-191-比較卡舊裝置整篇擋住每個字鍵一格就多放一句)（`需要版本`）、[D-150](../../../../docs/decisions.md#d-150-備份與還原) 第 3 點（寫入前的備份閘門）；[syntax §2-9](../syntax.md#2-9-ai-製卡交回的草稿)、[§6](../syntax.md#6-ai-輸出快照)；[外掛架構討論稿〈環節 8 的結論〉](<../Claude Codex Discussion/2026-10-26-plugin-architecture.md#環節-8-的結論claude-與-codex-一致>)第 3～6、9、10 條（這份就是第 10 條「先用手動匯入打通共用流程」）。
+依據：[D-039](../../../../docs/decisions.md#d-039-v1-範圍)（複製貼上、草稿、改成啟用）、[D-042](../../../../docs/decisions.md#d-042-ai-製卡快照)（快照）、[D-115](../../../../docs/decisions.md#d-115-回頭查要用的證據先收好) 第 4 點（送出的規則與材料）、[D-126](../../../../docs/decisions.md#d-126-訂閱優先的-ai-製卡與側欄修改) 第 1、4 點（「交給其他 AI／匯入結果」是共通備援、證據只寫拿得到的）、[D-151](../../../../docs/decisions.md#d-151-內建製卡規則改版內建跟著外掛改了就是自訂版) 第 1、5、6 點（內建規則嵌進外掛、快照記規則組）、[D-134](../../../../docs/decisions.md#d-134-學習目標-id-的補上時機與保護)、[D-157](../../../../docs/decisions.md#d-157-重複的學習目標-id先停家長選)（ID）、[D-081](../../../../docs/decisions.md#d-081-卡組屬性與檔名)（屬性與檔名）、[D-191](../../../../docs/decisions.md#d-191-比較卡舊裝置整篇擋住每個字鍵一格就多放一句)（`需要版本`）、[D-150](../../../../docs/decisions.md#d-150-備份與還原) 第 3 點（寫入前的備份閘門）；[syntax §2-9](../syntax.md#2-9-ai-製卡交回的草稿)、[§6](../syntax.md#6-ai-輸出快照)；[外掛架構討論稿〈環節 8 的結論〉](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-10-26-plugin-architecture.md#環節-8-的結論claude-與-codex-一致>)第 3～6、9、10 條（這份就是第 10 條「先用手動匯入打通共用流程」）。
 
 ## 和「不做」比較（D-153）
 
@@ -56,7 +56,7 @@ R3 四份＝`experiments/t4/arch/第二輪/格式.md`、`experiments/t4/arch/短
 | 步驟 | 內容 | 誰 |
 |---|---|---|
 | 0 | 使用者決定 §0 開哪幾科（做完，2026-11-07：五科全開） | 使用者 |
-| 1 | §4～§6 格式查核（[請求](ai-cards-mvp-format-review.md)；四輪做完） | Codex |
+| 1 | §4～§6 格式查核（[請求](../../../../history/apps/Cards/docs/tasks/ai-cards-mvp-format-review.md)；四輪做完） | Codex |
 | 2 | Claude 核對查核回報、改這份說明（做完，2026-11-07） | Claude |
 | 3 | §1 → §2 → §3 → §4 → §5 → §6 的程式與測試（分支 `claude/ai-cards-mvp`，從 `main` 開） | Claude |
 | 4 | §8 Windows 實機（開發版），含一次真的 AI 對話 | Claude ＋ 使用者（貼到 AI 那一步） |
@@ -329,7 +329,7 @@ R3 四份＝`experiments/t4/arch/第二輪/格式.md`、`experiments/t4/arch/短
 
 2026-11-07，Claude（Opus 5.5，high）。分支 `claude/ai-cards-mvp`，從 `main` 的 `9c803ba` 開；開工時 `git diff 9c803ba -- docs/syntax.md docs/decisions.md docs/card-rules/ experiments/t4/arch/ src/state/ src/core/deck/` 沒有變動。
 
-延後的測試：無（iPhone 草稿不出題、啟用後才出題已在 2026-11-11 的 0.4.0 上線前測試補完，見[上線前清單](release-0.4.0.md) A2）
+延後的測試：無（iPhone 草稿不出題、啟用後才出題已在 2026-11-11 的 0.4.0 上線前測試補完，見[上線前清單](../../../../history/apps/Cards/docs/tasks/release-0.4.0.md) A2）
 
 **commit**
 
@@ -415,8 +415,8 @@ Windows 實機（開發版 `0.4.0+fc1d57f.dirty`，dirty 是還沒 commit 的查
 
 第一次跑（`99ab639`）時，開發命令按的是整個畫面裡第一個「啟用」按鈕，點到使用者開著的另一個分頁：測試 vault 的 `國二上英文 L5 單字`（第一次 Gemini 的草稿），把它改成啟用，紀錄多一行 `set: status`。和快照比對，內文沒有其他改動（沒有補 ID、沒有作答），已把狀態行改回草稿；紀錄那一行留著。開發命令改成只按自己建立那一篇分頁裡的按鈕，確認視窗寫的不是那一篇就取消（`7fe9774`、`fc1d57f`）。產品的啟用按鈕本來就只在那一篇的分頁裡，不受影響。
 
-**L2 第一輪之後**（[報告與 Claude 回應](<../Claude Codex Discussion/2026-11-07-ai-cards-mvp-l2.md>)；十二項都修，一項一個 commit，修法與測試見報告的〈Claude 回應〉）：`1351812` 到 `22bba24`，規格核對 `64fcfb4`、`ad9bc69`。每個 commit 的 `npm run check`（pre-commit）通過；真實回覆（13 份輸出與 Gemini 重測）重跑結果和修之前相同。Windows 實機等第二輪 L2 通過，在最後要合併的 commit 重跑。
+**L2 第一輪之後**（[報告與 Claude 回應](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-07-ai-cards-mvp-l2.md>)；十二項都修，一項一個 commit，修法與測試見報告的〈Claude 回應〉）：`1351812` 到 `22bba24`，規格核對 `64fcfb4`、`ad9bc69`。每個 commit 的 `npm run check`（pre-commit）通過；真實回覆（13 份輸出與 Gemini 重測）重跑結果和修之前相同。Windows 實機等第二輪 L2 通過，在最後要合併的 commit 重跑。
 
-**L2 第二輪之後**：九項都修（`2ed664e` 到 `0806cf0`，見[報告](<../Claude Codex Discussion/2026-11-07-ai-cards-mvp-l2.md>)〈第二輪的 Claude 回應〉），併入 `main` 的 `f911bf8`（`98d3093`，編輯標記與系統資料夾防呆）。每個 commit 的 `npm run check` 通過；真實回覆重跑結果和修之前相同。Windows 實機等第三輪通過後在最後的 commit 重跑。
+**L2 第二輪之後**：九項都修（`2ed664e` 到 `0806cf0`，見[報告](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-07-ai-cards-mvp-l2.md>)〈第二輪的 Claude 回應〉），併入 `main` 的 `f911bf8`（`98d3093`，編輯標記與系統資料夾防呆）。每個 commit 的 `npm run check` 通過；真實回覆重跑結果和修之前相同。Windows 實機等第三輪通過後在最後的 commit 重跑。
 
-**L2 第三～七輪之後**（修法與測試見[報告](<../Claude Codex Discussion/2026-11-07-ai-cards-mvp-l2.md>)各輪的〈Claude 回應〉；第七輪通過，不擋合併的一項記進[技術債](../backlog.md#技術債)）：Windows 實機（Obsidian 1.15.0，開發版 `0.4.0+2608277`，`a42f551` 之後只有文件）。開發命令 `ai-cards`（結果檔 `ai-cards Windows-c50c 2026-11-09 135711.json`，截圖 15 張）：自然與英文都走完填表、複製、擋下、檢查、存成草稿，系統剪貼簿拿到的是提示全文（8,463 字與 28,961 字），草稿與快照建好，原文逐字相同，工作清掉；自然走完預覽與啟用，目標數 0 → 1、狀態變啟用。Files 契約開發命令 `files`（結果檔 `files Windows-c50c 2026-11-09 135750.json`）19 項全過。開發命令收尾後，測試 vault 留下一個它自己寫的回覆原文 `原文/1d496804ffef.md`（722 位元組，修改時間仍是建立當下，不是程式重寫的）。真實同步時序沒有實測；Claude 網頁等額度，iPhone 延後（見〈結果〉）。
+**L2 第三～七輪之後**（修法與測試見[報告](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-07-ai-cards-mvp-l2.md>)各輪的〈Claude 回應〉；第七輪通過，不擋合併的一項記進[技術債](../backlog.md#技術債)）：Windows 實機（Obsidian 1.15.0，開發版 `0.4.0+2608277`，`a42f551` 之後只有文件）。開發命令 `ai-cards`（結果檔 `ai-cards Windows-c50c 2026-11-09 135711.json`，截圖 15 張）：自然與英文都走完填表、複製、擋下、檢查、存成草稿，系統剪貼簿拿到的是提示全文（8,463 字與 28,961 字），草稿與快照建好，原文逐字相同，工作清掉；自然走完預覽與啟用，目標數 0 → 1、狀態變啟用。Files 契約開發命令 `files`（結果檔 `files Windows-c50c 2026-11-09 135750.json`）19 項全過。開發命令收尾後，測試 vault 留下一個它自己寫的回覆原文 `原文/1d496804ffef.md`（722 位元組，修改時間仍是建立當下，不是程式重寫的）。真實同步時序沒有實測；Claude 網頁等額度，iPhone 延後（見〈結果〉）。

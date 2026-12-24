@@ -1,10 +1,10 @@
 # 補上錯過就補不回來的紀錄（給 Claude，本機執行）
 
-狀態：已合併進 `main`（2026-11-10）；[Codex L2](<../Claude Codex Discussion/2026-11-09-record-gaps-l2.md>) 四輪結束，R18 已修、其餘使用者接受，Windows 實機通過；iPhone 延後（技術債表）；要升正式版才開始收資料，升版先問使用者。格式查核的[回報](<../Claude Codex Discussion/2026-11-09-record-gaps-format-review.md>)已核對。使用者 2026-11-09 選這件排在上線前的第一項。
+狀態：已合併進 `main`（2026-11-10）；[Codex L2](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-09-record-gaps-l2.md>) 四輪結束，R18 已修、其餘使用者接受，Windows 實機通過；iPhone 延後（技術債表）；要升正式版才開始收資料，升版先問使用者。格式查核的[回報](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-09-record-gaps-format-review.md>)已核對。使用者 2026-11-09 選這件排在上線前的第一項。
 
 遵守 repo 根目錄的 `AGENTS.md`。建議模型與推理等級：**Opus、高**。會寫新的檔案格式、追加複習紀錄、改 `state` 的讀取層，屬於高風險，合併前做 Codex L2（[quality.md](../../../../docs/agents/quality.md#高風險範圍要做-l2)）；§1、§2 開工前做格式查核（[D-140](../../../../docs/decisions.md#d-140-fable-規劃opus-執行codex-查核) 第 4 點）。
 
-依據：[D-105](../../../../docs/decisions.md#d-105-回測要用的紀錄先收好)（設定、狀態、濾網的變更）、[D-115](../../../../docs/decisions.md#d-115-回頭查要用的證據先收好) 第 3、4 組（初始基準、考試開始那天的切面）、[D-176](../../../../docs/decisions.md#d-176-考試範圍第二批的選擇手改的範圍檔不默默失效提前結束立刻失效) 第 3 點、[D-154](../../../../docs/decisions.md#d-154-雲端佔位檔讀不到時預防當下說清楚先實測) 第 4 點、[D-195](../../../../docs/decisions.md#d-195-測試分兩類改不回來的做足其餘延後但不漏)；[syntax §4](../syntax.md#4-考試範圍)、[§5](../syntax.md#5-複習紀錄)、[§5-1](../syntax.md#5-1-版本行)；[外掛架構討論稿](<../Claude Codex Discussion/2026-10-26-plugin-architecture.md>)的 M4、Codex 環節 4 第 4 題、環節 4 結論第 7 條。
+依據：[D-105](../../../../docs/decisions.md#d-105-回測要用的紀錄先收好)（設定、狀態、濾網的變更）、[D-115](../../../../docs/decisions.md#d-115-回頭查要用的證據先收好) 第 3、4 組（初始基準、考試開始那天的切面）、[D-176](../../../../docs/decisions.md#d-176-考試範圍第二批的選擇手改的範圍檔不默默失效提前結束立刻失效) 第 3 點、[D-154](../../../../docs/decisions.md#d-154-雲端佔位檔讀不到時預防當下說清楚先實測) 第 4 點、[D-195](../../../../docs/decisions.md#d-195-測試分兩類改不回來的做足其餘延後但不漏)；[syntax §4](../syntax.md#4-考試範圍)、[§5](../syntax.md#5-複習紀錄)、[§5-1](../syntax.md#5-1-版本行)；[外掛架構討論稿](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-10-26-plugin-architecture.md>)的 M4、Codex 環節 4 第 4 題、環節 4 結論第 7 條。
 
 這份把[技術債表](../backlog.md#技術債)四列的觸發點提前：「考試開始那天的卡組切面」「狀態變更的紀錄」的偵測部分、「讀到不完整內容的防線」「紀錄的時間跨啟動會撞」。
 
@@ -209,7 +209,7 @@
 
 ## 結果
 
-延後的測試：無（iPhone 寫出狀態基準與考試切面、同步到電腦、兩台各一份不撞，已在 2026-11-11 的 0.4.0 上線前測試補完，見[上線前清單](release-0.4.0.md) A1、A6）。
+延後的測試：無（iPhone 寫出狀態基準與考試切面、同步到電腦、兩台各一份不撞，已在 2026-11-11 的 0.4.0 上線前測試補完，見[上線前清單](../../../../history/apps/Cards/docs/tasks/release-0.4.0.md) A1、A6）。
 
 **Windows 實機**（§7，L2 全部修完後的建置 `0.4.0+eafcd91`，Obsidian 1.15.0）：用獨立的 Obsidian 與暫存 vault 跑，沒有動測試 vault，所以沒有經過 iCloud。腳本 24 項斷言有 2 項寫錯（物件鍵的順序、把版本行算成設定），對照磁碟上的紀錄，實際結果符合下面的內容。
 

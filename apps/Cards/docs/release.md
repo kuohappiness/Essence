@@ -1,6 +1,6 @@
 # 升正式版的步驟
 
-> 狀態：✅ 已確認（使用者 2026-12-17 同意「升版改成只同意一次」）：取代「照 [0.4.0 第五項](tasks/release-0.4.0.md#第五項升正式版)九步」，0.7.1 起照這份做。
+> 狀態：✅ 已確認（使用者 2026-12-17 同意「升版改成只同意一次」）：取代「照 [0.4.0 第五項](../../../history/apps/Cards/docs/tasks/release-0.4.0.md#第五項升正式版)九步」，0.7.1 起照這份做。
 
 每一版的任務說明（`tasks/release-<版號>.md`）只寫這一版的內容、測試與〈結果〉，升版本身照這份。安裝的條件照 [D-149](../../../docs/decisions.md#d-149-更新與相容版本紀錄讀取閘門與正式安裝)，擋法都在程式裡（`tools/install.ts`、`tools/update-vault.ts`），這裡不重寫。
 
@@ -28,7 +28,7 @@
 | 7 | 等手機同步、使用者重開後 `npm run release -- --status`：每個 vault 各裝置最後回報的版本，對照 tag；不再用的裝置不會回報，對照該版任務說明的裝置清單 | 使用者的電腦（RC） |
 | 8 | 收尾：該版任務說明的〈結果〉、roadmap、技術債表 | 雲端 |
 
-跑第 4 步前，筆電插電、Windows 電源模式設「最佳效能」：省電模式下速度測試過不了（0.7.1 第一次用時遇到，見 [release-0.7.1.md](tasks/release-0.7.1.md#結果)），裝完可以改回來。
+跑第 4 步前，筆電插電、Windows 電源模式設「最佳效能」：省電模式下速度測試過不了（0.7.1 第一次用時遇到，見 [release-0.7.1.md](../../../history/apps/Cards/docs/tasks/release-0.7.1.md#結果)），裝完可以改回來。
 
 第一次用之前，每個正式 vault 登錄一次：`npm run release -- --add <vault>`（清單在主資料夾的 `.local/release-vaults.json`，各 worktree 共用、不進 repo；登錄過的測試 vault 不收）。
 
@@ -39,4 +39,4 @@
 **已知限制**（L2 兩輪的 P3，先記著）：
 
 - 「要先問使用者」只印在 `--check` 的輸出，沒寫進紀錄，`--install` 不會擋；靠 Claude 照第 5 步看。
-- 0.7.1 第一次用時確認：GitHub 自動打 tag、Windows 移除 worktree 都成功；`--open` 沒打開 Obsidian，要從 PowerShell 開 `obsidian://` 網址（[release-0.7.1.md](tasks/release-0.7.1.md#結果)，技術債「修：`--open` 沒打開 Obsidian」）。tag 沒打出來時失敗是安全的（不打），在使用者電腦手動打的舊做法還能用。
+- 0.7.1 第一次用時確認：GitHub 自動打 tag、Windows 移除 worktree 都成功；`--open` 沒打開 Obsidian，要從 PowerShell 開 `obsidian://` 網址（[release-0.7.1.md](../../../history/apps/Cards/docs/tasks/release-0.7.1.md#結果)，技術債「修：`--open` 沒打開 Obsidian」）。tag 沒打出來時失敗是安全的（不打），在使用者電腦手動打的舊做法還能用。

@@ -1,10 +1,10 @@
 # 入口與目錄，第一批：看得到、練得到（D-163，給 Claude，本機執行）
 
-狀態：使用者 2026-11-02 同意；§9 格式查核做完（[報告與回應](<../Claude Codex Discussion/2026-11-02-entry-and-catalog-format-review.md>)），改寫法定在 [D-164](../../../../docs/decisions.md#d-164-出處的寫法與讀法)，L2 之後再收緊（[D-169](../../../../docs/decisions.md#d-169-家長亂填出處是常態程式不猜看不懂就當場教)）；出處的讀法改成 [D-170](../../../../docs/decisions.md#d-170-出處的讀法不用猜的直接讀懂要猜的讓家長選)；程式與 Windows 實機做完（分支 `claude/entry-and-catalog`，到 `a331804`），Codex L2 第一輪的發現都修了，使用者 2026-11-03 同意，已合併進 `main`；Codex L2 七輪後通過（[審查請求](entry-and-catalog-review.md)）
+狀態：使用者 2026-11-02 同意；§9 格式查核做完（[報告與回應](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-02-entry-and-catalog-format-review.md>)），改寫法定在 [D-164](../../../../docs/decisions.md#d-164-出處的寫法與讀法)，L2 之後再收緊（[D-169](../../../../docs/decisions.md#d-169-家長亂填出處是常態程式不猜看不懂就當場教)）；出處的讀法改成 [D-170](../../../../docs/decisions.md#d-170-出處的讀法不用猜的直接讀懂要猜的讓家長選)；程式與 Windows 實機做完（分支 `claude/entry-and-catalog`，到 `a331804`），Codex L2 第一輪的發現都修了，使用者 2026-11-03 同意，已合併進 `main`；Codex L2 七輪後通過（[審查請求](../../../../history/apps/Cards/docs/tasks/entry-and-catalog-review.md)）
 
 遵守 repo 根目錄的 `AGENTS.md`。建議模型與推理等級：**Opus、高**（設計已在 [D-163](../../../../docs/decisions.md#d-163-入口與目錄的四批開法全部卡的一輪與提醒一區) 與這份說明做完）。跨模組、動到選卡與出處解析，屬於高風險，合併前做 Codex L2（[quality.md](../../../../docs/agents/quality.md#高風險範圍要做-l2)）。
 
-依據：[D-163](../../../../docs/decisions.md#d-163-入口與目錄的四批開法全部卡的一輪與提醒一區)、[D-095](../../../../docs/decisions.md#d-095-入口畫面)、[D-097](../../../../docs/decisions.md#d-097-目錄畫面)、[D-103](../../../../docs/decisions.md#d-103-總覽改成入口的給家長一區)、[D-142](../../../../docs/decisions.md#d-142-範圍與目錄模組的六項選擇) 第 2～4 點與[環節 7 的八條架構原則](<../Claude Codex Discussion/2026-10-26-plugin-architecture.md#環節-7-的結論claude-與-codex-一致待使用者決定-u1u6>)、[D-146](../../../../docs/decisions.md#d-146-卡組筆記的全部卡按鈕與第一次的提醒)、[D-161](../../../../docs/decisions.md#d-161-預覽卡片不記錄不動排程設定頁打開才有)、[D-154](../../../../docs/decisions.md#d-154-雲端佔位檔讀不到時預防當下說清楚先實測)。畫面照[樣式稿](../../../../experiments/mockups/entry-and-reveal.html)第 16 版的入口與目錄，顏色、字級用 `src/ui/tokens.css`。
+依據：[D-163](../../../../docs/decisions.md#d-163-入口與目錄的四批開法全部卡的一輪與提醒一區)、[D-095](../../../../docs/decisions.md#d-095-入口畫面)、[D-097](../../../../docs/decisions.md#d-097-目錄畫面)、[D-103](../../../../docs/decisions.md#d-103-總覽改成入口的給家長一區)、[D-142](../../../../docs/decisions.md#d-142-範圍與目錄模組的六項選擇) 第 2～4 點與[環節 7 的八條架構原則](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-10-26-plugin-architecture.md#環節-7-的結論claude-與-codex-一致待使用者決定-u1u6>)、[D-146](../../../../docs/decisions.md#d-146-卡組筆記的全部卡按鈕與第一次的提醒)、[D-161](../../../../docs/decisions.md#d-161-預覽卡片不記錄不動排程設定頁打開才有)、[D-154](../../../../docs/decisions.md#d-154-雲端佔位檔讀不到時預防當下說清楚先實測)。畫面照[樣式稿](../../../../experiments/mockups/entry-and-reveal.html)第 16 版的入口與目錄，顏色、字級用 `src/ui/tokens.css`。
 
 ## 和「不做」比較（D-153）
 
@@ -170,7 +170,7 @@
 
 ## 9. 單元索引與文法（D-164）
 
-D-142 原則 1、2、5、6、8；[D-164](../../../../docs/decisions.md#d-164-出處的寫法與讀法)、[D-169](../../../../docs/decisions.md#d-169-家長亂填出處是常態程式不猜看不懂就當場教)。格式查核做完（[報告與 Claude 的回應](<../Claude Codex Discussion/2026-11-02-entry-and-catalog-format-review.md>)）；這一節是查核、L2 與[出處讀法討論](<../Claude Codex Discussion/2026-11-02-source-reading.md>)之後定的版本（[D-170](../../../../docs/decisions.md#d-170-出處的讀法不用猜的直接讀懂要猜的讓家長選)）。
+D-142 原則 1、2、5、6、8；[D-164](../../../../docs/decisions.md#d-164-出處的寫法與讀法)、[D-169](../../../../docs/decisions.md#d-169-家長亂填出處是常態程式不猜看不懂就當場教)。格式查核做完（[報告與 Claude 的回應](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-02-entry-and-catalog-format-review.md>)）；這一節是查核、L2 與[出處讀法討論](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-02-source-reading.md>)之後定的版本（[D-170](../../../../docs/decisions.md#d-170-出處的讀法不用猜的直接讀懂要猜的讓家長選)）。
 
 ### 9-1 模組
 

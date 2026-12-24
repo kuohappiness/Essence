@@ -280,7 +280,7 @@ void test('D-218 §3 第 3 點：紀錄不查；例外表上的檔沒放行的�
   const SAMPLE: Record<string, string> = { plugins: "'plugins/cards/a.ts'", 大小寫: 'apps/cards', 組字串: "'apps/'" };
   const all = new Map([['tools/apps.ts', ''], ...EXCEPTIONS.map(e => [e.file, e.allow.map(rule => SAMPLE[rule]).join('\n')] as [string, string])]);
   assert.deepEqual(checkPaths(all), []);
-  for (const path of ['docs/decisions.md', 'docs/tasks/x.md', 'docs/Claude Codex Discussion/x.md', 'docs/archive/x.md', 'apps/Cards/docs/tasks/x.md', 'apps/Cards/docs/archive/x.md']) {
+  for (const path of ['docs/decisions.md', 'docs/tasks/x.md', 'docs/Claude Codex Discussion/x.md', 'docs/archive/x.md', 'apps/Cards/docs/tasks/x.md', 'apps/Cards/docs/archive/x.md', 'history/apps/Cards/docs/research/x.md']) {
     assert.deepEqual(checkPaths(new Map([...all, [path, 'apps/cards']])), [], path);
   }
   assert.equal(checkPaths(new Map([...all, ['docs/roadmap.md', 'apps/cards']])).length, 1);

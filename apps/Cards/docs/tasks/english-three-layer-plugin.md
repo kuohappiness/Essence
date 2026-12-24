@@ -2,11 +2,11 @@
 
 狀態：已合併｜完成：§4、§5 都做完，PR #217 已合併（main 065553a8，契約查核 F1～F3 與 L2 兩輪）；iPhone 例句分行 0.7.0 第二項 A5 通過，隨 0.7.0 上線｜等誰：—
 
-來自：[D-263](../../../../docs/decisions.md#d-263-英文不再比現行直接換成三層)、[Cards backlog〈三層接進外掛前的程式工作〉](../backlog.md#三層接進外掛前的程式工作)（B12～B14）、[一課製卡的輸出減半](<../Claude Codex Discussion/2026-12-09-halve-lesson-output.md>) §5 第 1 步
+來自：[D-263](../../../../docs/decisions.md#d-263-英文不再比現行直接換成三層)、[Cards backlog〈三層接進外掛前的程式工作〉](../../../../history/apps/Cards/docs/backlog.md#三層接進外掛前的程式工作)（B12～B14）、[一課製卡的輸出減半](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-12-09-halve-lesson-output.md>) §5 第 1 步
 
-使用者 2026-12-09：「我想全部做完在上0.7.0」。這份是 0.7.0 的第一步：英文的製作改送三層。區塊標記照之後拆段的需要設計（[輸出減半](<../Claude Codex Discussion/2026-12-09-halve-lesson-output.md>) §3），拆段本身不在這份。
+使用者 2026-12-09：「我想全部做完在上0.7.0」。這份是 0.7.0 的第一步：英文的製作改送三層。區塊標記照之後拆段的需要設計（[輸出減半](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-12-09-halve-lesson-output.md>) §3），拆段本身不在這份。
 
-B12～B14 的原文在[優化三層製卡架構](<../Claude Codex Discussion/2026-11-28-three-layer-optimize.md>)附錄 A。社會已經照[規則重整之後的外掛施工](rule-restructure-plugin.md) §5 換過（`core: true`、精簡清單、題數上限 6 題、三種備註），這份沿用，只補英文多出來的。
+B12～B14 的原文在[優化三層製卡架構](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-28-three-layer-optimize.md>)附錄 A。社會已經照[規則重整之後的外掛施工](rule-restructure-plugin.md) §5 換過（`core: true`、精簡清單、題數上限 6 題、三種備註），這份沿用，只補英文多出來的。
 
 ## 1. 規則檔
 
@@ -23,7 +23,7 @@ B12～B14 的原文在[優化三層製卡架構](<../Claude Codex Discussion/202
 **改成**：
 
 - 標記一律寫成單獨一行的 `<!-- 以下每次送 -->` 或 `<!-- 以下只在<條件>時送 -->`。一個標記管到下一個標記或檔尾；`<!-- 以下送給 AI -->` 之後、第一個切換標記之前算「每次送」。
-- 條件是固定的一張表：`製作`、`加深`、`錯題分析`、`點選填空不要`。之後拆段加 `第0段`、`單字段`、`其他段`這類條件，只加表裡的一列（[輸出減半](<../Claude Codex Discussion/2026-12-09-halve-lesson-output.md>) §3）。表外的條件建置失敗，訊息寫出檔名、行號與那個條件。
+- 條件是固定的一張表：`製作`、`加深`、`錯題分析`、`點選填空不要`。之後拆段加 `第0段`、`單字段`、`其他段`這類條件，只加表裡的一列（[輸出減半](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-12-09-halve-lesson-output.md>) §3）。表外的條件建置失敗，訊息寫出檔名、行號與那個條件。
 - `ruleText(raw, file, when)` 多收 `when`：`{ task: '製作' | '加深' | '錯題分析', pick: boolean }`。區塊照條件留或拿掉，拿掉的區塊連標記一起不送；留下的區塊之間空一行。
 - **舊檔照樣讀**：沒有任何切換標記的檔，送出的字和現在逐位元組相同。只有檔尾一兩個「只在加深／錯題分析時送」的檔，製作時送的字等於現在切到第一個標記為止。
 - **嵌進外掛**：`ruleSets` 每一組多記 `task`（製作或加深），建置照它切；點選填空先照「要」切。等規則檔真的有 `點選填空不要` 區塊（下一點）才嵌第二份製作（鍵接字尾，送出時照表單的勾選拿），兩份相同時只嵌一次。家長看到的規則名稱與版號不變，SHA-256 照實際送出的字算。
@@ -57,7 +57,7 @@ B12～B14 的原文在[優化三層製卡架構](<../Claude Codex Discussion/202
 
 ## 7. 不在這份
 
-- 拆段、單字段用便宜模型、外掛核對覆蓋：等[輸出減半](<../Claude Codex Discussion/2026-12-09-halve-lesson-output.md>) §4 的量測。
+- 拆段、單字段用便宜模型、外掛核對覆蓋：等[輸出減半](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-12-09-halve-lesson-output.md>) §4 的量測。
 - 英文的加深換三層（D-228 第 3 點，要另外有證據）。到時加深會送 `english-v1.md` 的加深區塊（有「再發起」那種備註），加深工作的 `subject` 要帶 `core`，貼回的 note-kind 才認得（PR #204 L2 第 3 輪）。
 - 國語、自然換三層。
 - 正式 vault 已經做好的英文卡要不要重做（D-263 第 3 點：先問使用者）。
@@ -85,7 +85,7 @@ B12～B14 的原文在[優化三層製卡架構](<../Claude Codex Discussion/202
 使用者 2026-12-10 01:03 在串裡打字同意「同意在我電腦跑英文 U3、check、Codex 契約查核與測試 vault 存草稿」、08:57 打「存草稿」。原稿、評分表與逐列明細留在使用者電腦，不進 repo。
 
 - **雲端預查**：英文 v1.0 規則裡的範例（加上核心的備註框、加進已有、候選）組成一份三段回覆，照外掛的 `inspectReply`（英文、`core: true`，點選填空要與不要）跑：錯誤 0、提示 0。
-- **U3 原稿跑 `check`（§4 第 5 點）**：main 252daafb 的外掛英文（送 english-v1.md v1.0），Sonnet 5.5 high 一份，約 13 分、19.2 萬 token，有效。比較測試工具的 `check`：錯誤 0、提示 2；照外掛的設定（`core: true`）：錯誤 0、提示 1。工具多報的 `too-many-questions`（6 題的池）是工具不帶 `core` 的已知技術債；兩邊都報的 `note-kind` 是誤報（記進技術債）。沒有 `pick-anchor-long`。單字篇 101 個目標、106 題；文法篇 12 個目標、39 題、候選 1。評分表四列（R24、R37、R98、R61）的結果寫在[學習目標過多的規則來源](<../Claude Codex Discussion/2026-11-30-target-count-sources.md>) §6-4。
+- **U3 原稿跑 `check`（§4 第 5 點）**：main 252daafb 的外掛英文（送 english-v1.md v1.0），Sonnet 5.5 high 一份，約 13 分、19.2 萬 token，有效。比較測試工具的 `check`：錯誤 0、提示 2；照外掛的設定（`core: true`）：錯誤 0、提示 1。工具多報的 `too-many-questions`（6 題的池）是工具不帶 `core` 的已知技術債；兩邊都報的 `note-kind` 是誤報（記進技術債）。沒有 `pick-anchor-long`。單字篇 101 個目標、106 題；文法篇 12 個目標、39 題、候選 1。評分表四列（R24、R37、R98、R61）的結果寫在[學習目標過多的規則來源](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-30-target-count-sources.md>) §6-4。
 - **Obsidian 實存草稿（§5 第 1 點）**：測試 vault、Windows 版 Obsidian、外掛 0.6.0+ff53e54b（dev，英文的規則、檢查與貼回和 252daafb 相同）。表單英文、國二上、L3、點選填空要；規則行顯示共用核心 v1.0、製作 v1.0、英文 v1.0。存成兩篇草稿（113 個目標），錯誤 0、提示 1（同上的 `note-kind`）；兩篇拿掉 `^ID` 之後和原稿的卡組段逐行相同，打字題的 ` | ` 多答案、比較組的錨點粗體照樣寫進去。在草稿按候選框的「加入」：候選搬成目標、拿掉理由；搬到檔尾剛好落在 `### 比較` 底下（記進技術債）。只寫到測試 vault。例句分行的畫面沒看，照技術債那一列在 iPhone 看。
 - **契約查核（§5 第 2 點）**：Codex gpt-6.2-sol high（唯讀），約 20 萬 token。十項核對都讀得通（三段與篇名、打字題、排序與另一種排法、合併句子兩種寫法、比較組與錨點、例句與詳解、動詞變化、加進已有與候選、備註種類、題數上限）。一定修三項：
   - F1：第二篇的篇名前面少了空行時被讀成上一項的接續，兩篇悄悄存成一篇（用 U3 原稿重現）。

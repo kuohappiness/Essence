@@ -4,7 +4,7 @@
 
 [文件存放規則](README.md)｜[Cards 路線圖](../../apps/Cards/docs/roadmap.md#現在在哪裡)
 
-來自：[Gemini 建議與定案](gemini-architecture-proposal.md)、[Claude 的提案書](claude-architecture-proposal.md)、[以「為什麼」為單位的製卡方向](<../../apps/Cards/docs/Claude Codex Discussion/2026-12-23-why-unit-direction.md>)、[把學習地圖做成有質感的視覺化](../../apps/Cards/docs/plans/motivation.md#使用者提議把學習地圖做成有質感的視覺化)、[主題卡組](../../apps/Cards/docs/backlog.md#主題卡組)
+來自：[Gemini 建議與定案](gemini-architecture-proposal.md)、[Claude 的提案書](claude-architecture-proposal.md)、[以「為什麼」為單位的製卡方向](<../../history/apps/Cards/docs/Claude Codex Discussion/2026-12-23-why-unit-direction.md>)、[把學習地圖做成有質感的視覺化](../../apps/Cards/docs/plans/motivation.md#使用者提議把學習地圖做成有質感的視覺化)、[主題卡組](../../history/apps/Cards/docs/backlog.md#主題卡組)
 
 **這一份取代前兩份提案書**，也收進之後和 Gemini、Fable、Codex 來回的全部結論。只看這一份就夠；那些稿子留著查過程，不再更新。
 
@@ -945,7 +945,7 @@ play｜n.｜戲劇｜第二個意思
 
 **2-B　英文規則**：✅ 已完成（[PR #281](https://github.com/kuohappiness/essence/pull/281)），例子照定案的格式讀過，標錯誤 0 個。
 
-- 三欄清單使用者 2026-12-24 同意了，逐條去向在[英文規則瘦身的任務說明](../../apps/Cards/docs/tasks/english-rules-slim.md)。照它寫新規則，放 `apps/Cards/docs/card-rules/next/v2/`，正式的 `card-rules/` 先不動：
+- 三欄清單使用者 2026-12-24 同意了，逐條去向在[英文規則瘦身的任務說明](../../history/apps/Cards/docs/tasks/english-rules-slim.md)。照它寫新規則，放 `apps/Cards/docs/card-rules/next/v2/`，正式的 `card-rules/` 先不動：
 
 | 檔 | 內容 |
 |---|---|
@@ -997,7 +997,7 @@ play｜n.｜戲劇｜第二個意思
 2. **兩份對照**：新檔 `core/ai/words-check.ts`。第二份請便宜的模型（預設 Haiku 5.5）抄兩段：單字只要 `字｜詞性｜中文`；文法標題、句型框、並排的對照一行一個，附頁碼，製卡前就給製卡的 AI（〈九〉第 2 點）。程式比四件事：少了哪個字、多了哪個字、拼法不同、意思差很多。不同的列成一張短表，請製卡的 AI 只看那幾個字再看一次教材；還是不確定的寫進草稿最上面。
 3. **「為什麼」**：`core/ai/rules.ts` 加英文的新組合（`next/v2/`），先只在開發用的入口開；`prompt.ts` 改成送必學清單與地圖的要求；`reply.ts` 讀新的兩段（清單、筆記）；`check.ts` 加「清單每一項都有題目」「每一枝都有東西」「連結指得到」。
 4. **反例檢查**：先寫成獨立的驗證指令，照下面驗過有用，才接進製卡（新檔 `core/ai/counter.ts`）。把「為什麼」、不適用的條件、題目（不含答案，打字題寫明幾個字，排序題先不送）送給另一家的模型，收回：反例、每題的作答、答案是不是不只一個。程式檢查、單字對照、反例檢查的問題合成一則，每一份最多退回一次；再錯，被推翻的那一筆不出，其他照留，寫在草稿最上面。
-5. **規則拿掉之後要由程式接手的**：[英文規則瘦身的任務說明](../../apps/Cards/docs/tasks/english-rules-slim.md)〈4〉逐件列了，新規則換成正式的之前都要有。其中「縮寫和全寫算一樣」（n't、'm、're、've、'll）試產之前就要好，因為規則已經叫 AI 不用列。
+5. **規則拿掉之後要由程式接手的**：[英文規則瘦身的任務說明](../../history/apps/Cards/docs/tasks/english-rules-slim.md)〈4〉逐件列了，新規則換成正式的之前都要有。其中「縮寫和全寫算一樣」（n't、'm、're、've、'll）試產之前就要好，因為規則已經叫 AI 不用列。
 6. **製卡完的檢視畫面**：照 `##` 列出每個知識點、題數、份量，和標錯誤、待確認的，點一下跳到那一行；連結找不到的也在這裡標。目錄改成一筆一列，和它一起做。補清單在大綱窗格看不到知識點的缺點，資料是讀法已經算出來的。
 7. **量測**（4-B）：用 `tools/rule-test/` 現有的盲選與凍結。
 
@@ -1326,7 +1326,7 @@ Gemini 建議、使用者 2026-12-22 定案的四件，和製卡沒有直接關�
 
 ## B. 英文規則怎麼分
 
-2026-12-24 對著送給 AI 的三份規則（英文模組、共用核心、製作模組）逐條核過，也拿去問過 Gemini，使用者同意第 3 版。三欄清單、每一條的去向、交給程式的清單與沒採用的意見，都在[英文規則瘦身的任務說明](../../apps/Cards/docs/tasks/english-rules-slim.md)，這裡不抄第二份。
+2026-12-24 對著送給 AI 的三份規則（英文模組、共用核心、製作模組）逐條核過，也拿去問過 Gemini，使用者同意第 3 版。三欄清單、每一條的去向、交給程式的清單與沒採用的意見，都在[英文規則瘦身的任務說明](../../history/apps/Cards/docs/tasks/english-rules-slim.md)，這裡不抄第二份。
 
 和這份計畫最早的草案比，多留了六件，因為拿掉孩子會學錯：講義片語先考看英文想意思；只有一個答案要看的三件事；國中常考的混淆；介系詞一起拼；不規則變化只做教材列的；照頁寫必學清單、每項寫頁碼。
 
@@ -1334,10 +1334,10 @@ Gemini 建議、使用者 2026-12-22 定案的四件，和製卡沒有直接關�
 
 ## C. 數字與來源
 
-- U5 的 131 個目標、212 題（英翻中 50、中翻英 45、其他 36），U5 與 U6 共 279 個、詳解 3 個：2026-12-22 數卡組（三層規則之前做的）。U3 的 113：[學習目標過多的規則來源](<../../apps/Cards/docs/Claude Codex Discussion/2026-11-30-target-count-sources.md>) §6。「約九成」：48 字兩個方向 96 個，加 12 個「為什麼」共 108 個。
+- U5 的 131 個目標、212 題（英翻中 50、中翻英 45、其他 36），U5 與 U6 共 279 個、詳解 3 個：2026-12-22 數卡組（三層規則之前做的）。U3 的 113：[學習目標過多的規則來源](<../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-30-target-count-sources.md>) §6。「約九成」：48 字兩個方向 96 個，加 12 個「為什麼」共 108 個。
 - 要重出的卡組、國語一課 60～112 項：2026-12-23 數兩個孩子的卡組。國二一課單字 91～109 個目標是 U3～U6。
 - 規則約 2.1 萬字：2026-12-23 數送給 AI 的非空白字，共用核心 6,405、製作模組 2,538、英文 12,101。
-- 輸出 11～14 萬 token、推理約八成：[優化三層](<../../apps/Cards/docs/Claude Codex Discussion/2026-11-28-three-layer-optimize.md>) §5-6。Phase 0A 與格式錯誤 0～3 個：[討論稿](<../../apps/Cards/docs/Claude Codex Discussion/2026-12-22-gemini-architecture-phase0a.md>) §4。拆段：[輸出減半](<../../apps/Cards/docs/Claude Codex Discussion/2026-12-09-halve-lesson-output.md>) §8。
+- 輸出 11～14 萬 token、推理約八成：[優化三層](<../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-28-three-layer-optimize.md>) §5-6。Phase 0A 與格式錯誤 0～3 個：[討論稿](<../../history/apps/Cards/docs/Claude Codex Discussion/2026-12-22-gemini-architecture-phase0a.md>) §4。拆段：[輸出減半](<../../history/apps/Cards/docs/Claude Codex Discussion/2026-12-09-halve-lesson-output.md>) §8。
 - 一題多解的旗標與使用者裁的 27 題：[規則循環第一輪](<../../apps/Cards/docs/Claude Codex Discussion/2026-11-26-rule-loop-round-1.md>) §5、§7。
 - 單字排法的模擬（2026-12-23）：用試作場[每日時間模擬](../../experiments/load-sim/README.md)的記憶公式，40 次平均；英翻中一題 8 秒、中翻英 15 秒，平時目標保持率 0.8、考前兩週 0.9。12-24 重跑過，「每週按一次」原本混到拼對兩天才算會的版本，已改成同一個條件；程式在專案檔案 `製卡方向討論/單字排法模擬.mjs`。份量表沿用同一套公式與課表，20 次平均；快的孩子時間乘 0.75，慢的乘 1.4；「比較忙的日子」是第 90 百分位。
 - 筆記格式與地圖的討論稿：和 Gemini 往返兩輪，原稿在專案檔案，沒有放進 repo。單字篇一字寫五、六次、國語 L9 有 21 個只為比較出現的字：2026-12-23 數卡組與試做稿。國語一課要學幾個字：2026-12-24 照名稱第一個括號或空格前面的字數，相似字、相似詞不算。連按「太簡單」的 28、43、66 天：直接用外掛的 `fsrs.ts` 算。1,500 個名稱約兩、三萬 token 是照字數估的。

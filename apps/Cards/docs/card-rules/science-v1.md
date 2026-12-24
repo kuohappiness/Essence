@@ -2,7 +2,7 @@
 
 狀態：實作中｜下一步：跟外掛下一版上線；加深模組有證據之後，加深也換｜等誰：Claude
 
-> 送出的字和 [next/science.md](next/science.md) 的 v0.5（main 的 commit 839ab569）逐字相同（[D-265](../../../../docs/decisions.md#d-265-國小國語與國中自然也不再比現行直接換成三層)，[施工說明](../tasks/chinese-science-three-layer-plugin.md)）；版本的來歷與每一條的去向看那一份與[國中自然模組討論稿](<../Claude Codex Discussion/2026-11-29-science-module.md>)。製作時送標記以下、檔尾的錯題分析一段不送（切換式的區塊標記）。自然的加深照舊送 R3 四份（D-228 第 3 點）；舊的 [science.md](science.md) v0.5 外掛沒有送。
+> 送出的字和 [next/science.md](next/science.md) 的 v0.5（main 的 commit 839ab569）逐字相同（[D-265](../../../../docs/decisions.md#d-265-國小國語與國中自然也不再比現行直接換成三層)，[施工說明](../tasks/chinese-science-three-layer-plugin.md)）；版本的來歷與每一條的去向看那一份與[國中自然模組討論稿](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-29-science-module.md>)。製作時送標記以下、檔尾的錯題分析一段不送（切換式的區塊標記）。自然的加深照舊送 R3 四份（D-228 第 3 點）；舊的 [science.md](science.md) v0.5 外掛沒有送。
 >
 > v1.1（2026-12-18）：和 next/science.md v0.5 同步：一節分成正文、實驗兩篇，實驗篇每個實驗只出目的與變因、關鍵步驟的理由、讀結果三種目標，關鍵步驟一個實驗一個目標、一步一題；加〈示範〉與〈延伸閱讀〉（[D-270](../../../../docs/decisions.md#d-270-國中自然一節分成正文與實驗兩篇實驗篇只出三種目標)、[D-271](../../../../docs/decisions.md#d-271-國中自然實驗篇的關鍵步驟一個實驗一個目標)）。D-270 第 6 點原本要先在第 5 章重跑驗證，使用者 2026-12-18 決定不重跑：第 5 章改用 Opus 5.5 high 的卡、照新規則修正、分篇後啟用。v1.0 是 main 的 commit 839ab569 的這個檔。
 

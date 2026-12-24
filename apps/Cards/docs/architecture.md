@@ -94,7 +94,7 @@ flowchart TB
 - 平台是 Obsidian 外掛（[D-004](../../../docs/decisions.md#d-004-第一版平台)）。同步沿用使用者既有的 iCloud，不疊加其他同步服務。
 - 家長的 iPhone 在設定頁打開後也能 AI 製卡與啟用草稿，預設關（[D-226](../../../docs/decisions.md#d-226-家長的手機也能製卡與啟用預設關第一批手機只建新檔)）。第一批手機只建新檔：草稿、快照，以及 `紀錄/啟用/` 裡的啟用紀錄；改已有卡組的寫入照舊只在電腦，等第二批用 Cloudflare 當鑰匙。備份與還原只在電腦。
 - 獨立 App 已列入未來開發計畫（[D-129](../../../docs/decisions.md#d-129-獨立-app-列入未來開發計畫)）；同步與成本邊界沿用 [D-128](../../../docs/decisions.md#d-128-通用軟體使用者自備同步空間)，具體平台與接法待設計。
-- 2026-10-07 可丟棄原型已通過 Windows 與 iPhone 的最小實機驗證：自訂介面、筆記讀寫、iCloud 往返。原型程式已從 main 刪除，保留在 git 歷史（見 [archive](../../../docs/archive/README.md)）。
+- 2026-10-07 可丟棄原型已通過 Windows 與 iPhone 的最小實機驗證：自訂介面、筆記讀寫、iCloud 往返。原型程式已從 main 刪除，保留在 git 歷史（見 [archive](../../../history/docs/archive/README.md)）。
 - 限制：
   - 手機外掛不能使用 Node.js／Electron；電腦才需要的（背景製卡、vault 外備份）只放在一個電腦專用、判斷是電腦才載入的資料夾（[D-148](../../../docs/decisions.md#d-148-電腦專用的主機接點)）。
   - Vault 不是資料庫，跨裝置同時寫入沒有保證。
@@ -214,7 +214,7 @@ Essence Cards 的卡組與卡片都不用 Obsidian 標籤；Essence Capture 產�
 - 裝置寫在檔名上。💡 實作提案：裝置碼在第一次開啟時隨機產生，只存在那台裝置上；同一台裝置、同一個時間只會有一筆，iCloud 產生衝突副本時可以安全合併。
 - 每按一次自評就立刻追加一行，在背景寫入；App 被關掉最多只少了當下還沒按的那一張（[D-074](../../../docs/decisions.md#d-074-中斷與恢復)）。
 - 不記作答秒數（[D-011](../../../docs/decisions.md#d-011-不計作答時間)）；每天複習幾分鐘，從相鄰作答的時間間隔推算，供[成功標準](product.md#2-成功標準-第-1-步)與之後的儀表板使用。
-- 排程狀態由各裝置從全部紀錄計算，快取只存在本機、不同步，隨時可以重算；v1 先不做快取，量過三年份紀錄的讀取加重播再決定（[D-110](../../../docs/decisions.md#d-110-v1-外掛的程式結構)）。排程演算法用 FSRS（[D-043](../../../docs/decisions.md#d-043-排程採用-fsrs)），目標保持率預設 80%，考試範圍填了考試期間後，範圍內的卡考前到結束日都用 90%（[D-078](../../../docs/decisions.md#d-078-目標保持率與考前提高)、[D-098](../../../docs/decisions.md#d-098-考試範圍只用在大考日期改成考試期間)）；重播計算的做法見[舊外掛分析 §7-10](research/old-flashcard-plugin.md#7-10-排程)。
+- 排程狀態由各裝置從全部紀錄計算，快取只存在本機、不同步，隨時可以重算；v1 先不做快取，量過三年份紀錄的讀取加重播再決定（[D-110](../../../docs/decisions.md#d-110-v1-外掛的程式結構)）。排程演算法用 FSRS（[D-043](../../../docs/decisions.md#d-043-排程採用-fsrs)），目標保持率預設 80%，考試範圍填了考試期間後，範圍內的卡考前到結束日都用 90%（[D-078](../../../docs/decisions.md#d-078-目標保持率與考前提高)、[D-098](../../../docs/decisions.md#d-098-考試範圍只用在大考日期改成考試期間)）；重播計算的做法見[舊外掛分析 §7-10](../../../history/apps/Cards/docs/research/old-flashcard-plugin.md#7-10-排程)。
 
 為什麼按月分檔，而不是一直追加在同一個檔案（2026-10-10 使用者提問）：
 
@@ -237,7 +237,7 @@ Essence Cards 的卡組與卡片都不用 Obsidian 標籤；Essence Capture 產�
 
 ### 設計提案 💡（來自舊技術路線圖，待驗證）
 
-- Git 只在電腦執行，負責歷史與救回；iCloud 負責同步。完整 Git 設計見 [v0 技術路線圖](../../../docs/archive/v0-planning/technical-roadmap.md#git-備份與版本回復的設計重點)。
+- Git 只在電腦執行，負責歷史與救回；iCloud 負責同步。完整 Git 設計見 [v0 技術路線圖](../../../history/docs/archive/v0-planning/technical-roadmap.md#git-備份與版本回復的設計重點)。
 
 ## 6. AI 的位置 ✅（細節之後專門討論）
 

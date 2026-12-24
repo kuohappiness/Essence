@@ -17,7 +17,7 @@
 | 任務說明 | [plugin-backup.md](plugin-backup.md) §1（1-1～1-10）與〈結果：第一部分〉 |
 | 格式 | [syntax §8](../syntax.md#8-備份檔)：`by`、`build`、`vault` 的比較、讀備份的一方（含「自動清理只認完整的備份」）、外掛的備份不含以點開頭的檔 |
 | 決定 | [D-150](../../../../docs/decisions.md#d-150-備份與還原) 第 1～6、10 點，[D-148](../../../../docs/decisions.md#d-148-電腦專用的主機接點)，[D-154](../../../../docs/decisions.md#d-154-雲端佔位檔讀不到時預防當下說清楚先實測)，[D-156](../../../../docs/decisions.md#d-156-設定頁依功能分區不寫給家長)，[D-149](../../../../docs/decisions.md#d-149-更新與相容版本紀錄讀取閘門與正式安裝) 第 7 點 |
-| 格式查核的結論 | [討論稿](<../Claude Codex Discussion/2026-10-28-updates-and-compatibility.md>)〈Codex 格式查核：外掛內備份〉BF1～BF3、BR1～BR3 與〈Claude 回應〉 |
+| 格式查核的結論 | [討論稿](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-10-28-updates-and-compatibility.md>)〈Codex 格式查核：外掛內備份〉BF1～BF3、BR1～BR3 與〈Claude 回應〉 |
 | 一起完成的技術債 | [backlog 技術債](../backlog.md#技術債)：「備份與還原只考慮一個程序在跑」（只做備份那一半）、「zip 的註解裡剛好有 EOCD 簽章」、「存檔按鈕的受阻原因各自判斷」、「D-148 的檢查會漏掉別的 `require` 寫法」 |
 
 規格之間有衝突時列成問題，不挑容易通過的那份。

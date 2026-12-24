@@ -18,7 +18,7 @@
 - [任務說明](record-gaps.md)的 §1、§2、§6；§3、§4 只在判斷格式需要時看。
 - [syntax §4](../syntax.md#4-考試範圍)、[§5](../syntax.md#5-複習紀錄)、[§5-1](../syntax.md#5-1-版本行)、[§5-2](../syntax.md#5-2-讀不懂的行)、[§5-3](../syntax.md#5-3-還原檔)。
 - 決定：D-105、D-115、D-149 第 3 點、D-150 第 8 點、D-176 第 3 點。查法：`node experiments/tools/decisions-index.mjs D-xxx`。
-- [外掛架構討論稿](<../Claude Codex Discussion/2026-10-26-plugin-architecture.md>)：只讀 M4（搜尋「M4｜P2」）與「第 4 題：M4 可用紀錄補啟動基準」那一節。
+- [外掛架構討論稿](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-10-26-plugin-architecture.md>)：只讀 M4（搜尋「M4｜P2」）與「第 4 題：M4 可用紀錄補啟動基準」那一節。
 - 程式：`src/state/index.ts`（`record`、`checkApp`、`batch`、`changeStatus`）、`src/core/study/history.ts`、`src/core/study/entries.ts`、`src/core/deck/parse.ts` 的屬性區、`src/core/catalog/scope.ts`、`src/core/catalog/scope-view.ts` 的 `targetsInScope`、`src/core/deck/folders.ts`、`src/core/backup/plan.ts`、`tools/update-vault.ts`。
 
 ## 要查的事

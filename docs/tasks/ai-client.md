@@ -4,7 +4,7 @@
 
 來自：使用者 2026-11-25 在「讓外掛直接呼叫 AI 製卡」討論串：「1. 取消 chatgpt 登入的作法，也刪除相關的規劃紀錄，未來只做 API　2. 能不能把這個做成 API 模組，我可以任意更改未來要對接的任何一間 API，甚至可以把這個模組拿給其他的 repo 做，要具備長遠的擴充彈性，所以在規劃上值得再三仔細設計。你規劃好之後請 fable 5.2 xhigh 想一下，我們不等，規劃好就來做」。
 
-遵守 repo 根目錄的 `AGENTS.md`。建議模型與推理等級：規劃 **Opus、xhigh**；實作 **Opus、高**。第一步只新增套件與共用檢查，不寫使用者的檔，雲端做得了（[quality.md〈本機或雲端〉](../agents/quality.md#本機或雲端)）；但改到 pre-commit 的共用檢查與 CI，屬於高風險，合併前要 L2（見〈8〉）。第二步改快照格式，開工前要格式查核。設計經 Fable 5.2 xhigh 審過（[審查紀錄](<../Claude Codex Discussion/2026-11-25-ai-client-review.md>)），這份已照它改寫。
+遵守 repo 根目錄的 `AGENTS.md`。建議模型與推理等級：規劃 **Opus、xhigh**；實作 **Opus、高**。第一步只新增套件與共用檢查，不寫使用者的檔，雲端做得了（[quality.md〈本機或雲端〉](../agents/quality.md#本機或雲端)）；但改到 pre-commit 的共用檢查與 CI，屬於高風險，合併前要 L2（見〈8〉）。第二步改快照格式，開工前要格式查核。設計經 Fable 5.2 xhigh 審過（[審查紀錄](<../../history/docs/Claude Codex Discussion/2026-11-25-ai-client-review.md>)），這份已照它改寫。
 
 依據：[D-007](../decisions.md#d-007-ai-選用且可插拔)（AI 可插拔、不指定供應商）、[D-039](../decisions.md#d-039-v1-範圍)（API 直連在 v1、金鑰只存在電腦本機）、[D-055](../decisions.md#d-055-ai-模型的選擇原則)、[D-059](../decisions.md#d-059-ai-的接法一種介面模型不包進外掛)（原本只做 OpenAI 相容一種介面，這份要改）、[D-072](../decisions.md#d-072-ai-服務的推薦與設定方式)、[D-085](../decisions.md#d-085-首選-openai-gpt-56-terra)（推薦集中在 [ai-models.md](../ai-models.md)）、[D-115](../decisions.md#d-115-回頭查要用的證據先收好)（送出與收回的證據）、[D-126](../decisions.md#d-126-訂閱優先的-ai-製卡與側欄修改)（訂閱接法，已由 [D-231](../decisions.md#d-231-外掛直接呼叫-ai-只走-api-金鑰取消訂閱接法) 取消）、[D-148](../decisions.md#d-148-電腦專用的主機接點)（第 1 點寫 API 直連用 `requestUrl`，第三步要重看）、[D-195](../decisions.md#d-195-測試分兩類改不回來的做足其餘延後但不漏)（測試分兩類）、[D-206](../decisions.md#d-206-essence-capture-移到第二階段v1-的教材直接附給-ai)（教材直接附給 AI）、[D-208](../decisions.md#d-208-三個外掛在同一個-repo-開發每個外掛有自己的資料夾) 第 10 點（軟體之間不 import，這份要補一條例外）、[D-226](../decisions.md#d-226-家長的手機也能製卡與啟用預設關第一批手機只建新檔)（手機製卡）。
 
@@ -35,7 +35,7 @@
 | 3 | Cards 接上：設定頁「AI 連線」、製卡與加深的「直接製作」、選教材檔、快照欄位、錯誤紀錄（〈11〉） | [Cards 直接呼叫 AI](../../apps/Cards/docs/tasks/ai-direct.md) | 開工前格式查核（快照欄位）；合併前 L2 |
 | 4 | 用同一課比較模型，更新 [ai-models.md](../ai-models.md) | 本機、試作場 | — |
 
-Fable 建議第一步再拆成「repo 認得 `packages/`」與「套件本體」兩次合併、方言分兩批寫；使用者要「規劃好就來做」，第一步已經一次做完，改成在 PR 裡分開的 commit，L2 照 commit 分段看（[審查紀錄](<../Claude Codex Discussion/2026-11-25-ai-client-review.md>) 第 15 點）。
+Fable 建議第一步再拆成「repo 認得 `packages/`」與「套件本體」兩次合併、方言分兩批寫；使用者要「規劃好就來做」，第一步已經一次做完，改成在 PR 裡分開的 commit，L2 照 commit 分段看（[審查紀錄](<../../history/docs/Claude Codex Discussion/2026-11-25-ai-client-review.md>) 第 15 點）。
 
 **這一份不做**（各有觸發點，記在 [backlog〈AI 連線套件〉](../backlog.md#ai-連線套件)）：手機直接呼叫（D-226 的手機製卡先照舊複製貼上；手機在背景會暫停 app，要另外驗）；入口網站與網頁版（金鑰放在瀏覽器或交給 Cloudflare 代管，跟網頁版一起定）；Capture；語音、產生圖片、工具呼叫、向量；先上傳檔案再引用的 Files API；可快取區塊的標記（〈6〉）；送出前估費用；`node:https` 傳輸層；發布到 npm。
 
@@ -208,10 +208,10 @@ packages/ai-client/
 - 共用檢查：`tools/` 的 `npm run self-check` 通過；分派、gate、hook、雲端設定、邊界的測試都補了套件的案例。
 - 真的連線（雲端，假金鑰，2026-11-25）：Anthropic 回 401 `authentication_error` 並帶 `request-id`，分類成 `auth`；Google 回 400 `API_KEY_INVALID`，分類成 `auth`；OpenAI 與 OpenRouter 被雲端的網路設定擋住，沒測到。
 - 改 `cloud-setup.mjs` 的第 ② 件（2026-11-25，這個雲端 session）：另開沒有 `node_modules` 的 worktree（`1c993b62`），PATH 拿掉 `/opt/node24/bin`、設 `CLAUDE_CODE_REMOTE=true` 與 `CLAUDE_PROJECT_DIR=<worktree>` 跑 hook，原文：「雲端環境設定：PATH 上的 Node 是 22.23.5；/opt/node24/bin 有 v24.22.3，但沒有 CLAUDE_ENV_FILE，之後的指令仍是舊版，跑指令前先 export PATH="/opt/node24/bin:$PATH"；core.hooksPath 已設為 .githooks；tools：npm ci 完成；apps/Cards：npm ci 完成；apps/Capture：沒有相依，跳過；apps/Mindboard：沒有相依，跳過；packages/ai-client：npm ci 完成」。
-- L2 第一輪（本機 Codex，使用者 2026-11-25 選的，請求 [ai-client-l2.md](ai-client-l2.md)）：19 項發現，都修了，一項一個 commit、先寫會失敗的測試（R17、R19 是規格對齊）；每一項的修法與 commit 在[審查報告〈Claude 核對（第一輪）〉](<../Claude Codex Discussion/2026-11-25-ai-client-l2.md#claude-核對第一輪>)。
-- L2 第二輪（只審修正）：14 項，11 項修了（第 2 代，回歸測試是整類的性質測試），連不上時照樣重送、長期限的快取估價記進[已知的限制](../backlog.md#已知的限制)，D-232 等使用者；每一項在[審查報告〈Claude 核對（第二輪）〉](<../Claude Codex Discussion/2026-11-25-ai-client-l2.md#claude-核對第二輪>)。
-- L2 第三輪（只審第二輪的修正）：13 項，12 項修了，延續 R8 的期限寫成前提，延續 R5、R7 照舊是已知的限制；每一項在[審查報告〈Claude 核對（第三輪）〉](<../Claude Codex Discussion/2026-11-25-ai-client-l2.md#claude-核對第三輪>)。
-- L2 第四輪（最後一輪）：12 項，使用者 2026-11-25 說「用 fable 5.2 xhigh 看一次，如果他也同意就不再送審」；Fable 有條件同意，照條件修了 10 項、第 2 項記進已知的限制，不再送 Codex（[審查報告〈Claude 修正（第四輪）〉](<../Claude Codex Discussion/2026-11-25-ai-client-l2.md#claude-修正第四輪>)）。最後版本 `480470ec` 在雲端與使用者的 Windows 電腦上，套件 220 個測試、共用檢查都過。
+- L2 第一輪（本機 Codex，使用者 2026-11-25 選的，請求 [ai-client-l2.md](../../history/docs/tasks/ai-client-l2.md)）：19 項發現，都修了，一項一個 commit、先寫會失敗的測試（R17、R19 是規格對齊）；每一項的修法與 commit 在[審查報告〈Claude 核對（第一輪）〉](<../../history/docs/Claude Codex Discussion/2026-11-25-ai-client-l2.md#claude-核對第一輪>)。
+- L2 第二輪（只審修正）：14 項，11 項修了（第 2 代，回歸測試是整類的性質測試），連不上時照樣重送、長期限的快取估價記進[已知的限制](../backlog.md#已知的限制)，D-232 等使用者；每一項在[審查報告〈Claude 核對（第二輪）〉](<../../history/docs/Claude Codex Discussion/2026-11-25-ai-client-l2.md#claude-核對第二輪>)。
+- L2 第三輪（只審第二輪的修正）：13 項，12 項修了，延續 R8 的期限寫成前提，延續 R5、R7 照舊是已知的限制；每一項在[審查報告〈Claude 核對（第三輪）〉](<../../history/docs/Claude Codex Discussion/2026-11-25-ai-client-l2.md#claude-核對第三輪>)。
+- L2 第四輪（最後一輪）：12 項，使用者 2026-11-25 說「用 fable 5.2 xhigh 看一次，如果他也同意就不再送審」；Fable 有條件同意，照條件修了 10 項、第 2 項記進已知的限制，不再送 Codex（[審查報告〈Claude 修正（第四輪）〉](<../../history/docs/Claude Codex Discussion/2026-11-25-ai-client-l2.md#claude-修正第四輪>)）。最後版本 `480470ec` 在雲端與使用者的 Windows 電腦上，套件 220 個測試、共用檢查都過。
 - D-232：使用者 2026-11-26 同意，已寫成 [D-232](../decisions.md#d-232-ai-連線做成共用套件講四種方言能拿到別的-repo)。
 - 第 ① 件：使用者 2026-11-26 在決定卡選「合併後我自己驗」。合併後用一次性排程開了新的專案討論串，它回報的原文：hook 的輸出「沒看到 hook 輸出」；`git log --oneline -1` 是 `c0561be`；`git config core.hooksPath` 空白（exit 1）；`node --version` 是 `v22.23.5`（`/opt/node22/bin/node`）；三個 `node_modules` 都不存在。原因是專案討論串的 session 專案資料夾是 repo 的上一層資料夾、repo clone 在它底下，不載 repo 的 `.claude/settings.json`（這個 session 的 `CLAUDE_PROJECT_DIR` 也是空的），所以 hook 根本沒被叫到，不是這次改壞的。要在 claude.ai/code 開的一般雲端 session 才驗得到，記成技術債；[quality.md〈本機或雲端〉](../agents/quality.md#本機或雲端)補上要在哪裡開。
 - 第 ① 件補驗（2026-11-27）：「優化 Essence 開發流程」第 1 步（PR #80，main `69acd7db`）讓專案討論串開機時由雲端環境「Essence」的 setup script 跑 `cloud-setup.mjs`，並把 repo 的 hook 接到使用者設定。專案切到這個環境後新開的專案討論串，沒有手動補任何設定，開場訊息原文：「雲端環境設定：PATH 上的 Node 是 22.23.5，之後的指令改用 /opt/node24/bin 的 v24.22.3；core.hooksPath 已設為 .githooks；tools：鎖檔沒變，跳過；apps/Cards：鎖檔沒變，跳過；apps/Capture：沒有相依，跳過；apps/Mindboard：沒有相依，跳過；packages/ai-client：鎖檔沒變，跳過」；`node -v` 是 `v24.22.3`、`core.hooksPath` 是 `.githooks`、`v*` 的 tag 有 6 個。開場時有叫到 hook，這一項的完成條件都符合。

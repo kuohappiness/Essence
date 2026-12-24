@@ -47,7 +47,7 @@ v1 的材料來源 ✅（[D-032](decisions.md#d-032-v1-的材料來源)）：
 
 - **用檔案對接，不用程式綁在一起**：和 Capture 一樣，各自安裝、各自可用。心智圖外掛直接讀 vault 裡的卡組筆記和複習紀錄。
 - **v1 只要做到三件事，幾乎不增加工作**：
-  - 學習目標 ID 寫成 Obsidian 原生的區塊 ID（[舊外掛分析 §7-4](../apps/Cards/docs/research/old-flashcard-plugin.md#7-4-id-的字元與位置) 已經這樣建議）。這樣心智圖的節點、Canvas、一般筆記都能用 `[[卡組#^k3m9x2]]` 連到學習目標。
+  - 學習目標 ID 寫成 Obsidian 原生的區塊 ID（[舊外掛分析 §7-4](../history/apps/Cards/docs/research/old-flashcard-plugin.md#7-4-id-的字元與位置) 已經這樣建議）。這樣心智圖的節點、Canvas、一般筆記都能用 `[[卡組#^k3m9x2]]` 連到學習目標。
     - 連結可以自訂顯示文字：`[[卡組#^k3m9x2|密度]]` 顯示「密度」，同一個 ID 在不同筆記、不同節點可以顯示不同文字。嵌入 `![[卡組#^k3m9x2]]` 則顯示原文，包括答案，適合閱讀，不適合拿來複習。心智圖外掛也可以只把 ID 當連結，畫面怎麼呈現由外掛決定。
     - 已知限制：學習目標搬到另一篇卡組時，Obsidian 不會更新寫著舊檔名的連結。對策：ID 在整個 vault 不重複（D-034），外掛用 ID 找學習目標，檔名只當提示；之後可以提供「修復連結」指令。目標之間的連結（第二階段）也照這個做法，修復的界線見 [D-167](decisions.md#d-167-學習目標的連結與整理)。
     - 清單項目加上區塊 ID 後，嵌入時子項目的縮排是否正常，在複習畫面原型一起實測。
@@ -93,8 +93,9 @@ Essence/                         GitHub 的 repo 與本機資料夾（2026-11-18
 ├─ .githooks/、.github/          commit 與 CI：照分派表只檢查改到的對象
 ├─ docs/                         三個外掛共用：本檔（定位、接點、repo 結構）、轉錄稿格式（transcript.md）、
 │                                產品定義的共用部分、decisions.md、progress-map.md、roadmap 與 backlog 的入口、
-│                                agents/、ai-models.md、archive/，以及跨外掛的 plans/、tasks/、Claude Codex Discussion/（D-213）
+│                                agents/、ai-models.md，以及跨外掛的 plans/、tasks/、Claude Codex Discussion/（D-213）
 ├─ experiments/                  試作場
+├─ history/                      結束的任務、討論稿、舊資料與 backlog 的〈已轉出〉，照原路徑放（D-274）；列在 .ignore
 ├─ templates/project-starter/    給新專案的初始架構：起步包 files/、成長包 growth/、使用說明 README.md（D-247）；不是 Essence 自己的設定
 ├─ tools/                        共用的檢查、分派表、hook 與 CI gate 的邏輯、進度網頁，與它們的測試（tools/tests/）；
 │                                有自己的 package.json
@@ -133,11 +134,11 @@ Capture、Mindboard、Portal 的 `docs/` 與裡面的資料夾，第一份文件
 | 開發現況、下一步、路線圖、最近完成的事 | 最上層 `docs/roadmap.md` 是入口，只放跨軟體的列；軟體的 `docs/roadmap.md`，建了就要從入口的〈現在在哪裡〉連過去（文件檢查會擋） |
 | 任務與第二階段候選的統一入口、待決問題、技術債與已知的限制 | 最上層 `docs/backlog.md` 只放跨軟體的（共用工具、repo 結構）；其餘在軟體的 `docs/backlog.md` |
 | 展開的主題細項規畫：一主題一份，從 backlog 引用，命名與維護見[該目錄 README](plans/README.md) | 跨軟體的在最上層 `docs/plans/`，其餘在軟體的 `docs/plans/` |
-| 參考軟體研究 | 軟體的 `docs/research/` |
+| 參考軟體研究 | `history/` 底下軟體的 `docs/research/`（D-274） |
 | 現在推薦的 AI 服務與模型；新模型推出時更新 | 最上層 `docs/ai-models.md` |
 | 程式品質的專案設定：檢查指令、高風險範圍、卡關時的升級 | 最上層 `docs/agents/`；分派表 `tools/dispatch.ts`；只有某個軟體用得到的（建置、安裝、平台的做法、里程碑）在軟體的 `docs/quality.md`（使用者 2026-11-27 同意） |
 | 功能地圖 | 最上層 `docs/progress-map.md` |
-| 討論紀錄、v0 規劃（已取代）、路線圖較舊的已完成紀錄 | 最上層 `docs/archive/` |
+| 討論紀錄、v0 規劃（已取代）、路線圖較舊的已完成紀錄 | `history/docs/archive/`（D-274） |
 | 交給實作或查核的任務說明與審查請求；標題下第一行寫狀態行（[寫法](agents/workflow.md#入口的狀態行)） | 跨軟體的在最上層 `docs/tasks/`，其餘在軟體的 `docs/tasks/`（[D-213](decisions.md#d-213-任務與討論稿放進-docs外掛專用的放外掛的-docs)） |
 | Claude 與 Codex 的討論稿，一個議題一份 `YYYY-MM-DD-主題.md`；只在處理該議題時讀 | 跨軟體的在最上層 `docs/Claude Codex Discussion/`，其餘在軟體的 `docs/Claude Codex Discussion/`（D-213） |
 | 試作場：樣式稿、試作外掛與測試結果 | 最上層 `experiments/` |
