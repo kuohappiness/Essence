@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseDeck } from '../src/core/deck/index.ts';
-import { dueAt, masteryOf, memoryColors, mergeHistory, nextCard, planToday, replay, retiredTo, scopeCount, selfLeft, selfRound } from '../src/core/study/index.ts';
+import { dueAt, masteryOf, memoryColors, mergeHistory, nextCard, planToday, replay, retiredTo, scopeCount, selfLeft, selfRound, weakTargets } from '../src/core/study/index.ts';
 import type { DeckEntry, ExamScope, Rating, TodayInput } from '../src/core/study/index.ts';
 
 // 背單字、學字詞的規則（D-273、tasks/self-study-words.md §2）。預期值照任務說明手寫。
@@ -395,6 +395,35 @@ void test('退場的英翻中：顏色跟著中翻英，不會一直是到期；
   const to = retiredTo(input).get('goe0000');
   assert.equal(to, 'goz0000');
   assert.equal(masteryOf([to], input.history.reviews).get('goz0000'), 'stable');
+});
+
+// ── 背不熟的（§2-5）──
+
+const weak = (decks: readonly DeckEntry[], lines: readonly string[] = []): string[] => { const input = inputOf(decks, lines); return [...weakTargets(input, memoryColors(input)).values()].flatMap(each => each.ids); };
+
+void test('背不熟的：還沒背、到期、剛答錯的；記得的與退場的英翻中不算，變化照算', () => {
+  const past = '- go 過去式 ^gopast\n    - （過去式） ＿＿ :: went\n';
+  const decks = [english(GO + past + both('eat') + both('run') + both('sit'))];
+  assert.equal(weak(decks).length, 9, '都還沒背');
+  const lines = [
+    // go：很久以前會過，中翻英到期；eat：剛會過；run：剛會過之後又答錯；sit：只認得。
+    answer('goe0000', 'good', 60), answer('goz0000', 'good', 60),
+    answer('eate0000', 'good', 1), answer('eatz0000', 'good', 1),
+    answer('rune0000', 'good', 2), answer('runz0000', 'good', 2), answer('runz0000', 'miss', 0.01),
+    answer('site0000', 'good', 1),
+  ];
+  assert.deepEqual(weak(decks, lines), ['goz0000', 'gopast', 'runz0000', 'sitz0000']);
+  // 有別的意思的，英翻中留著：自己到期就算。
+  const meaning = [english(both('light', 'light（輕的）'))];
+  assert.deepEqual(weak(meaning, [answer('lighte0000', 'good', 60), answer('lightz0000', 'good', 1)]), ['lighte0000']);
+});
+
+void test('背不熟的：只看有要自己背的字的那幾篇；暫停的、紀錄讀不懂停掉的不算', () => {
+  const grammar = deck('Essence Cards/英文/L3 文法.md', '英文', '- 能說出現在式 ^grammar0\n    - 問 :: 答\n');
+  const compare = '- 銳 辨字 ^bianrui\n    - 刀很＿＿。（銳、悅） :: 銳\n';
+  assert.deepEqual(weak([english(GO), grammar, chinese('- 銳 字形 ^ruixing\n    - 題 :: 銳\n' + compare), chinese(compare.replace('bianrui', 'bianke1'), 'Essence Cards/國語/L10 課文.md')]), ['ruixing', 'bianrui', 'goe0000', 'goz0000']);
+  const paused = [english(GO.replace('^goe0000\n', '^goe0000\n    - 狀態：暫停\n') + both('eat'))];
+  assert.deepEqual(weak(paused, [answer('eatz0000', 'good', 1, { need: '99.0.0' })]), ['goz0000', 'eate0000']);
 });
 
 // ── 沒有一張卡掉在中間 ──
