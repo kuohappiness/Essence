@@ -137,6 +137,6 @@
 
 - **測試 vault（2026-12-24，Windows、Obsidian 1.15.1，程式 `06fb5169`）**：`self-words` 的檢查全部通過，console 沒有錯誤，5 張截圖沒有切掉或重疊的字；用獨立的 `--user-data-dir` 加 CDP 開，正式 vault 沒有打開，測完外掛還原、暫存刪掉。
 - **速度**：`bench` 的今天的份、答一張都和改之前差不多（雲端機器，誤差比差別大）；Codex 在 Windows 量 200 個字，答一張的中位數從 0.24 ms 變 0.8 ms，預算是 20 ms。
-- **Codex L2**：前三輪 9、6、2 項，處理在[查核紀錄](<../Claude Codex Discussion/2026-12-24-self-study-words-l2.md>)；第四輪改由 Fable 5.2 high 審（使用者 2026-12-24），沒有擋合併的。
+- **Codex L2**：前三輪 9、6、2 項，處理在[查核紀錄](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-12-24-self-study-words-l2.md>)；第四輪改由 Fable 5.2 high 審（使用者 2026-12-24），沒有擋合併的。
 - **「背不熟的」的獨立查核（Fable 5.2 high，2026-12-24，一輪）**：沒有 P1、P2。兩項 P3 都修了：一課有別篇（課文、文法）時，一張都還沒背按鈕也會出現，改成開始背了才出現；這一輪的卡在按下去時固定，中途有一張被停掉會一直卡在那一張，改成照現在能練的拿掉。修正只有測試驗過，沒有再審一次。
 - **iPhone 實機沒測**：記在 [backlog 的技術債](../backlog.md)「補測：背單字、學字詞的 iPhone 畫面」。

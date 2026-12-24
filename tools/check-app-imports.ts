@@ -214,8 +214,8 @@ export function checkLayout(paths: Iterable<string>): Problem[] {
   return problems;
 }
 
-/** 紀錄（§3 第 3 點）：決定、任務、討論稿、archive 的寫法是當時的事實，不查。 */
-const RECORD = /^(?:apps\/[^/]+\/)?docs\/(?:tasks|Claude Codex Discussion|archive)\//;
+/** 紀錄（§3 第 3 點）：決定、任務、討論稿、archive 與 history/（D-274）的寫法是當時的事實，不查。 */
+const RECORD = /^(?:history\/|(?:apps\/[^/]+\/)?docs\/(?:tasks|Claude Codex Discussion|archive)\/)/;
 export const isRecord = (path: string) => path === 'docs/decisions.md' || RECORD.test(path);
 
 /** 比對前的正規化：正規式的跳脫 \. 當成 .，\/、\\、\ 都當成 /。換行不動：在正規化後的文字上數行號，和原文相同。 */

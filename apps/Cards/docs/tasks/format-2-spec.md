@@ -6,7 +6,7 @@
 
 ## 1. 範圍
 
-- 做：把計畫〈七〉寫成 syntax.md 的一節，每一條有對的和錯的例子；請 Codex 查改不回來的部分（[查核請求](format-2-format-review.md)）；查核通過、使用者同意後，寫〈十九〉標 2 的決定。
+- 做：把計畫〈七〉寫成 syntax.md 的一節，每一條有對的和錯的例子；請 Codex 查改不回來的部分（[查核請求](../../../../history/apps/Cards/docs/tasks/format-2-format-review.md)）；查核通過、使用者同意後，寫〈十九〉標 2 的決定。
 - 不做：程式（第 3 步）、製卡規則（2-B 與第 4 步）、舊卡。這個 PR 合併之後外掛的行為完全不變。
 
 ## 2. 和計畫〈七〉不同的地方
@@ -51,7 +51,7 @@
 
 ## 3. 驗過什麼
 
-Codex 格式查核（2026-12-24）：第一輪 10 條要修、1 條交使用者選；第二輪再修 8 條、1 條交使用者選；第三輪再修 6 條、1 條交使用者選，主要是把邊界寫死；第四輪再修 1 條、1 條交使用者選，都是同一類（打錯字之後記到一般那一份），改用一條規則整類擋住；第五輪（使用者同意破例）看這條規則，再修 4 條、記限制 3 條，鍵的寫法沒有再改。逐條怎麼處理見[第一輪](<../Claude Codex Discussion/2026-12-24-format-2-format-review.md#claude-核對第一輪>)、[第二輪](<../Claude Codex Discussion/2026-12-24-format-2-format-review.md#claude-核對第二輪>)、[第三輪](<../Claude Codex Discussion/2026-12-24-format-2-format-review.md#claude-核對第三輪>)、[第四輪](<../Claude Codex Discussion/2026-12-24-format-2-format-review.md#claude-核對第四輪>)與[第五輪](<../Claude Codex Discussion/2026-12-24-format-2-format-review.md#claude-核對第五輪>)的核對。第五輪之後的修改沒有再獨立查，留給第 3 步的測試與合併前的 L2。
+Codex 格式查核（2026-12-24）：第一輪 10 條要修、1 條交使用者選；第二輪再修 8 條、1 條交使用者選；第三輪再修 6 條、1 條交使用者選，主要是把邊界寫死；第四輪再修 1 條、1 條交使用者選，都是同一類（打錯字之後記到一般那一份），改用一條規則整類擋住；第五輪（使用者同意破例）看這條規則，再修 4 條、記限制 3 條，鍵的寫法沒有再改。逐條怎麼處理見[第一輪](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-12-24-format-2-format-review.md#claude-核對第一輪>)、[第二輪](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-12-24-format-2-format-review.md#claude-核對第二輪>)、[第三輪](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-12-24-format-2-format-review.md#claude-核對第三輪>)、[第四輪](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-12-24-format-2-format-review.md#claude-核對第四輪>)與[第五輪](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-12-24-format-2-format-review.md#claude-核對第五輪>)的核對。第五輪之後的修改沒有再獨立查，留給第 3 步的測試與合併前的 L2。
 
 2026-12-24 用拋棄式的原型（不進 repo），照查核改完規範後重跑過：
 

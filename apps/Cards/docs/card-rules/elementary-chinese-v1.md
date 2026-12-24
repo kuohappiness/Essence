@@ -2,7 +2,7 @@
 
 狀態：實作中｜下一步：外掛的國語製作改用（D-265 施工）；加深模組有證據之後，加深也換｜等誰：Claude
 
-> 送出的字和 [next/elementary-chinese.md](next/elementary-chinese.md) 的 v0.1（main 的 commit 838d0d52）逐字相同（[D-265](../../../../docs/decisions.md#d-265-國小國語與國中自然也不再比現行直接換成三層)，[施工說明](../tasks/chinese-science-three-layer-plugin.md)）；版本的來歷與每一條的去向看那一份與[國小國語模組討論稿](<../Claude Codex Discussion/2026-11-29-elementary-chinese-module.md>)。製作時送標記以下、檔尾的加深與錯題分析兩段不送（切換式的區塊標記）。國語的加深照舊送 R3 四份與現行的 [elementary-chinese.md](elementary-chinese.md) v0.12（D-228 第 3 點）。
+> 送出的字和 [next/elementary-chinese.md](next/elementary-chinese.md) 的 v0.1（main 的 commit 838d0d52）逐字相同（[D-265](../../../../docs/decisions.md#d-265-國小國語與國中自然也不再比現行直接換成三層)，[施工說明](../tasks/chinese-science-three-layer-plugin.md)）；版本的來歷與每一條的去向看那一份與[國小國語模組討論稿](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-29-elementary-chinese-module.md>)。製作時送標記以下、檔尾的加深與錯題分析兩段不送（切換式的區塊標記）。國語的加深照舊送 R3 四份與現行的 [elementary-chinese.md](elementary-chinese.md) v0.12（D-228 第 3 點）。
 
 <!-- 以下送給 AI -->
 

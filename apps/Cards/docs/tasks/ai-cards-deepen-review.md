@@ -13,7 +13,7 @@
 
 ## 規格與優先順序
 
-- [任務說明](ai-cards-deepen.md) §0～§9 與〈結果〉；格式查核兩輪（[請求](ai-cards-deepen-format-review.md)、[報告](<../Claude Codex Discussion/2026-11-17-ai-cards-deepen-format-review.md>)）的結論已改進任務說明，以任務說明為準。
+- [任務說明](ai-cards-deepen.md) §0～§9 與〈結果〉；格式查核兩輪（[請求](../../../../history/apps/Cards/docs/tasks/ai-cards-deepen-format-review.md)、[報告](<../Claude Codex Discussion/2026-11-17-ai-cards-deepen-format-review.md>)）的結論已改進任務說明，以任務說明為準。
 - 決定：D-077、D-100、D-136、D-152、D-190、D-194、[D-209](../../../../docs/decisions.md#d-209-加深第-2-批的六項選擇門檻二分之一課外-標法常錯兩次)；syntax §1（`來源類型`）、§2-5（`課外：`）、§2-9〈加深的草稿〉。
 - 第 1 批（引言框的「加入」，[任務說明](ai-cards-add.md)）的行為不應改變，只多認三種加深框；第 1 批 L2 記成已知的限制的 R1、R2 不必再報，除非這一批讓它們變大。
 - 規格衝突時列成問題，不挑容易通過的那份。

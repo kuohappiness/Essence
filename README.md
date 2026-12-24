@@ -23,7 +23,7 @@ Essence 是三個 Obsidian 外掛，在同一個 repo 開發、各自安裝、�
 | 跨外掛的技術債與已知的限制 | [跨外掛的 backlog](docs/backlog.md) |
 | 某個主題的細項規畫、規畫放哪裡 | [主題計畫與存放規則](docs/plans/README.md) |
 | 現在推薦用哪個 AI 服務 | [AI 模型推薦](docs/ai-models.md) |
-| 過去的討論與舊規劃 | [封存區](docs/archive/README.md) |
+| 過去的討論與舊規劃 | [封存區](history/docs/archive/README.md) |
 | AI 協作者的工作規則 | [AGENTS.md](AGENTS.md) |
 
 ## 授權

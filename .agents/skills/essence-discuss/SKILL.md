@@ -23,4 +23,4 @@ description: 和使用者一次討論一個 Essence 專案的設計問題，直�
 - 談定的題目：用 Skill tool 載入 "essence-decision"，先判斷要不要寫成 D-ID（小事寫「使用者 YYYY-MM-DD 同意」在那件事現在的位置）。
 - 沒談完：還沒解的問題與目前傾向寫在主文，同一個問題只有一份主文，依序選：已交付實作且沒另開討論的 → 任務說明（`docs/tasks/`，外掛專用的在外掛的 `docs/tasks/`）；Claude 與 Codex 正在往返的 → 該討論稿；其他已展開的規畫 → `docs/plans/`；短點子 → 那個外掛的 `docs/backlog.md`〈待處理〉，跨外掛的在最上層（D-141）。新的一站開頭寫「來自」，上一站加「→」。
 - 主文的狀態行照〈入口的狀態行〉寫新格式（狀態、下一步、等誰三欄）。roadmap 的狀態板那一列也一起改（roadmap 手動維護，D-274）。
-- 沒有討論稿的重要討論：結束時在 `docs/archive/discussions/` 新增 `YYYY-MM-DD-主題.md`（摘要，不冒充逐字紀錄），更新該目錄 README 的索引；有討論稿的不另寫（D-106、D-143）。
+- 沒有討論稿的重要討論：結束時在 `history/docs/archive/discussions/` 新增 `YYYY-MM-DD-主題.md`（摘要，不冒充逐字紀錄），更新該目錄 README 的索引；有討論稿的不另寫（D-106、D-143）。

@@ -1,10 +1,10 @@
 # 重複的學習目標 ID：先停、家長選（D-157，給 Claude，本機執行）
 
-狀態：已完成，合併進 `main`（2026-11-02，`8902720`）；分支 `claude/reverent-wing-577df1`，最後一個程式的 commit `bf548db`；Codex L2 的 F1 修在 `0dba117`、`d145505`，再審的 R1 修在 `ae712a5`、`5650dcd`，第三次審查的 R2 修在 `f1815fc`，第四次審查的 R3 修在 `bf548db`，第五次審查通過（[審查請求](duplicate-ids-review.md)）；§9 的 Windows 實機通過（`duplicates` 在已合進 `main` 的 `07c6b47` 重跑 55／55）；小視窗的文字使用者看截圖定了（2026-11-02，見 §3-3）。格式查核完成（[查核請求](duplicate-ids-format-review.md)、[報告與 Claude 的回應](<../Claude Codex Discussion/2026-11-01-duplicate-ids-format-review.md>)：四項 P2、三項 P3 都已寫進這份說明與 syntax §2-3、§2-10）
+狀態：已完成，合併進 `main`（2026-11-02，`8902720`）；分支 `claude/reverent-wing-577df1`，最後一個程式的 commit `bf548db`；Codex L2 的 F1 修在 `0dba117`、`d145505`，再審的 R1 修在 `ae712a5`、`5650dcd`，第三次審查的 R2 修在 `f1815fc`，第四次審查的 R3 修在 `bf548db`，第五次審查通過（[審查請求](../../../../history/apps/Cards/docs/tasks/duplicate-ids-review.md)）；§9 的 Windows 實機通過（`duplicates` 在已合進 `main` 的 `07c6b47` 重跑 55／55）；小視窗的文字使用者看截圖定了（2026-11-02，見 §3-3）。格式查核完成（[查核請求](../../../../history/apps/Cards/docs/tasks/duplicate-ids-format-review.md)、[報告與 Claude 的回應](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-01-duplicate-ids-format-review.md>)：四項 P2、三項 P3 都已寫進這份說明與 syntax §2-3、§2-10）
 
 遵守 repo 根目錄的 `AGENTS.md`。建議模型與推理等級：**Opus、高**（[D-144](../../../../docs/decisions.md#d-144-決策交給-opus-xhighfable-只在解不了的時候)：設計已在 D-157 與這份說明做完）。改 `src/state/`、學習目標 ID 與寫回卡組筆記，屬於高風險範圍：開工前先請 Codex 查核格式（[D-140](../../../../docs/decisions.md#d-140-fable-規劃opus-執行codex-查核) 第 4 點），合併前請 Codex 做 L2（[quality.md](../../../../docs/agents/quality.md#高風險範圍要做-l2)）。
 
-依據：[D-157](../../../../docs/decisions.md#d-157-重複的學習目標-id先停家長選)（修改 [D-079](../../../../docs/decisions.md#d-079-卡組筆記的結構與學習目標的資料) 的「複製造成重複時，原本那個保留，新的換一個」；補充 [D-134](../../../../docs/decisions.md#d-134-學習目標-id-的補上時機與保護)）。完成條件的骨架是 [backlog 技術債](../backlog.md#技術債)「重複的學習目標 ID 照位置或路徑決定誰保留」那一列；來源是[外掛架構討論稿](<../Claude Codex Discussion/2026-10-26-plugin-architecture.md>)〈環節 2 的結論〉第 3 條（Codex〈第 2 題〉的邊界表）與〈環節 3 的結論〉第 4 條（Codex〈第 4 題〉）。
+依據：[D-157](../../../../docs/decisions.md#d-157-重複的學習目標-id先停家長選)（修改 [D-079](../../../../docs/decisions.md#d-079-卡組筆記的結構與學習目標的資料) 的「複製造成重複時，原本那個保留，新的換一個」；補充 [D-134](../../../../docs/decisions.md#d-134-學習目標-id-的補上時機與保護)）。完成條件的骨架是 [backlog 技術債](../backlog.md#技術債)「重複的學習目標 ID 照位置或路徑決定誰保留」那一列；來源是[外掛架構討論稿](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-10-26-plugin-architecture.md>)〈環節 2 的結論〉第 3 條（Codex〈第 2 題〉的邊界表）與〈環節 3 的結論〉第 4 條（Codex〈第 4 題〉）。
 
 ## 和「不做」比較（D-153）
 
@@ -42,7 +42,7 @@
 | [syntax §2-3](../syntax.md#2-3-學習目標)、[§2-10](../syntax.md#2-10-寫錯時)、[§5](../syntax.md#5-複習紀錄) 開頭 | 哪些 ID 是學習目標 ID；寫錯的目標；紀錄只記 `lt` |
 | [backlog 技術債](../backlog.md#技術債)：D-157 那一列、「貼上時就拿掉副本的 ID」、「發布前比較的轉接器沒有讀取閘門」 | 完成條件、延後的部分、合併後會到的觸發點 |
 | 討論稿〈環節 2 的結論〉第 3 條、Codex 回應環節 2 第二輪的〈第 2 題〉；〈環節 3 的結論〉第 4 條、Codex〈第 4 題〉 | 邊界表、取消作答的門檻、已顯示的卡、`planToday` 的防呆 |
-| [格式查核的報告與回應](<../Claude Codex Discussion/2026-11-01-duplicate-ids-format-review.md>) | §1、§3 的依據：各種 ID 寫法的解析結果、F1～F4 的例子 |
+| [格式查核的報告與回應](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-01-duplicate-ids-format-review.md>) | §1、§3 的依據：各種 ID 寫法的解析結果、F1～F4 的例子 |
 | `src/state/index.ts`（`rebuild`、`planList`、`answerable`、`permits`、`deckStatus`、`resolve`、`removedInEditor`）、`src/state/ids.ts`（`fill`、`reserve`、`taken`、`resolve` 的 `record`、`status`）、`src/state/writes.ts` | 衝突要接的地方 |
 | `src/core/deck/assign.ts`、`parse.ts`（`duplicate-id`）、`types.ts`（`AssignOptions`）、`markdown.ts`（`nameIds`、`blockIds`） | 自動換號與 ID 的辨識 |
 | `src/core/study/plan.ts:80–103`、`types.ts` 的 `Today` | 要拿掉的「照路徑第一篇」 |

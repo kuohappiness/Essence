@@ -2,19 +2,19 @@
 
 狀態：等觸發點｜下一步：說明書開工時一起寫那幾句｜等誰：—
 
-原狀態行（2026-11-21 前）：已合併進 `main`（`87a0d2c`）；Codex L2 通過（[報告與回應](<../Claude Codex Discussion/2026-10-31-error-log-review.md>)）。iPhone 的部分在下一次 iPhone 實機測試，說明書的句子跟說明書一起寫
+原狀態行（2026-11-21 前）：已合併進 `main`（`87a0d2c`）；Codex L2 通過（[報告與回應](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-10-31-error-log-review.md>)）。iPhone 的部分在下一次 iPhone 實機測試，說明書的句子跟說明書一起寫
 
 原狀態板（2026-11-21 前）：
 
 - 工作：正式版的錯誤紀錄與回報
-- 狀態：已合併進 `main`（`87a0d2c`，[D-155](../../../../docs/decisions.md#d-155-正式版的錯誤紀錄)、[D-160](../../../../docs/decisions.md#d-160-學生在複習畫面回報問題點一個選項記進錯誤紀錄)，[Codex L2](exam-scope-review.md) 五輪後通過）；隨 `0.2.0` 裝到正式使用的 vault（2026-10-31，見已完成）
-- 下一步：iPhone 實測（[結果](iphone-test-2026-11.md)）：旗子、重開、傳回電腦都通過；stack 沒有位置，改成全收（[D-173](../../../../docs/decisions.md#d-173-iphone-的-stack-沒有位置沒接住的錯誤一律收)），L2 四輪後結案（[報告](<../Claude Codex Discussion/2026-11-03-iphone-test-fixes-review.md>)），已合併進 `main`（`25deec7`），隨 `0.3.0` 裝到正式使用的 vault（2026-11-04，見已完成）；iPhone 確認過（2026-11-11 上線前 [A12](release-0.4.0.md)）；說明書的句子跟說明書一起寫
+- 狀態：已合併進 `main`（`87a0d2c`，[D-155](../../../../docs/decisions.md#d-155-正式版的錯誤紀錄)、[D-160](../../../../docs/decisions.md#d-160-學生在複習畫面回報問題點一個選項記進錯誤紀錄)，[Codex L2](../../../../history/apps/Cards/docs/tasks/exam-scope-review.md) 五輪後通過）；隨 `0.2.0` 裝到正式使用的 vault（2026-10-31，見已完成）
+- 下一步：iPhone 實測（[結果](iphone-test-2026-11.md)）：旗子、重開、傳回電腦都通過；stack 沒有位置，改成全收（[D-173](../../../../docs/decisions.md#d-173-iphone-的-stack-沒有位置沒接住的錯誤一律收)），L2 四輪後結案（[報告](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-03-iphone-test-fixes-review.md>)），已合併進 `main`（`25deec7`），隨 `0.3.0` 裝到正式使用的 vault（2026-11-04，見已完成）；iPhone 確認過（2026-11-11 上線前 [A12](../../../../history/apps/Cards/docs/tasks/release-0.4.0.md)）；說明書的句子跟說明書一起寫
 - 等誰：說明書開工
 - 入口：[任務說明](error-log.md)
 
 遵守 repo 根目錄的 `AGENTS.md`。建議模型與推理等級：**Opus、高**（[D-144](../../../../docs/decisions.md#d-144-決策交給-opus-xhighfable-只在解不了的時候)：設計已在 D-155 與討論稿做完，這份是照做）。
 
-依據：[D-155](../../../../docs/decisions.md#d-155-正式版的錯誤紀錄)、[D-160](../../../../docs/decisions.md#d-160-學生在複習畫面回報問題點一個選項記進錯誤紀錄)（§8 的回報）、格式 [syntax.md §9](../syntax.md#9-錯誤紀錄)；細節、反例與已重現的問題在[討論稿](<../Claude Codex Discussion/2026-10-29-error-log.md>)的〈Codex 回應〉與〈Claude 回應〉。為什麼現在：學生開始每天使用之前，正式版遇到錯誤要留得下證據（使用者 2026-10-30 確認）。
+依據：[D-155](../../../../docs/decisions.md#d-155-正式版的錯誤紀錄)、[D-160](../../../../docs/decisions.md#d-160-學生在複習畫面回報問題點一個選項記進錯誤紀錄)（§8 的回報）、格式 [syntax.md §9](../syntax.md#9-錯誤紀錄)；細節、反例與已重現的問題在[討論稿](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-10-29-error-log.md>)的〈Codex 回應〉與〈Claude 回應〉。為什麼現在：學生開始每天使用之前，正式版遇到錯誤要留得下證據（使用者 2026-10-30 確認）。
 
 ## 排程與分支
 
@@ -162,7 +162,7 @@
 
 ### 實作（2026-10-30～31，Opus 5.5）
 
-基準 `b456a20`；開工時「基準與開工條件」列的檔都沒改過。分支 `claude/error-log` 從 `main` 的 `1e6b00a` 開，在 `../Essence-Cards-error-log`。做完後把 `origin/main`（`eda8739`，含外掛內備份第一部分）合進來：`f1eb85d`，衝突的處理見[審查請求](error-log-review.md)〈實作者自己選的做法〉。syntax.md 沒改；複習紀錄與備份檔的格式沒變；沒加套件。
+基準 `b456a20`；開工時「基準與開工條件」列的檔都沒改過。分支 `claude/error-log` 從 `main` 的 `1e6b00a` 開，在 `../Essence-Cards-error-log`。做完後把 `origin/main`（`eda8739`，含外掛內備份第一部分）合進來：`f1eb85d`，衝突的處理見[審查請求](../../../../history/apps/Cards/docs/tasks/error-log-review.md)〈實作者自己選的做法〉。syntax.md 沒改；複習紀錄與備份檔的格式沒變；沒加套件。
 
 | 節 | commit | 新的測試 |
 |---|---|---|
@@ -194,4 +194,4 @@
 
 **沒做的**：iPhone 的部分照說明不在這次，已加進 [backlog](../backlog.md#v1-需要做的任務)「下一次 iPhone 實機測試」那一列。滑動手勢在選單開著時不作用，只在程式裡擋（`reportingRef`），Node 的畫面替身沒有觸控，Windows 也沒送觸控事件，iPhone 實機時一起看。說明書的三句（D-155 第 7 點、D-160 第 6 點）跟說明書一起寫。
 
-**L2 之後的補充（2026-10-31）**：使用者決定外掛內備份的錯也記進錯誤紀錄（D-155 的補充、syntax.md §9 加 `backup`，`99f0620`）：備份失敗記 `backup`、電腦上載入備份功能失敗記 `init`（`cad0ee5`）。Windows 實測做出一次備份失敗，錯誤紀錄多一行 `backup`；細節在[審查報告](<../Claude Codex Discussion/2026-10-31-error-log-review.md>)〈Claude 回應：再審〉最後。
+**L2 之後的補充（2026-10-31）**：使用者決定外掛內備份的錯也記進錯誤紀錄（D-155 的補充、syntax.md §9 加 `backup`，`99f0620`）：備份失敗記 `backup`、電腦上載入備份功能失敗記 `init`（`cad0ee5`）。Windows 實測做出一次備份失敗，錯誤紀錄多一行 `backup`；細節在[審查報告](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-10-31-error-log-review.md>)〈Claude 回應：再審〉最後。

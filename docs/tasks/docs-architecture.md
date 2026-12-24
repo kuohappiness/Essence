@@ -6,7 +6,7 @@
 
 ## 目的與依據
 
-- 決定：[D-141](../decisions.md#d-141-文件架構入口只放狀態同一類資訊只維護一份)。細節以[討論稿](<../Claude Codex Discussion/2026-10-26-docs-architecture.md>)文末〈Claude 回應 Codex〉的「雙方一致的版本」為準，各項的界線看同一份檔案的〈Codex 回應〉對應題號。
+- 決定：[D-141](../decisions.md#d-141-文件架構入口只放狀態同一類資訊只維護一份)。細節以[討論稿](<../../history/docs/Claude Codex Discussion/2026-10-26-docs-architecture.md>)文末〈Claude 回應 Codex〉的「雙方一致的版本」為準，各項的界線看同一份檔案的〈Codex 回應〉對應題號。
 - 服務北極星：每次開工必讀的量從約 1.35 萬字降到 2,500 字以內，額度留給製卡品質與 v1 開發。不刪任何決定、討論稿或證據。
 - 基準：加入這份說明的 commit（`git log -1 --format=%h -- tasks/docs-architecture.md`）。開工時先 `git pull`；roadmap、backlog 這幾天一直有別的 session 在改，以開工時的 `main` 為準，下面列的行號與內容只是基準時的樣子。
 
@@ -88,7 +88,7 @@
 | 檔案 | 狀態行 |
 |---|---|
 | `tasks/w1-w2.md`、`tasks/w1-w2-fixes.md` | 狀態：已合併（`91b3026`） |
-| `tasks/w3.md` | 狀態：已合併（2026-10-21，見[已完成（封存）](../archive/roadmap-completed.md)） |
+| `tasks/w3.md` | 狀態：已合併（2026-10-21，見[已完成（封存）](../../history/docs/archive/roadmap-completed.md)） |
 | `tasks/w4.md`、`tasks/w4-review.md` | 狀態：已合併（`bc01b87`） |
 | `tasks/w5.md` | 狀態：已合併（第一部分 `b30c41e`、第二部分 `4a7d522`） |
 | `tasks/w5-review.md` | 狀態：已結案：再審通過，W5 第一部分已合併（`b30c41e`） |
