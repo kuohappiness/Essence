@@ -5,6 +5,7 @@ import type { ListedWord, Word, WordIssue } from './words.ts';
 
 /** 英文比對用：不分大小寫，標點、中文與連續空白都當成一個空白。 */
 const english = (text: string): string => text.toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z0-9']+/g, ' ').trim();
+/** text 裡看得到 words 這個英文字或片語（words 先整理過）。 */
 const shows = (text: string, words: string): boolean => words !== '' && ` ${english(text)} `.includes(` ${words} `);
 /** 一句英文的樣子：中文不看，考的句子把答案填回去。 */
 const sentence = (text: string): string => { const read = cloze(text); return english(read ? read.question.replace('＿＿', read.answers[0]) : text); };
@@ -38,6 +39,9 @@ export function checkWords(words: readonly Word[]): WordIssue[] {
   }
   return issues;
 }
+
+/** 一段說明裡提到這個字。 */
+export const mentions = (text: string, word: string): boolean => shows(text, english(word));
 
 /** 和另外抄的那一份比出來的。兩份都可能錯，不知道誰對，所以一起交給製卡的 AI 再看一次教材。 */
 interface WordDiff {
@@ -81,7 +85,8 @@ export function compareWords(made: readonly Word[], later: readonly ListedWord[]
   }
   const meaning = copied.flatMap(each => {
     const mine = known.get(keyOf(each)), wanted = senses(each.meaning);
-    return mine && !mine.some(one => senses(one).some(sense => wanted.some(other => sense.includes(other) || other.includes(sense)))) ? [{ word: each.word, made: mine, copied: each.meaning }] : [];
+    // 沒有附中文的（家長貼上的單字）沒得比。
+    return mine && wanted.length && !mine.some(one => senses(one).some(sense => wanted.some(other => sense.includes(other) || other.includes(sense)))) ? [{ word: each.word, made: mine, copied: each.meaning }] : [];
   });
   return { missing, extra: extra.filter(({ noSpell }) => !noSpell).map(({ word }) => word), spelling, meaning };
 }

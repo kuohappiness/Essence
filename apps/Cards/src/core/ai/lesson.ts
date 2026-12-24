@@ -66,7 +66,7 @@ p.63｜for 和 since 的差別
 \`\`\``;
 
 /** 照標記切開；標記外面的字（開場白、程式碼區塊的框）不要。 */
-function segments(reply: string): Map<string, string> {
+export function segments(reply: string): Map<string, string> {
   const found = new Map<string, string>();
   let name: string | null = null, body: string[] = [], fence: string | null = null;
   const close = (): void => {
@@ -83,7 +83,7 @@ function segments(reply: string): Map<string, string> {
   close();
   return found;
 }
-const content = (text: string | undefined): string => text === undefined || text === '無' ? '' : text;
+export const content = (text: string | undefined): string => text === undefined || text === '無' ? '' : text;
 const rootsOf = (body: string): ReturnType<typeof listTree> => listTree(linesOf(body), 0);
 
 /** 必學清單的一行。items 是頁碼後面寫的〈教材列出的項目〉號碼。 */
@@ -96,7 +96,9 @@ function readChecklist(text: string): Row[] {
 }
 
 /** 要 AI 改的一件事：at 是第幾筆（從 0 算），整份的或要新增的是 null。 */
-interface Fix { at: number | null; message: string }
+export interface Fix { at: number | null; message: string }
+/** 第幾筆的名稱。 */
+export const nameIn = (body: string) => (at: number): string => rootsOf(body)[at]?.text.split('\n')[0] ?? '';
 /** 另外抄的那一份。 */
 interface Copied { words: ListedWord[]; items: string[] }
 
@@ -114,29 +116,27 @@ function checkChecklist(rows: readonly Row[], body: string, copied: Copied | nul
 }
 
 /** 兩份單字表不同的地方，寫成一句一句。 */
-function wordDiffs(words: readonly Word[], later: readonly ListedWord[], copied: Copied | null): string[] {
-  if (copied === null) return [];
-  const { missing, extra, spelling, meaning } = compareWords(words, later, copied.words);
+export function wordDiffs(words: readonly Word[], later: readonly ListedWord[], listed: readonly ListedWord[], source: string): string[] {
+  const { missing, extra, spelling, meaning } = compareWords(words, later, listed);
   return [
-    ...missing.map(each => `另外抄的單字表有「${each.word}｜${each.pos}｜${each.meaning}」，單字卡沒有`),
-    ...extra.length ? [`另外抄的單字表沒有這幾個字：${extra.join('、')}`] : [],
-    ...spelling.map(each => `單字卡寫「${each.made}」，另外抄的單字表寫「${each.copied}」`),
-    ...meaning.map(each => `「${each.word}」單字卡寫「${each.made.join('、')}」，另外抄的單字表寫「${each.copied}」`),
+    ...missing.map(each => `${source}有「${[each.word, each.pos, each.meaning].filter(Boolean).join('｜')}」，單字卡沒有`),
+    ...extra.length ? [`${source}沒有這幾個字：${extra.join('、')}`] : [],
+    ...spelling.map(each => `單字卡寫「${each.made}」，${source}寫「${each.copied}」`),
+    ...meaning.map(each => `「${each.word}」單字卡寫「${each.made.join('、')}」，${source}寫「${each.copied}」`),
   ];
 }
 
-/** 兩篇的內文：文法（想通的）與單字。 */
-interface Pieces { notes: string; words: string }
-type Which = keyof Pieces;
+/** 兩篇：文法（想通的）與單字。 */
+type Which = 'notes' | 'words';
 const WHICH: readonly Which[] = ['notes', 'words'];
 
 /** 先用暫時的 ID 存一次，看讀起來有什麼問題；真正的 ID 等全部做完才配。 */
-function draftOf(input: LessonInput, pieces: Pieces): { text: string; deck: Deck; start: number; issues: Fix[] }[] {
+export function draftOf(input: LessonInput, pieces: readonly NotesPiece[]): { text: string; deck: Deck; start: number; issues: Fix[] }[] {
   let n = 0;
   const used = new Set(input.known.map(({ id }) => id));
   const next = (): string => { let id: string; do id = 'z' + String(n++).padStart(5, '0'); while (used.has(id)); return id; };
-  const bodies = WHICH.map(which => pieces[which]);
-  const draft = planNotes([{ title: '文法', body: bodies[0], selfPaced: false }, { title: '單字', body: bodies[1], selfPaced: true }], input.form, input.subject, input.known, next, new Set(), '2000-01-01');
+  const bodies = pieces.map(({ body }) => body);
+  const draft = planNotes(pieces, input.form, input.subject, input.known, next, new Set(), '2000-01-01');
   return draft.decks.map(({ path, text }, i) => {
     const deck = input.preview(path, text), start = text.split('\n').length - 1 - bodies[i].split('\n').length, roots = rootsOf(bodies[i]), lines = bodies[i].split('\n');
     const found = [...checkNotes(text, deck), ...draft.waiting.filter(each => each.path === path)];
@@ -147,17 +147,23 @@ function draftOf(input: LessonInput, pieces: Pieces): { text: string; deck: Deck
   });
 }
 
-function taskLines({ form, subject }: LessonInput): string[] {
+/** 單字那一份要改的：讀草稿看到的、讀不懂的行、每個字自己的，和 diffs（跟另一份對照出來的）。第幾筆照筆記裡的順序。 */
+export function wordsToFix(words: readonly Word[], drafted: readonly Fix[], unread: readonly string[], diffs: readonly string[]): Fix[] {
+  const order = branchesOf(words).flatMap(branch => branch.words);
+  return [...drafted, ...unread.map(message => ({ at: null, message })), ...checkWords(words).map(({ line, word, message }) => ({ at: order.findIndex(each => each.line === line && each.word === word), message })), ...diffs.map(message => ({ at: null, message }))];
+}
+
+export function taskLines({ form, subject }: LessonInput, material = form.material.trim() ? `附件（${form.material.trim()}）` : '附件的課本頁面'): string[] {
   return [
     '## 這一次的任務', '',
     `- 學生：${studentOf(form.term)}`, `- 科目：${subject.subject ?? '一般知識'}`, `- 單元：${form.unit.trim()}`, `- 學習目的：${form.purpose}`,
     `- 允許 AI 補充：${form.supplement ? '是' : '否'}`, `- 家長調整：${form.adjust.trim() || '無'}`,
-    `- 教材：${form.material.trim() ? `附件（${form.material.trim()}）` : '附件的課本頁面'}`,
+    `- 教材：${material}`,
   ];
 }
-const listed = (title: string, rows: readonly string[]): string[] => ['', `### ${title}`, '', ...rows.length ? rows : ['無']];
+export const listed = (title: string, rows: readonly string[]): string[] => ['', `### ${title}`, '', ...rows.length ? rows : ['無']];
 const pointLine = ({ id, name }: KnownPoint): string => `- ${id} ${name}`;
-const baseWord = (word: string): string => word.replace(/\s*[（(][^（）()]*[）)]\s*$/, '').trim().toLowerCase();
+export const baseWord = (word: string): string => word.replace(/\s*[（(][^（）()]*[）)]\s*$/, '').trim().toLowerCase();
 /** 單字任務只做單字；分枝從想通的那一份的標題來。 */
 const headingsOf = (body: string): string[] => body.split('\n').flatMap(line => /^##\s+(.+?)\s*$/.exec(line)?.[1] ?? []).filter(each => each !== '以後再做');
 
@@ -170,25 +176,27 @@ function whyPrompt(input: LessonInput, copied: Copied | null): string {
     ...listed('學過的知識點', known.filter(({ word }) => word === null).map(pointLine)),
   ].join('\n')].join('\n\n') + '\n';
 }
+/** 任務資料的〈學過的同一個字〉。words 是 null：沒有抄好的單字表，不知道是哪幾個字，學過的全部給它看。 */
+export function learnedLines(known: readonly KnownPoint[], words: readonly ListedWord[] | null): string[] {
+  const wanted = words && new Set(words.map(({ word }) => baseWord(word)));
+  return listed('學過的同一個字', known.filter(({ word }) => word !== null && (wanted === null || wanted.has(baseWord(word)))).map(pointLine));
+}
 function wordsPrompt(input: LessonInput, copied: Copied | null, notes: string): string {
-  // 沒有抄好的單字表就不知道是哪幾個字，學過的全部給它看。
-  const wanted = copied && new Set(copied.words.map(({ word }) => baseWord(word)));
-  const same = input.known.filter(({ word }) => word !== null && (wanted === null || wanted.has(baseWord(word))));
-  return [input.rules.words.trim(), [...taskLines(input), ...listed('學過的同一個字', same.map(pointLine)), ...listed('這一課的分枝', headingsOf(notes).map(each => `- ${each}`))].join('\n')].join('\n\n') + '\n';
+  return [input.rules.words.trim(), [...taskLines(input), ...learnedLines(input.known, copied && copied.words), ...listed('這一課的分枝', headingsOf(notes).map(each => `- ${each}`))].join('\n')].join('\n\n') + '\n';
 }
 
 /** 退回一次：同一份的問題合成一則，只重交有問題的那幾筆。 */
-function againPrompt(fixes: readonly Fix[], nameAt: (at: number) => string, checklist: boolean): string {
+export function againPrompt(fixes: readonly Fix[], nameAt: (at: number) => string, checklist: boolean, source = '教材'): string {
   const at = [...new Set(fixes.flatMap(fix => fix.at === null ? [] : [fix.at]))].sort((a, b) => a - b), whole = fixes.filter(fix => fix.at === null);
   return [
-    '有幾個地方要再看一次教材。只重交要改的，其他的照原樣留著，不用再寫。', '',
+    `有幾個地方要再看一次${source}。只重交要改的，其他的照原樣留著，不用再寫。`, '',
     ...at.flatMap(each => [`第 ${String(each + 1)} 筆　${nameAt(each)}`, ...fixes.filter(fix => fix.at === each).map(({ message }) => `- ${message}`), '']),
     ...whole.length ? ['整份的：', ...whole.map(({ message }) => `- ${message}`), ''] : [],
     '怎麼交：', '',
     '- 要改的，一筆一段，標記寫 `<<<第 幾 筆>>>`（例如 `<<<第 3 筆>>>`），底下是改好的整筆，寫法和原本一樣。要拿掉的，底下寫「刪掉」。',
     '- 漏掉要補的，寫在 `<<<新增>>>` 底下，前面照樣寫 `## 枝名`。',
     ...checklist ? ['- 最後把改好的必學清單整份寫在 `<<<必學清單>>>` 底下。'] : [],
-    '- 上面列的可能是別人看錯：看過教材，確定原本是對的，就不用重交。一筆都不用改，只寫 `<<<沒有要改的>>>`。',
+    `- 上面列的可能是別人看錯：看過${source}，確定原本是對的，就不用重交。一筆都不用改，只寫 \`<<<沒有要改的>>>\`。`,
     '- 標記照抄，前後不加別的話。',
   ].join('\n') + '\n';
 }
@@ -226,7 +234,7 @@ function mergeNotes(body: string, found: ReadonlyMap<string, string>): { body: s
 }
 
 /** 單字那一份：第幾筆照筆記裡的順序（分枝排過）。 */
-function mergeWords(words: readonly Word[], found: ReadonlyMap<string, string>): { words: Word[]; unread: string[] } {
+export function mergeWords(words: readonly Word[], found: ReadonlyMap<string, string>): { words: Word[]; unread: string[] } {
   const parts = replaced(found), unread: string[] = [];
   const read = (text: string, branch?: string | null): Word[] => {
     const result = readWords(text);
@@ -246,7 +254,7 @@ function without(body: string, drop: ReadonlySet<number>): string {
   for (const [at, root] of [...rootsOf(body).entries()].reverse()) if (drop.has(at)) lines.splice(root.line, root.end - root.line);
   return lines.join('\n');
 }
-const withNotices = (body: string, notices: readonly string[]): string => notices.length ? ['> [!warning] 還沒處理好的', ...notices.map(each => `> - ${each.replace(/\s*\n\s*/g, ' ')}`), '', body].join('\n') : body;
+export const withNotices = (body: string, notices: readonly string[]): string => notices.length ? ['> [!warning] 還沒處理好的', ...notices.map(each => `> - ${each.replace(/\s*\n\s*/g, ' ')}`), '', body].join('\n') : body;
 
 /** 下一步要做什麼。input 每次都要一樣（known 照開始那一刻的），回覆才對得上。 */
 export function nextLesson(input: LessonInput, replies: LessonReplies): LessonAsk | LessonDone | LessonUnread {
@@ -278,11 +286,10 @@ export function nextLesson(input: LessonInput, replies: LessonReplies): LessonAs
 
   // 4. 檢查：程式的，加上另一個 AI 找的反例
   const check = (): { drafts: ReturnType<typeof draftOf>; fixes: Record<Which, Fix[]> } => {
-    const drafts = draftOf(input, { notes, words: written() }), order = branchesOf(words).flatMap(branch => branch.words);
+    const drafts = draftOf(input, [{ title: '文法', body: notes, selfPaced: false }, { title: '單字', body: written(), selfPaced: true }]);
     return { drafts, fixes: {
       notes: [...drafts[0].issues, ...checkChecklist(readChecklist(checklist), notes, copied)],
-      words: [...drafts[1].issues, ...unread.map(message => ({ at: null, message })), ...checkWords(words).map(({ line, word, message }) => ({ at: order.findIndex(each => each.line === line && each.word === word), message })),
-        ...wordDiffs(words, later.list, copied).map(message => ({ at: null, message }))],
+      words: wordsToFix(words, drafts[1].issues, unread, copied ? wordDiffs(words, later.list, copied.words, '另外抄的單字表') : []),
     } };
   };
   let now = check();
@@ -292,7 +299,6 @@ export function nextLesson(input: LessonInput, replies: LessonReplies): LessonAs
   const found = (which: Which, findings: readonly CounterFinding[]): Fix[] => findings.filter(({ item }) => item.piece === WHICH.indexOf(which)).map(({ item, message }) => ({ at: item.at, message }));
 
   // 5. 退回一次
-  const nameIn = (body: string) => (at: number): string => rootsOf(body)[at]?.text.split('\n')[0] ?? '';
   const beforeNotes = notes, noteFixes = [...now.fixes.notes, ...found('notes', counter.findings)], wordFixes = [...now.fixes.words, ...found('words', counter.findings)];
   if (noteFixes.length && replies['why-again'] === undefined) {
     return ask('why-again', 'make', [...one(whyAsk), { role: 'assistant', text: replies.why }, { role: 'user', text: againPrompt(noteFixes, nameIn(notes), true) }], true);

@@ -27,6 +27,7 @@ export { readList, readWords, writeWords } from './words.ts';
 export { checkWords, compareWords } from './words-check.ts';
 export { nextLesson } from './lesson.ts';
 export type { LessonAsk, LessonDone, LessonInput, LessonReplies, LessonRules, LessonStep } from './lesson.ts';
+export { nextWordList, readPasted, topicUnit } from './word-list.ts';
 export { verbForms } from './verb-forms.ts';
 export { directJob, isJob, readJobs, reservedIds } from './job.ts';
 export type { CardJob, DirectEvidence, DirectJob, SavedDeck, SentFile } from './job.ts';
