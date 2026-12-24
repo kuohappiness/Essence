@@ -47,7 +47,7 @@
 
 ## 格式查核（2026-11-30）
 
-使用者 2026-11-30 在決定卡選 Fable 5.2 high 在雲端做格式查核與 L2。D-256 第 4 點寫「不單獨開一輪格式查核」，指的是不為這件另外排一次發版與實機；這一輪查核是使用者在這張決定卡另外同意的（查核 F9）。[回報](<../Claude Codex Discussion/2026-11-30-typed-wrong-input-format-review.md>)沒有要改欄位設計的發現，處理如下：
+使用者 2026-11-30 在決定卡選 Fable 5.2 high 在雲端做格式查核與 L2。D-256 第 4 點寫「不單獨開一輪格式查核」，指的是不為這件另外排一次發版與實機；這一輪查核是使用者在這張決定卡另外同意的（查核 F9）。[回報](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-30-typed-wrong-input-format-review.md>)沒有要改欄位設計的發現，處理如下：
 
 | 項 | 分類 | 處理 |
 |---|---|---|
@@ -91,6 +91,6 @@
 
 ## 結果
 
-2026-11-30，分支 `claude/project-thread-7x5hjs`（Claude，Opus），PR #160：§2 的格式照提案做，格式查核（Fable 5.2 high）沒有要改設計的，補了文件與驗收 9～14 的測試；L2 第一輪（Fable 5.2 high，[報告](<../Claude Codex Discussion/2026-11-30-typed-wrong-input-l2.md>)）產品程式沒有發現，R1～R3 與〈小事〉已改，R4、R5 不用修，R6 使用者選改 D-256 第 4 點的字（PR #157）。使用者 2026-11-30 在決定卡同意合併。合併時刪掉 backlog 的補做列、盲解那一列改成新量法。`npm run check` 通過。
+2026-11-30，分支 `claude/project-thread-7x5hjs`（Claude，Opus），PR #160：§2 的格式照提案做，格式查核（Fable 5.2 high）沒有要改設計的，補了文件與驗收 9～14 的測試；L2 第一輪（Fable 5.2 high，[報告](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-30-typed-wrong-input-l2.md>)）產品程式沒有發現，R1～R3 與〈小事〉已改，R4、R5 不用修，R6 使用者選改 D-256 第 4 點的字（PR #157）。使用者 2026-11-30 在決定卡同意合併。合併時刪掉 backlog 的補做列、盲解那一列改成新量法。`npm run check` 通過。
 
 延後的測試：無（原本的〈打字卡 `input` 的 iPhone 實機〉0.7.0 第二項 A4 通過，2026-12-16 刪掉）。

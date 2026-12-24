@@ -1,6 +1,6 @@
 # 小考前的密集複習：練習任務（D-189，給 Claude，本機執行）
 
-狀態：已合併（2026-11-05，使用者同意；[D-189](../../../../docs/decisions.md#d-189-小考前的密集複習成對的卡隔開單篇練習與小考標記)）；程式與 Windows 實機做完，見〈結果〉；[Codex L2](quiz-practice-review.md) 第二輪四項修正通過，R5 的舊技術債使用者選另開任務；iPhone 與 §1 的發布驗收還沒做
+狀態：已合併（2026-11-05，使用者同意；[D-189](../../../../docs/decisions.md#d-189-小考前的密集複習成對的卡隔開單篇練習與小考標記)）；程式與 Windows 實機做完，見〈結果〉；[Codex L2](../../../../history/apps/Cards/docs/tasks/quiz-practice-review.md) 第二輪四項修正通過，R5 的舊技術債使用者選另開任務；iPhone 與 §1 的發布驗收還沒做
 
 遵守 repo 根目錄的 `AGENTS.md`。建議模型與推理等級：**Opus、高**（設計已在 D-189 與[討論稿](<../Claude Codex Discussion/2026-11-04-quiz-review.md>)兩輪做完）。動到選卡順序、讀考試範圍的檔、寫回使用者的筆記與紀錄，屬於高風險，合併前做 Codex L2（[quality.md](../../../../docs/agents/quality.md#高風險範圍要做-l2)）。這份任務不改任何檔案格式（`set: status` 已在 [syntax §5](../syntax.md#5-複習紀錄)），不用格式查核。
 
@@ -31,7 +31,7 @@
 
 - 在 `scope.ts` 加 `QUIZ_FOLDER = EXAM_FOLDER + '/小考'` 與判定小考路徑的函式；`isExamPath` 排除 `QUIZ_FOLDER + '/'` 開頭的路徑。只排除 `考試範圍/` 直接底下、名稱剛好是 `小考` 的那一層與它底下：`考試範圍/小考備份/x.md`、`考試範圍/舊的/小考/x.md` 照讀。
 - 用同一個判定的地方：`src/state/exam.ts`（啟動掃描與檔案監看）、`src/obsidian/dev-exam.ts` 第 50 行與第 109 行附近（現在各自用 `startsWith(EXAM_FOLDER + '/')`）、`tools/update-vault.ts` 的 `reminder`（`listTree` 之後只篩 `.md`，再交給 `tools/exam-reminder.ts` 逐份當段考解析）。`tools/exam-reminder.ts` 的 `SCOPE_FOLDER` 改成用 `src/core/catalog` 的同一個常數與判定，在讀內容之前篩掉小考檔。
-- **屬性有 `小考日期` 的檔，段考也不讀**（小考檔的[格式查核回報](<../Claude Codex Discussion/2026-11-05-quiz-mark-format-review.md>)第 3 點）：小考檔被搬出 `小考/`（例如搬到 `考試範圍/` 直接底下）時，它有一行合法的單元、沒有考試期間，會被當成一份生效、沒有日期的段考範圍，那個單元在今天的份優先，畫面只寫「日期未定」；取消過、過期的也一樣，因為段考只認 `提前結束`。所以外掛、開發命令與升版提醒在選範圍、判斷日期之前，先略過屬性區有頂層 `小考日期` 鍵的檔：只看鍵在不在，值是空的或寫錯也略過。屬性區壞到讀不出鍵時照現在段考的處理（日期有問題）。這條和路徑排除是同一個判定函式的兩步，一起發布。
+- **屬性有 `小考日期` 的檔，段考也不讀**（小考檔的[格式查核回報](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-05-quiz-mark-format-review.md>)第 3 點）：小考檔被搬出 `小考/`（例如搬到 `考試範圍/` 直接底下）時，它有一行合法的單元、沒有考試期間，會被當成一份生效、沒有日期的段考範圍，那個單元在今天的份優先，畫面只寫「日期未定」；取消過、過期的也一樣，因為段考只認 `提前結束`。所以外掛、開發命令與升版提醒在選範圍、判斷日期之前，先略過屬性區有頂層 `小考日期` 鍵的檔：只看鍵在不在，值是空的或寫錯也略過。屬性區壞到讀不出鍵時照現在段考的處理（日期有問題）。這條和路徑排除是同一個判定函式的兩步，一起發布。
 - 不改：備份照舊整棵都備；`src/core/deck/read.ts` 的 `SYSTEM_FOLDERS` 照舊（第一層是 `考試範圍` 的整棵都不當卡組）。
 - 文件：[tasks/exam-scope.md §2-6](exam-scope.md#2-6-家長直接改檔d-176) 手改表那一列改成「改檔名、搬到 `小考/` 以外的子資料夾｜沒有影響」，加一列「搬進 `考試範圍/小考/`｜不算段考範圍（留給小考，D-189）」；[syntax §4](../syntax.md#4-考試範圍) 加一句：`考試範圍/小考/` 留給小考，裡面的檔、以及屬性有 `小考日期` 的檔都不算段考範圍；小考檔搬錯位置時搬回 `小考/` 就好。
 - 開發用的測試 vault：升版前看 `考試範圍/小考/` 有沒有段考檔；有的話列出來，請使用者決定搬到哪裡，不自動搬。
@@ -112,11 +112,11 @@ D-183 第 6 點、D-189 第 3 點。分開驗收：§2～§4 可以先過，這�
 
 ## 結果
 
-分支 `claude/quiz-practice`，程式到 `78a84c4`，併 `main` 到 `3ab6f9f`，使用者同意後合併進 `main`（2026-11-05）。[L2](quiz-practice-review.md) 第二輪四項修正通過；R5（紀錄只缺換行的舊技術債）[使用者選另開任務](<../Claude Codex Discussion/2026-11-05-quiz-practice-review.md#claude-回應第二輪2026-11-05>)，不擋合併。
+分支 `claude/quiz-practice`，程式到 `78a84c4`，併 `main` 到 `3ab6f9f`，使用者同意後合併進 `main`（2026-11-05）。[L2](../../../../history/apps/Cards/docs/tasks/quiz-practice-review.md) 第二輪四項修正通過；R5（紀錄只缺換行的舊技術債）[使用者選另開任務](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-05-quiz-practice-review.md#claude-回應第二輪2026-11-05>)，不擋合併。
 
 **最後的 commit（`3ab6f9f`）**：pre-commit 的 `npm run check` 通過。Windows 實機：Obsidian 1.15.0、建置 `0.3.0+3ab6f9f`、開發命令 `quiz-practice`；結果檔 `Essence W6/結果/quiz-practice Windows-c50c 2026-11-05 173408.json`，截圖在 `Essence W6/結果/練習 2026-11-05 173348/`（測試 vault）。檢查沒有 false，結果和下面 `7bf6313` 那一次相同：同一個字的兩張都隔 5 個、`這輪第一次就答對 11／12`、暫停後單元的全部卡只剩 12、紀錄多 `暫停`、`啟用` 兩行、編輯器有沒存的字時跳提示、磁碟不動。L2 第一輪修正動到的完成畫面數字、暫停的核對與寫紀錄，這次都在 Obsidian 裡跑過。之後只有文件的 commit。
 
-**L2 第一輪之後**（[報告與回應](<../Claude Codex Discussion/2026-11-05-quiz-practice-review.md>)）：`78a84c4` 1485 項全部通過（188 秒）；型別、ESLint、knip、文件檢查通過；Codex 的三個重現都回到預期；新增的判斷條件改壞 25 項全部抓到。Windows 實機還停在 `7bf6313`，見下面的〈§6〉與〈還沒做〉。
+**L2 第一輪之後**（[報告與回應](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-05-quiz-practice-review.md>)）：`78a84c4` 1485 項全部通過（188 秒）；型別、ESLint、knip、文件檢查通過；Codex 的三個重現都回到預期；新增的判斷條件改壞 25 項全部抓到。Windows 實機還停在 `7bf6313`，見下面的〈§6〉與〈還沒做〉。
 
 | 發現 | commit | 修了什麼 |
 |---|---|---|

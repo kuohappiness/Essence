@@ -1,10 +1,10 @@
 # 三個外掛同一個 repo：第一步（D-208 第 5 點，給 Claude，本機執行）
 
-狀態：已合併進 `main`（2026-11-18，[PR #21](https://github.com/kuohappiness/Essence-Cards/pull/21)，`16cef58`；合併後的步驟見〈結果〉驗收第 14 項。Codex L2 四輪：R1～R9 都處理了，R3 記成已知的限制，其餘修了；[審查請求](one-repo-step-1-review.md)；[報告與回應](<../Claude Codex Discussion/2026-11-18-one-repo-step-1-review.md>)；開工前 Codex 查核過一輪，Claude 照回報改完：[報告與回應](<../Claude Codex Discussion/2026-11-17-one-repo-step-1-plan-review.md>)）
+狀態：已合併進 `main`（2026-11-18，[PR #21](https://github.com/kuohappiness/Essence-Cards/pull/21)，`16cef58`；合併後的步驟見〈結果〉驗收第 14 項。Codex L2 四輪：R1～R9 都處理了，R3 記成已知的限制，其餘修了；[審查請求](../../history/docs/tasks/one-repo-step-1-review.md)；[報告與回應](<../../history/docs/Claude Codex Discussion/2026-11-18-one-repo-step-1-review.md>)；開工前 Codex 查核過一輪，Claude 照回報改完：[報告與回應](<../../history/docs/Claude Codex Discussion/2026-11-17-one-repo-step-1-plan-review.md>)）
 
 遵守 repo 根目錄的 `AGENTS.md`。建議模型與推理等級：**Opus、高**。這一步改 pre-commit、pre-merge-commit 與 CI，也就是合併前的防線：合併前做 L2（[D-208](../decisions.md#d-208-三個外掛在同一個-repo-開發每個外掛有自己的資料夾) 第 5 點）。**不改 Cards 的產品程式（`src/`），不改會動到正式 vault 的工具**（安裝、更新、備份、還原、比較）。
 
-依據：D-208 第 1、2、3、4、5、9、10 點；細節與 Codex 的驗收建議見[討論稿](<../Claude Codex Discussion/2026-11-09-one-repo-three-plugins.md>)的〈Codex 回應：第二輪〉第 2、3 題與〈修正後的提案〉，以及[開工前查核](<../Claude Codex Discussion/2026-11-17-one-repo-step-1-plan-review.md>)（下面寫「查核第 n 題」）。相關：[D-006](../decisions.md#d-006-兩個獨立外掛)、[D-056](../decisions.md#d-056-保留和心智圖外掛對接的彈性)、[D-117](../decisions.md#d-117-技術債預防機械檢查全自動ai-審查只在關鍵點)（不跳過 pre-commit）、[D-141](../decisions.md#d-141-文件架構入口只放狀態同一類資訊只維護一份)、[D-143](../decisions.md#d-143-歸檔原則每類文件都有終點不設字數上限)、[D-195](../decisions.md#d-195-測試分兩類改不回來的做足其餘延後但不漏)。
+依據：D-208 第 1、2、3、4、5、9、10 點；細節與 Codex 的驗收建議見[討論稿](<../../history/docs/Claude Codex Discussion/2026-11-09-one-repo-three-plugins.md>)的〈Codex 回應：第二輪〉第 2、3 題與〈修正後的提案〉，以及[開工前查核](<../../history/docs/Claude Codex Discussion/2026-11-17-one-repo-step-1-plan-review.md>)（下面寫「查核第 n 題」）。相關：[D-006](../decisions.md#d-006-兩個獨立外掛)、[D-056](../decisions.md#d-056-保留和心智圖外掛對接的彈性)、[D-117](../decisions.md#d-117-技術債預防機械檢查全自動ai-審查只在關鍵點)（不跳過 pre-commit）、[D-141](../decisions.md#d-141-文件架構入口只放狀態同一類資訊只維護一份)、[D-143](../decisions.md#d-143-歸檔原則每類文件都有終點不設字數上限)、[D-195](../decisions.md#d-195-測試分兩類改不回來的做足其餘延後但不漏)。
 
 **不在這一步**：改名 `Essence`（第 7 點，另排停手時段）、轉錄稿格式搬到最上層（第 6 點，第一個需要的 Capture 任務做）、Cards 搬進 `plugins/cards/`（第 8 點，等穩定基線）、Capture 要不要回 v1（D-206，使用者另外決定）。
 
@@ -177,7 +177,7 @@ D-208 第 4 點：進度白板從各外掛的 roadmap 產生。外掛的 roadmap
 - 連結以各自的 roadmap 為準：現在的 `fixLinks` 用固定的 `DOCS_URL`、`ROADMAP_URL`，改成依來源檔算；同一個 `../tasks/x.md` 或 `#現在在哪裡` 在兩份 roadmap 要各自指回自己的位置。
 - 加 `--check`：只讀、只解析，不產生網頁；放進 `tools` 的 `check`（§1），外掛的 roadmap 寫壞時 commit 就擋，報檔案與行號，不會等到 Pages 才失敗、網頁停在上一版（查核第 4 題）。
 - 功能地圖的待補測數那句寫明「只算最上層的 backlog」（`tools/progress-board-data.ts` 的 `debtNote`）。
-- 測試用暫存資料夾裡自編的外掛 roadmap（含寫壞的一份）；手機寬度（375px）照 [roadmap-board 任務](roadmap-board.md)的驗收看一次。
+- 測試用暫存資料夾裡自編的外掛 roadmap（含寫壞的一份）；手機寬度（375px）照 [roadmap-board 任務](../../history/docs/tasks/roadmap-board.md)的驗收看一次。
 
 ## 9. 文件
 
@@ -223,7 +223,7 @@ D-208 第 4 點：進度白板從各外掛的 roadmap 產生。外掛的 roadmap
 10. §10 量到的數字與結論寫進 backlog。
 11. Windows 本機與 CI 的 Linux 都跑過第 1～4 項的測試（本機是 Git for Windows 的 sh）。
 12. `main` 的必過檢查查過，結果寫進〈結果〉（§4）。
-13. 合併前 L2：新開的 Codex session，審查請求照 code-quality 的 `review.md` 寫在 `tasks/one-repo-step-1-review.md`。第二輪起的再審照[試行](auto-codex-rereview-trial.md)由 Claude 用 `codex exec` 送，第一輪照舊由使用者轉交。
+13. 合併前 L2：新開的 Codex session，審查請求照 code-quality 的 `review.md` 寫在 `tasks/one-repo-step-1-review.md`。第二輪起的再審照[試行](../../history/docs/tasks/auto-codex-rereview-trial.md)由 Claude 用 `codex exec` 送，第一輪照舊由使用者轉交。
 14. 合併後：先更新主資料夾（共用的 `core.hooksPath` 常指到它，舊版的 hook 不會轉交，L2 R3）；主資料夾與每個 worktree 在 `tools/` 跑一次 `npm ci`，確認 `git config core.hooksPath` 是相對的 `.githooks`；Pages 的 Progress board 跑成功、兩個網址打得開；舊 `Essence-Capture` repo 的入口改好（§5）。
 
 ## 平台事實
@@ -299,9 +299,9 @@ D-208 第 4 點：進度白板從各外掛的 roadmap 產生。外掛的 roadmap
 - `check-skill-mirror --staged` 獨立一個 commit（`0d05273`），放在 §3 之前：§3 的 hook 要呼叫它。
 - `knip.jsonc` 的 `tools` 工作區把 `hooks.ts` 列成入口：hook 用 node 直接執行、沒有程式 import 它，沒列時 knip 報它是沒用到的檔（〈平台事實〉）。
 - 兩個 hook 先檢查 `core.hooksPath`：指到別的 checkout 的 `.githooks`（開 worktree 的工具會這樣改，〈平台事實〉）時，轉給這個工作樹自己的 hook；不轉的話，舊分支的 worktree 會跑新分支的 hook，反過來也一樣。`tests/hooks.test.ts` 有案例。
-- §10 改成預設時的做法（副本放系統暫存資料夾、LF、`.git` 檔、借 `node_modules` 的連結、Ctrl+C 與刪不掉時怎麼辦）逐條寫在[審查請求](one-repo-step-1-review.md)〈實作者自己選的做法〉第 7 點。
+- §10 改成預設時的做法（副本放系統暫存資料夾、LF、`.git` 檔、借 `node_modules` 的連結、Ctrl+C 與刪不掉時怎麼辦）逐條寫在[審查請求](../../history/docs/tasks/one-repo-step-1-review.md)〈實作者自己選的做法〉第 7 點。
 - capture、mindboard 的 job 不設 `setup-node` 的快取（沒有相依，沒有可以快取的）。安裝那一步原本在鎖檔沒有相依時跳過；L2 R5 指出讀鎖檔失敗、鎖檔和 `package.json` 不同步也會被當成沒有相依，改成直接 `npm ci`（`acf0afe`）。
-- L2 第一輪的修正裡自己選的做法，列在[審查請求〈第二輪〉](one-repo-step-1-review.md#第二輪)。
+- L2 第一輪的修正裡自己選的做法，列在[審查請求〈第二輪〉](../../history/docs/tasks/one-repo-step-1-review.md#第二輪)。
 
 **驗收**：
 
@@ -331,7 +331,7 @@ D-208 第 4 點：進度白板從各外掛的 roadmap 產生。外掛的 roadmap
     - 結論：可行、多花的時間不大，改成預設（`9a55771`）：pre-commit 的外掛檢查（Cards、Capture、Mindboard，完整與相關測試）都在副本跑。backlog 那一列刪掉。
 11. 第 1～4 項的測試：Windows 本機（Git for Windows 的 sh）在改到共用輸入的 commit 的 pre-commit 都跑過，另外也單獨跑過；Linux 在 CI 的 cards job 跑過。
 12. `main` 沒有必過檢查：`gh api repos/kuohappiness/Essence-Cards/branches/main/protection` 回 404「Branch not protected」，`rules/branches/main` 回 `[]`（2026-11-17）。之後要設時只設 gate（quality.md〈檢查指令〉）。
-13. L2：第一輪 Codex（2026-11-18，`b8396a6`）回報 R1～R6，都成立：R3 記成已知的限制，其餘修了（[報告與回應](<../Claude Codex Discussion/2026-11-18-one-repo-step-1-review.md>)）。第二輪 Codex（2026-11-18，`5503513`）核對 R1～R6 的修正都通過，新報 R7（延續 R1：取出時套用 `.gitattributes` 的轉換）；使用者選修並送第三輪，修了。第三輪 Codex（2026-11-18，`c3aa6eb`）確認 R7 已修，新報 R8（R7 修正引入：只差大小寫的路徑寫成同一個檔）；使用者選修並送第四輪，修了。第四輪 Codex（2026-11-18，`2255c56`）確認 R8 已修、沒有擋合併的發現，另報不擋合併的 R9（回歸測試用作業系統猜暫存資料夾分不分大小寫），只改測試、已修（[報告與回應](<../Claude Codex Discussion/2026-11-18-one-repo-step-1-review.md>)〈第四輪〉）。第二～四輪都由使用者轉交：上面第 13 項的「再審照試行由 Claude 用 codex exec 送」是在分支開工後才寫進 main（11898ab），合併 main 時才看到，這件沒用上。
+13. L2：第一輪 Codex（2026-11-18，`b8396a6`）回報 R1～R6，都成立：R3 記成已知的限制，其餘修了（[報告與回應](<../../history/docs/Claude Codex Discussion/2026-11-18-one-repo-step-1-review.md>)）。第二輪 Codex（2026-11-18，`5503513`）核對 R1～R6 的修正都通過，新報 R7（延續 R1：取出時套用 `.gitattributes` 的轉換）；使用者選修並送第三輪，修了。第三輪 Codex（2026-11-18，`c3aa6eb`）確認 R7 已修，新報 R8（R7 修正引入：只差大小寫的路徑寫成同一個檔）；使用者選修並送第四輪，修了。第四輪 Codex（2026-11-18，`2255c56`）確認 R8 已修、沒有擋合併的發現，另報不擋合併的 R9（回歸測試用作業系統猜暫存資料夾分不分大小寫），只改測試、已修（[報告與回應](<../../history/docs/Claude Codex Discussion/2026-11-18-one-repo-step-1-review.md>)〈第四輪〉）。第二～四輪都由使用者轉交：上面第 13 項的「再審照試行由 Claude 用 codex exec 送」是在分支開工後才寫進 main（11898ab），合併 main 時才看到，這件沒用上。
 14. 合併後（2026-11-18，`16cef58`）：
     - 主資料夾：未追蹤的 L2 報告（內容已在 `main`）搬到 repo 外，再 `git merge --ff-only`；在 `tools/` 跑 `npm ci`，`core.hooksPath` 是相對的 `.githooks`（共用的 `.git/config`）。這個 worktree 也跑了，同樣是相對的。
     - 其他三個 worktree（`ai-cards-materials-0a4b27`、`edit-markup-2ba4bd`、`progress-board-382fc5`，別的 session 的）還在沒有第一步的版本，沒有 `tools/package.json`，不裝也不改設定：它們的 `config.worktree` 把 `core.hooksPath` 設成主資料夾 `.githooks` 的絕對路徑，主資料夾的新 hook 轉給它們自己的舊 hook。併進 `main` 後要在 `tools/` 跑 `npm ci`（hook 缺 `tools/node_modules` 時會提示）。

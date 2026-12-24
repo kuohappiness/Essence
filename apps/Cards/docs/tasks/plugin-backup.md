@@ -1,10 +1,10 @@
 # 外掛內的備份與還原（給 Claude，本機執行）
 
-狀態：第 0 步格式查核一致（[查核請求](plugin-backup-format-review.md)）；第一部分程式與 Windows 實機完成（見〈結果：第一部分〉），Codex L2 通過（[審查請求](plugin-backup-1-review.md)，`d3d20b7`），2026-10-30 合併進 `main`（`7a12688`；分支先合 `main` 的 `bfe724a`，衝突只在測試）；第 3 步完成（2026-10-31）：和打字卡比對、錯誤紀錄一起升版 `0.2.0`（`74637e5`，tag `v0.2.0`），使用者同意後裝到正式使用的 vault，電腦上的外掛自己做出第一份備份（見〈結果：第 3 步〉）；更新命令的備份步驟保留，外掛的備份位置設成同一個資料夾（[D-162](../../../../docs/decisions.md#d-162-更新命令的安裝前備份保留和外掛的備份放同一個資料夾)）；第二部分（還原畫面）使用者 2026-10-29 選放到 v1 結案前（2026-11-10 已合併，[任務說明](plugin-restore.md)），這次只做第一部分；2026-11-10 使用者選上線前先做，獨立成 [plugin-restore.md](plugin-restore.md)
+狀態：第 0 步格式查核一致（[查核請求](../../../../history/apps/Cards/docs/tasks/plugin-backup-format-review.md)）；第一部分程式與 Windows 實機完成（見〈結果：第一部分〉），Codex L2 通過（[審查請求](plugin-backup-1-review.md)，`d3d20b7`），2026-10-30 合併進 `main`（`7a12688`；分支先合 `main` 的 `bfe724a`，衝突只在測試）；第 3 步完成（2026-10-31）：和打字卡比對、錯誤紀錄一起升版 `0.2.0`（`74637e5`，tag `v0.2.0`），使用者同意後裝到正式使用的 vault，電腦上的外掛自己做出第一份備份（見〈結果：第 3 步〉）；更新命令的備份步驟保留，外掛的備份位置設成同一個資料夾（[D-162](../../../../docs/decisions.md#d-162-更新命令的安裝前備份保留和外掛的備份放同一個資料夾)）；第二部分（還原畫面）使用者 2026-10-29 選放到 v1 結案前（2026-11-10 已合併，[任務說明](plugin-restore.md)），這次只做第一部分；2026-11-10 使用者選上線前先做，獨立成 [plugin-restore.md](plugin-restore.md)
 
 遵守 repo 根目錄的 `AGENTS.md`。建議模型與推理等級：**Opus、高**（[D-144](../../../../docs/decisions.md#d-144-決策交給-opus-xhighfable-只在解不了的時候)：設計已在 D-ID 與這份說明做完）。第一次用到 Node／Electron（[D-148](../../../../docs/decisions.md#d-148-電腦專用的主機接點)），又改 `src/state/` 的寫入閘門，屬於高風險範圍：第 0 步先請 Codex 查核格式（D-140 第 4 點），兩個部分各自在合併前請 Codex 做 L2（[quality.md](../../../../docs/agents/quality.md)）。
 
-依據：[D-150](../../../../docs/decisions.md#d-150-備份與還原) 第 1～8、10 點（使用者 2026-10-28 選每月自動一次，加上隨時手動備份）、D-148、[D-154](../../../../docs/decisions.md#d-154-雲端佔位檔讀不到時預防當下說清楚先實測)（失敗時寫清楚是哪一步、哪個檔）。沿用[更新防線](update-safeguards.md)做好的 `src/core/backup/` 與 [syntax §8](../syntax.md#8-備份檔) 的格式；兩邊做的備份互相讀得到。
+依據：[D-150](../../../../docs/decisions.md#d-150-備份與還原) 第 1～8、10 點（使用者 2026-10-28 選每月自動一次，加上隨時手動備份）、D-148、[D-154](../../../../docs/decisions.md#d-154-雲端佔位檔讀不到時預防當下說清楚先實測)（失敗時寫清楚是哪一步、哪個檔）。沿用[更新防線](../../../../history/apps/Cards/docs/tasks/update-safeguards.md)做好的 `src/core/backup/` 與 [syntax §8](../syntax.md#8-備份檔) 的格式；兩邊做的備份互相讀得到。
 
 ## 和「不做」比較（D-153）
 
@@ -40,7 +40,7 @@
 | D-150、D-148、D-154、[D-104](../../../../docs/decisions.md#d-104-設定頁)、[D-134](../../../../docs/decisions.md#d-134-學習目標-id-的補上時機與保護)、[D-149](../../../../docs/decisions.md#d-149-更新與相容版本紀錄讀取閘門與正式安裝) 第 7 點 | 規則本身；設定頁的版面；只屬於一台電腦的值放 localStorage |
 | syntax §8 | 備份的格式、讀備份的一方要檢查什麼 |
 | [backlog 技術債](../backlog.md#技術債)裡觸發點寫著「外掛內的備份」「D-150 的備份失敗接上存檔按鈕」「第一個用到 Node／Electron 的功能」的四列 | 這次要一起完成的條件（§1-8） |
-| [外掛架構討論稿](<../Claude Codex Discussion/2026-10-26-plugin-architecture.md>)環節 5 的結論 | `wireX(host)` 的接法，`main.ts` 只管生命週期與組合 |
+| [外掛架構討論稿](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-10-26-plugin-architecture.md>)環節 5 的結論 | `wireX(host)` 的接法，`main.ts` 只管生命週期與組合 |
 | `src/core/backup/`、`tools/backup.ts`、`tools/restore.ts`、`tools/vault-io.ts` 與它們的測試 | 要搬進核心共用的程序、還原計畫、位置的檢查 |
 | `src/core/files.ts`、`src/obsidian/files.ts`、`tools/node-files.ts`、`src/dev/files-contract.ts` | 要加的讀原始位元組與契約 |
 | `src/state/index.ts` 的 `writable`、`src/obsidian/save.ts` 的 `TIPS` 與受阻提示、`src/main.ts`、`src/obsidian/device.ts` | 寫入閘門、提示、接線、localStorage 的寫法 |
@@ -50,7 +50,7 @@
 ## 0. 格式
 
 - syntax §8 的 `by` 加外掛自己的三個值：`new-version`（這台電腦第一次跑這個建置版本、改寫之前）、`monthly`（距離上次成功備份超過 30 天）、`manual`（設定頁的「立即備份」）。還原前先備份現況照舊用 `restore`。`tool` 照表格寫的「外掛自己做的和 `build` 相同」。
-- 寫好後 commit 到 `main`，請使用者開一個新的 Codex session（推理等級：高）查：和 §8 其他欄位、讀備份的一方的規則有沒有矛盾；舊的還原工具與發布前比較讀到新的 `by` 會不會出事。回應寫在 [更新與相容討論稿](<../Claude Codex Discussion/2026-10-28-updates-and-compatibility.md>)最後（標題「Codex 格式查核：外掛內備份（日期）」），一致後才開第一部分。
+- 寫好後 commit 到 `main`，請使用者開一個新的 Codex session（推理等級：高）查：和 §8 其他欄位、讀備份的一方的規則有沒有矛盾；舊的還原工具與發布前比較讀到新的 `by` 會不會出事。回應寫在 [更新與相容討論稿](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-10-28-updates-and-compatibility.md>)最後（標題「Codex 格式查核：外掛內備份（日期）」），一致後才開第一部分。
 
 ## 1. 第一部分：外掛內的備份
 
@@ -112,7 +112,7 @@
 
 ### 1-7 保留與清理
 
-Codex 格式查核（[討論稿](<../Claude Codex Discussion/2026-10-28-updates-and-compatibility.md>)〈Codex 格式查核：外掛內備份〉BF1～BF3、BR1～BR3）之後的寫法：
+Codex 格式查核（[討論稿](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-10-28-updates-and-compatibility.md>)〈Codex 格式查核：外掛內備份〉BF1～BF3、BR1～BR3）之後的寫法：
 
 - 只在新備份成功（讀回檢查、用正式檔名提交）之後清理。
 - **候選**：照 syntax §8「自動清理只認完整的備份」，而且 `vault` 是這個 vault（syntax §8 `vault` 那一列：名稱與實際路徑；`config` 不同仍算同一個，同名不同路徑不算）。更新命令放在同一個資料夾的備份一起算；手動搬回來、符合這些條件的舊備份也一樣參與，清單分不出是不是手動搬的（D-150 第 6 點只承諾不動「不是這個格式、別的 vault、不在備份位置」的檔）。不是候選的一律不動。

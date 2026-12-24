@@ -1,6 +1,6 @@
 # 題型接點與點選填空（D-181、D-178、D-182、D-192，給 Claude，本機執行）
 
-狀態：§2 第一步已實作，Codex 查出的 F1 已修（`743601a`），第二輪複查通過（[請求](question-type-seam-step1-review.md)）；§3、§4、§5-4、§8、§10、§11 已依格式查核第四輪（R4-1～R4-5）改寫，Claude 已回應（[報告](<../Claude Codex Discussion/2026-11-05-question-type-seam-format-review.md>)）；使用者 2026-11-05 同意「離開筆記時自動加標記」與「讀寫同一版發布」（D-191 第 4、5 點）；使用者 2026-11-05 決定格式查核到第四輪為止，接著實作第二步，第四輪之後改的部分由合併前的 L2 查；分支 `claude/question-type-seam-927507`，基準 `283f4c6`，已合併 `main`（含考試範圍與 D-182～D-191 的文件）；§3～§10 已實作並合併 `main` 到分支 `claude/compare-pick-34bcaf`，Windows 實機通過（§10 的結果）；L2 第二輪通過（`2faf7e3`，[報告](<../Claude Codex Discussion/2026-11-05-question-type-seam-l2.md>)）；第 4 步完成，合併進 `main`（2026-11-06）；iPhone 還沒測
+狀態：§2 第一步已實作，Codex 查出的 F1 已修（`743601a`），第二輪複查通過（[請求](../../../../history/apps/Cards/docs/tasks/question-type-seam-step1-review.md)）；§3、§4、§5-4、§8、§10、§11 已依格式查核第四輪（R4-1～R4-5）改寫，Claude 已回應（[報告](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-05-question-type-seam-format-review.md>)）；使用者 2026-11-05 同意「離開筆記時自動加標記」與「讀寫同一版發布」（D-191 第 4、5 點）；使用者 2026-11-05 決定格式查核到第四輪為止，接著實作第二步，第四輪之後改的部分由合併前的 L2 查；分支 `claude/question-type-seam-927507`，基準 `283f4c6`，已合併 `main`（含考試範圍與 D-182～D-191 的文件）；§3～§10 已實作並合併 `main` 到分支 `claude/compare-pick-34bcaf`，Windows 實機通過（§10 的結果）；L2 第二輪通過（`2faf7e3`，[報告](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-05-question-type-seam-l2.md>)）；第 4 步完成，合併進 `main`（2026-11-06）；iPhone 還沒測
 
 遵守 repo 根目錄的 `AGENTS.md`。建議模型與推理等級：寫這份用 **Opus、xhigh**，實作用 **Opus、高**（[quality.md](../../../../docs/agents/quality.md)）。改解析、紀錄、排程、複習流程，跨模組，合併前要 L2。必讀 code-quality 的〈測試〉。
 
@@ -216,7 +216,7 @@ interface Target { …; group?: PickGroup }   // 選填：沒有就是一般目�
 - **`sameReview`**（`src/core/study/history.ts:19`）：現有的 `lt`、`r`、`v`、`typed`、`src` 之外多比 `with`（相等才算同一筆）和 `also` 的指紋，`also` 當集合比（排序後比，空陣列和沒有這個欄位相同）；`pick`、`retry` 不比。iCloud 衝突副本逐字相同；同一個 `t`、同一句、`also` 或 `with` 卻不同，是兩台裝置各做了一次，兩筆都留（R4-4：不比 `with` 時，留哪一筆看讀檔順序，重讀和增量追加的估秒會不同），和這個函式現有的原則相同，有效的集合與出題結果不看讀檔順序（`mergeHistory` 與 `appendLine` 測這兩項；同一刻的排列順序本來就不同，不比）。
 - **證據的範圍**：`lt`、`v` 只回查得到還在筆記裡的句子；句子改掉後，查不回當時的題幹與期待的字（`r`、`pick` 還在）。第一次提交前的手滑、再選錯選了哪個字，明說不留。
 - 一行寫不進去（那個目標被停掉，`state.answer` 回 null）：其他行照寫，每一行本來就獨立；全部寫不進去照現有的做法換下一張。
-- 合併時 `docs/syntax.md` 照[報告〈規格同步與驗收清單〉](<../Claude Codex Discussion/2026-11-05-question-type-seam-format-review.md>)改；批次欄位是 `with`，`pick`、`also`、`with` 以這一節為準（`pick` 的跳過是 `null`，不是報告當時的 `？`）。
+- 合併時 `docs/syntax.md` 照[報告〈規格同步與驗收清單〉](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-05-question-type-seam-format-review.md>)改；批次欄位是 `with`，`pick`、`also`、`with` 以這一節為準（`pick` 的跳過是 `null`，不是報告當時的 `？`）。
 
 ## §5 今天的佇列
 
@@ -246,7 +246,7 @@ interface Target { …; group?: PickGroup }   // 選填：沒有就是一般目�
 | 兩個都到期 | 4：各兩句 |
 | 一個新的、一個到期 | 3：新的一句，到期的兩句 |
 
-同一個字兩格時兩句都算出過（§4 的 `also`）。一張卡的兩句時間相同，所以要有平手的規則，否則三句的組每張都有第一句。兩格一張、跑 400 次的試算（[報告〈Claude 回應〉](<../Claude Codex Discussion/2026-11-05-question-type-seam-format-review.md>)）：
+同一個字兩格時兩句都算出過（§4 的 `also`）。一張卡的兩句時間相同，所以要有平手的規則，否則三句的組每張都有第一句。兩格一張、跑 400 次的試算（[報告〈Claude 回應〉](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-05-question-type-seam-format-review.md>)）：
 
 | 紀錄與平手 | 三句 | 四句 | 五句 |
 |---|---|---|---|
@@ -261,7 +261,7 @@ interface Target { …; group?: PickGroup }   // 選填：沒有就是一般目�
 ### 5-4 新卡整組進、秒數（格式查核只看第 2 點，已接住）
 
 1. **整組進**（`planToday`）：排好順序後，新的目標（`new`、`exam-new`）碰到同組的第一個時，同組其他新的目標緊接在它後面。
-2. **秒數**（D-120，`secondsBySubject`）：每一行的批次是 `with ?? t`；`with` 等於前一行的批次時，這一行不算一個間隔，`previous` 照常往後；其他的行照舊。所以只有翻面、打字的紀錄，秒數一定和現在相同；第一行還沒同步時，看得到的第一行代表這張卡；`with` 是壞值時照一般的行算，不用另外驗（R4-4：只看有沒有 `with` 時，第一行還沒同步會從 8 秒變 15 秒）。`rate` 與 `change` 逐行寫時，第一行寫進去之後，後面的行帶上它的 `t`；writer 不動，一行一個 `now`，中間卡住或時鐘往回撥都不影響判斷。前兩輪試過不加欄位（200 毫秒；都有 `pick`、差 1 毫秒加一次時鐘），R2-1、R3-4 都有反例，要改的地方（writer 多參數、`state` 多方法、`ReviewEntry` 多旗標）也比一個欄位多，所以改用 Codex 建議的批次識別（試算在[報告〈Claude 回應（第三輪）〉](<../Claude Codex Discussion/2026-11-05-question-type-seam-format-review.md>)）。
+2. **秒數**（D-120，`secondsBySubject`）：每一行的批次是 `with ?? t`；`with` 等於前一行的批次時，這一行不算一個間隔，`previous` 照常往後；其他的行照舊。所以只有翻面、打字的紀錄，秒數一定和現在相同；第一行還沒同步時，看得到的第一行代表這張卡；`with` 是壞值時照一般的行算，不用另外驗（R4-4：只看有沒有 `with` 時，第一行還沒同步會從 8 秒變 15 秒）。`rate` 與 `change` 逐行寫時，第一行寫進去之後，後面的行帶上它的 `t`；writer 不動，一行一個 `now`，中間卡住或時鐘往回撥都不影響判斷。前兩輪試過不加欄位（200 毫秒；都有 `pick`、差 1 毫秒加一次時鐘），R2-1、R3-4 都有反例，要改的地方（writer 多參數、`state` 多方法、`ReviewEntry` 多旗標）也比一個欄位多，所以改用 Codex 建議的批次識別（試算在[報告〈Claude 回應（第三輪）〉](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-05-question-type-seam-format-review.md>)）。
 3. **一張算一次**：同一組裡第一個放進今天的份的目標才占時間；後面同組的不再占，也不受「第一個放不下的和它後面的全部進 more」影響（它們和第一個同一張）。第一個放不下，同組全部進 `more`。放好之後，那張卡的秒數平均分給它的幾個目標（`QueueItem.seconds` 可以有小數），`remainingSeconds` 隨答對遞減，總和不變；入口已經無條件進位（`src/review/entry.ts:30`）。
 4. **完成**：照目標算，不改（規畫〈要改的地方〉）：`scopeCount`、`progress`、`todayLeft` 不動，「還剩 N 張」一次少好幾個。
 
@@ -338,7 +338,7 @@ ID 變成重複（D-157）：目前這張牽涉的任何一個目標衝突，整
 
 ### Windows 實機的結果（2026-11-05）
 
-建置 `0.4.0+59c4b96`（合併 `main` 之後），Obsidian 1.15.0。隔離環境，真的滑鼠與按鍵（第 28 點）。截圖（63 張：375 寬與桌面 1024 寬，深色淺色各一張，`md-cases` 一張）和腳本不進 repo，位置寫在 [L2 請求](question-type-seam-review.md#驗證方式)。
+建置 `0.4.0+59c4b96`（合併 `main` 之後），Obsidian 1.15.0。隔離環境，真的滑鼠與按鍵（第 28 點）。截圖（63 張：375 寬與桌面 1024 寬，深色淺色各一張，`md-cases` 一張）和腳本不進 repo，位置寫在 [L2 請求](../../../../history/apps/Cards/docs/tasks/question-type-seam-review.md#驗證方式)。
 
 | 項目 | 結果 |
 |---|---|
@@ -364,7 +364,7 @@ ID 變成重複（D-157）：目前這張牽涉的任何一個目標衝突，整
 
 沒跑的：iPhone 全部（上面那一條）；輸入法組字**中途**按 Enter（遠端偵錯送不出真的輸入法按鍵，這段程式沒改）。
 
-**L2 第一輪修正後的重驗（2026-11-06，建置 `0.4.0+4d6c518`）**：只重跑 R1、R2 碰到的部分，其他項目沒有重跑（`status.ts` 改用同一個入口，暫停、恢復只靠自動測試）。截圖和腳本的位置寫在 [L2 請求](question-type-seam-review.md#驗證方式)。
+**L2 第一輪修正後的重驗（2026-11-06，建置 `0.4.0+4d6c518`）**：只重跑 R1、R2 碰到的部分，其他項目沒有重跑（`status.ts` 改用同一個入口，暫停、恢復只靠自動測試）。截圖和腳本的位置寫在 [L2 請求](../../../../history/apps/Cards/docs/tasks/question-type-seam-review.md#驗證方式)。
 
 | 項目 | 結果 |
 |---|---|

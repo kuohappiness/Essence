@@ -38,11 +38,11 @@
 
 ## 已完成
 
-手動維護（[D-274](decisions.md#d-274-roadmap-手動維護文件檢查只查連結)）：工作合併或結案時，把狀態板那一列刪掉、在最上面加一列；不設列數上限。決定不列在這裡。2026-11-21 以前跨外掛的完成在 [Cards 的〈已完成〉](../apps/Cards/docs/roadmap.md#已完成)與[已完成（封存）](archive/roadmap-completed.md#已完成)。
+手動維護（[D-274](decisions.md#d-274-roadmap-手動維護文件檢查只查連結)）：工作合併或結案時，把狀態板那一列刪掉、在最上面加一列；不設列數上限。決定不列在這裡。2026-11-21 以前跨外掛的完成在 [Cards 的〈已完成〉](../apps/Cards/docs/roadmap.md#已完成)與[已完成（封存）](../history/docs/archive/roadmap-completed.md#已完成)。
 
 | 日期 | 工作 |
 |---|---|
 | 2026-11-29 | **補強 Essence 自己的防線（擋危險指令的 hook、金鑰掃描、私人字詞）**：三個 PR 的修法都合併了（第 1 個 PR #145；第 2、3 個合成 PR #147），backlog〈技術債〉那一列已刪；雲端環境「Essence」的私人字詞設定由使用者在設定裡加，沒加時雲端每次 commit 提醒一行（已合併，[入口](tasks/guard-hardening.md)） |
 | 2026-11-28 | **給其他專案的初始架構（新專案的模板：起步包與成長包）**：起步包、成長包與使用說明做好（四批，PR #103、#105、#109 與第 4 批）；驗收第 3、4 項在 iStock 初始化時做（已合併，[入口](tasks/project-starter-template.md)） |
-| 2026-11-22 | **`plugins/` 改名 `apps/`、首字大寫**：搬家、大小寫的防線與現行文件（D-218）；L2 兩輪，第二輪沒有擋合併的問題（已合併，[入口](tasks/rename-plugins-to-apps.md)） |
-| 2026-11-21 | **工作流程優化：點子到完成的路線**：狀態行、roadmap 同步、決策查詢、文件檢查與進度白板上線（D-214、D-215、D-217）；L2 五輪，第五輪通過（已合併，[入口](tasks/workflow-impl.md)） |
+| 2026-11-22 | **`plugins/` 改名 `apps/`、首字大寫**：搬家、大小寫的防線與現行文件（D-218）；L2 兩輪，第二輪沒有擋合併的問題（已合併，[入口](../history/docs/tasks/rename-plugins-to-apps.md)） |
+| 2026-11-21 | **工作流程優化：點子到完成的路線**：狀態行、roadmap 同步、決策查詢、文件檢查與進度白板上線（D-214、D-215、D-217）；L2 五輪，第五輪通過（已合併，[入口](../history/docs/tasks/workflow-impl.md)） |

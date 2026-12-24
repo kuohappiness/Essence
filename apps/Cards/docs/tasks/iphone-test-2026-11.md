@@ -2,7 +2,7 @@
 
 狀態：實機測試做完（2026-11-03）；iPhone 的 stack 改成全收（[D-173](../../../../docs/decisions.md#d-173-iphone-的-stack-沒有位置沒接住的錯誤一律收)），實機確認併入下一次 iPhone 測試；文中的 D-172 現在是 D-174（2026-11-04 改號，和 main 的 D-172 撞號）
 
-遵守 repo 根目錄的 `AGENTS.md`。把 [backlog「下一次 iPhone 實機測試」](../backlog.md#v1-需要做的任務)累積的項目集中成一次（[D-065](../../../../docs/decisions.md#d-065-試作場)）。照[里程碑報告 R9](<../Claude Codex Discussion/2026-10-27-milestone-1-review.md>)：每一步指定卡片、做完當場回報，感想不留到最後。
+遵守 repo 根目錄的 `AGENTS.md`。把 [backlog「下一次 iPhone 實機測試」](../backlog.md#v1-需要做的任務)累積的項目集中成一次（[D-065](../../../../docs/decisions.md#d-065-試作場)）。照[里程碑報告 R9](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-10-27-milestone-1-review.md>)：每一步指定卡片、做完當場回報，感想不留到最後。
 
 AI 測不了的原因：iPhone 上的 Obsidian 只能在手機上執行；觸控手勢、安全區域、螢幕鍵盤與智慧標點、系統語音、iOS 的「檔案」App 與 iCloud 同步都要實機。數字由開發命令寫成結果檔，經 iCloud 回到電腦由 Claude 讀，使用者不用抄。
 

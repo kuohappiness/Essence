@@ -62,7 +62,7 @@
 ## 待決（不擋開工）
 
 - OpenRouter 選單的樣子：做成打字的欄位加瀏覽器列出相符的（〈結果〉），實機時截圖給使用者看。
-- 推薦的模型要不要改（畫面推薦 GPT-5.6 Terra，英文製卡實測後維持 Sonnet 5.5 high，[優化三層製卡架構](<../../apps/Cards/docs/Claude Codex Discussion/2026-11-28-three-layer-optimize.md>) §5-6）：另一題，改 [AI 模型推薦](../ai-models.md)就好，不擋這份。
+- 推薦的模型要不要改（畫面推薦 GPT-5.6 Terra，英文製卡實測後維持 Sonnet 5.5 high，[優化三層製卡架構](<../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-28-three-layer-optimize.md>) §5-6）：另一題，改 [AI 模型推薦](../ai-models.md)就好，不擋這份。
 
 ## 結果
 

@@ -2,17 +2,17 @@
 
 狀態：等觸發點｜下一步：下一版發布時｜等誰：—
 
-原狀態行（2026-11-21 前）：✅ 已定案（2026-10-28，[D-149](../../../../docs/decisions.md#d-149-更新與相容版本紀錄讀取閘門與正式安裝)、[D-150](../../../../docs/decisions.md#d-150-備份與還原)、[D-151](../../../../docs/decisions.md#d-151-內建製卡規則改版內建跟著外掛改了就是自訂版)）；[更新防線](../tasks/update-safeguards.md)已完成（2026-10-29，`0.1.0`）；下一步是外掛內的備份與還原
+原狀態行（2026-11-21 前）：✅ 已定案（2026-10-28，[D-149](../../../../docs/decisions.md#d-149-更新與相容版本紀錄讀取閘門與正式安裝)、[D-150](../../../../docs/decisions.md#d-150-備份與還原)、[D-151](../../../../docs/decisions.md#d-151-內建製卡規則改版內建跟著外掛改了就是自訂版)）；[更新防線](../../../../history/apps/Cards/docs/tasks/update-safeguards.md)已完成（2026-10-29，`0.1.0`）；下一步是外掛內的備份與還原
 
 原狀態板（2026-11-21 前）：
 
 - 工作：更新與相容
 - 狀態：已定案（[D-149](../../../../docs/decisions.md#d-149-更新與相容版本紀錄讀取閘門與正式安裝)～[D-151](../../../../docs/decisions.md#d-151-內建製卡規則改版內建跟著外掛改了就是自訂版)）；更新防線完成；外掛內備份的第一部分（備份）隨 `0.2.0` 裝到正式使用的 vault，電腦上的外掛已自己做出第一份備份（2026-10-31，見已完成）
-- 下一步：正式使用的 vault 現在是 `0.6.0`（2026-11-20，見已完成，[清單](../tasks/release-0.6.0.md)），換版時外掛做了備份；還原畫面在 iPhone 看得到還原的結果（[A10](../tasks/release-0.4.0.md)）；外掛的備份位置已換成更新命令用的資料夾（[D-162](../../../../docs/decisions.md#d-162-更新命令的安裝前備份保留和外掛的備份放同一個資料夾)）
+- 下一步：正式使用的 vault 現在是 `0.6.0`（2026-11-20，見已完成，[清單](../../../../history/apps/Cards/docs/tasks/release-0.6.0.md)），換版時外掛做了備份；還原畫面在 iPhone 看得到還原的結果（[A10](../../../../history/apps/Cards/docs/tasks/release-0.4.0.md)）；外掛的備份位置已換成更新命令用的資料夾（[D-162](../../../../docs/decisions.md#d-162-更新命令的安裝前備份保留和外掛的備份放同一個資料夾)）
 - 等誰：下一版
 - 入口：[外掛內備份任務說明](../tasks/plugin-backup.md)、[還原任務說明](../tasks/plugin-restore.md)、[規畫](updates.md)
 
-[v1 任務入口](../backlog.md#v1-需要做的任務)｜[文件存放規則](../../../../docs/plans/README.md)｜[討論稿](<../Claude Codex Discussion/2026-10-28-updates-and-compatibility.md>)（Claude 與 Codex 三輪，含所有反例與理由）
+[v1 任務入口](../backlog.md#v1-需要做的任務)｜[文件存放規則](../../../../docs/plans/README.md)｜[討論稿](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-10-28-updates-and-compatibility.md>)（Claude 與 Codex 三輪，含所有反例與理由）
 
 使用者 2026-10-25 在專案討論串「規劃 Essence Cards 更新功能」開題，2026-10-26 確認範圍是三件事：
 
@@ -37,7 +37,7 @@
 
 ## 實作順序
 
-1. **更新防線**（[任務說明](../tasks/update-safeguards.md)）：✅ 2026-10-29 完成，第一個正式版 `0.1.0`（tag `v0.1.0`）已裝到正式使用的 vault。
+1. **更新防線**（[任務說明](../../../../history/apps/Cards/docs/tasks/update-safeguards.md)）：✅ 2026-10-29 完成，第一個正式版 `0.1.0`（tag `v0.1.0`）已裝到正式使用的 vault。
 2. **外掛內的備份與還原**（D-150 第 1～8 點，含 D-148 的主機接點）：[任務說明](../tasks/plugin-backup.md)分備份與還原畫面兩部分。第一部分（備份）✅ 2026-10-30 合併進 `main`（`7a12688`），下一步升版號、裝到正式使用的 vault（裝之前問使用者）；第二部分（還原畫面）2026-11-10 合併進 `main`（[任務說明](../tasks/plugin-restore.md)），還沒升版；更新命令的備份要不要拿掉（它也是發布前比較的凍結輸入），在外掛內備份裝到正式 vault 之後問使用者。
 3. 設定頁開工時：D-149 第 7 點的設定保存規則。
 4. AI 製卡模組開工時：D-151 的規則分層與自訂版。
@@ -46,9 +46,9 @@
 
 ## 上架 Obsidian 官方目錄（D-220）
 
-觸發點：第一個外部家庭要裝時。在那之前不上架；官方審查的程式檢查先放進 Cards 的 `npm run check`（[任務說明](../tasks/obsidian-review-check.md)）。到時候要做的事，開工前寫成任務說明，其中 D-149 怎麼套到別人家那一項先和 Codex 討論：
+觸發點：第一個外部家庭要裝時。在那之前不上架；官方審查的程式檢查先放進 Cards 的 `npm run check`（[任務說明](../../../../history/apps/Cards/docs/tasks/obsidian-review-check.md)）。到時候要做的事，開工前寫成任務說明，其中 D-149 怎麼套到別人家那一項先和 Codex 討論：
 
-- **公開 repo 與發布**：照 [D-208](../../../../docs/decisions.md#d-208-三個外掛在同一個-repo-開發每個外掛有自己的資料夾) 第 10 點建 Cards 的公開 repo，匯出、Release 的順序與防呆照[三個外掛的討論稿〈對外發布〉](<../../../../docs/Claude Codex Discussion/2026-11-09-one-repo-three-plugins.md#對外發布>)與同一份 Codex 第一輪第 5 點。目錄讀預設分支根目錄的 `manifest.json`，Release 的 tag 等於版號，附 `main.js`、`manifest.json`、`styles.css`；根目錄要有 `README.md` 與 `LICENSE`。
+- **公開 repo 與發布**：照 [D-208](../../../../docs/decisions.md#d-208-三個外掛在同一個-repo-開發每個外掛有自己的資料夾) 第 10 點建 Cards 的公開 repo，匯出、Release 的順序與防呆照[三個外掛的討論稿〈對外發布〉](<../../../../history/docs/Claude Codex Discussion/2026-11-09-one-repo-three-plugins.md#對外發布>)與同一份 Codex 第一輪第 5 點。目錄讀預設分支根目錄的 `manifest.json`，Release 的 tag 等於版號，附 `main.js`、`manifest.json`、`styles.css`；根目錄要有 `README.md` 與 `LICENSE`。
 - **授權**：選開源授權（D-126 第 5 點「發布前再選」）。
 - **介紹**：中文的 README 與目錄上的介紹；寫明會用到網路（AI 製卡）與 vault 外的備份資料夾（照當時官方的規定寫）。
 - **審查會算錯誤的項目**：改寫基準裡讀格式的正規表示式（`regex-lookbehind`，改寫要有測試與發布前比較）；開發版專用的 `dev-*.ts` 不放進公開 repo，或改到過得了檢查；檢查的 ESLint 外掛升到最新版再跑一次。
@@ -59,4 +59,4 @@
 
 ## 更新前的備份
 
-已定案，見 [D-150](../../../../docs/decisions.md#d-150-備份與還原)：外掛在電腦上自己備份到本機（新版改寫前、每月一次、隨時手動），使用者不用 Git、不用命令列；失敗時學生照常複習、Cards 先不改寫卡組；還原逐檔看差異，紀錄只補不刪。過渡期間由更新命令在安裝前代做（[更新防線](../tasks/update-safeguards.md)）。這一節保留給舊連結。
+已定案，見 [D-150](../../../../docs/decisions.md#d-150-備份與還原)：外掛在電腦上自己備份到本機（新版改寫前、每月一次、隨時手動），使用者不用 Git、不用命令列；失敗時學生照常複習、Cards 先不改寫卡組；還原逐檔看差異，紀錄只補不刪。過渡期間由更新命令在安裝前代做（[更新防線](../../../../history/apps/Cards/docs/tasks/update-safeguards.md)）。這一節保留給舊連結。

@@ -8,7 +8,7 @@
 
 → [製卡規則與學習閉環優化計畫](card-rules-and-learning-optimization.md)（2026-12-23）
 
-→ [以「為什麼」為單位的製卡方向](<../../apps/Cards/docs/Claude Codex Discussion/2026-12-23-why-unit-direction.md>)（2026-12-23）
+→ [以「為什麼」為單位的製卡方向](<../../history/apps/Cards/docs/Claude Codex Discussion/2026-12-23-why-unit-direction.md>)（2026-12-23）
 
 ✅ 是使用者明確同意的方向，其他都是 💡 Claude 提案；都還沒寫成 D-ID。學習效果是待驗證的目標。卡組規模與模擬的數字可以公開，孩子的作答數字留在私人文件，不寫在這裡。
 
@@ -297,8 +297,8 @@ Gemini 那一份的紅線五條照守，「不拆段、不做編譯器」的結�
 
 ## 附錄：數字與研究的來源
 
-- 131 個目標、212 題、279 個目標、詳解 3 個：2026-12-22 數國二英文 U5、U6 的卡組（三層規則之前做的）。U3 的 104～106 與 113：[學習目標過多的規則來源](<../../apps/Cards/docs/Claude Codex Discussion/2026-11-30-target-count-sources.md>) §6。
-- 輸出 11～14 萬 token、推理約八成：[優化三層](<../../apps/Cards/docs/Claude Codex Discussion/2026-11-28-three-layer-optimize.md>) §5-6 與 2026-12-22 重數；Phase 0A 見[討論稿](<../../apps/Cards/docs/Claude Codex Discussion/2026-12-22-gemini-architecture-phase0a.md>) §4。
+- 131 個目標、212 題、279 個目標、詳解 3 個：2026-12-22 數國二英文 U5、U6 的卡組（三層規則之前做的）。U3 的 104～106 與 113：[學習目標過多的規則來源](<../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-30-target-count-sources.md>) §6。
+- 輸出 11～14 萬 token、推理約八成：[優化三層](<../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-28-three-layer-optimize.md>) §5-6 與 2026-12-22 重數；Phase 0A 見[討論稿](<../../history/apps/Cards/docs/Claude Codex Discussion/2026-12-22-gemini-architecture-phase0a.md>) §4。
 - 「不壓數量」：[製作模組](../../apps/Cards/docs/card-rules/next/make.md)〈範圍與份量〉；「不比現行多 20% 以上」：[驗證卡片評估機制](<../../apps/Cards/docs/Claude Codex Discussion/2026-11-27-validate-evaluation.md>) §8-6 第 ④ 項。
 - 每天的分鐘數：沿用 `experiments/load-sim/sim.mjs` 的公式、課表與作答假設，兩學期、20 次平均，不設時間上限；「比較忙的日子」是第 90 百分位，範圍是上下學期。英文一學期 6 課，每課一次給完，字卡 48 個、兩個方向；想通的一題 15 秒、英翻中 8 秒、中翻英 15 秒、自然 18 秒、社會 14 秒；快的孩子乘 0.75，慢的乘 1.4。「現在 U5 的份量」是英翻中 50、中翻英 45、其他 36，自然 12、社會 15。拼字開始後讓英翻中退場時，普通孩子的標準檔從平均 10～13 分變成 9～11 分，忙的日子差不到一分鐘。
 - 先猜再看答案（pretesting）：[Educational Psychology Review 2023 回顧](https://link.springer.com/article/10.1007/s10648-023-09814-5)；立即看到答案的效果比較好。
