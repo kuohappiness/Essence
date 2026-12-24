@@ -11,6 +11,7 @@ import { freeze } from './freeze.ts';
 import { generate } from './generate.ts';
 import { init } from './init.ts';
 import { judge } from './judge.ts';
+import { lesson } from './lesson.ts';
 import { lessons, markUsed, reserve } from './lessons.ts';
 import { paste } from './paste.ts';
 import { probe } from './probe.ts';
@@ -28,6 +29,7 @@ const COMMANDS: Record<string, () => Promise<void>> = {
   check,
   counter,
   deepen,
+  lesson,
   blind,
   judge,
   disputes,

@@ -39,7 +39,7 @@
 | 🟢 | 通用規則（R3 五步） | 換成三層之前的舊規則，留給加深用 |
 |  | 三層製卡規則：核心＋題型＋科目 | [english-three-layer-plugin](../apps/Cards/docs/tasks/english-three-layer-plugin.md)、[chinese-science-three-layer-plugin](../apps/Cards/docs/tasks/chinese-science-three-layer-plugin.md)、[rule-restructure-plugin](../apps/Cards/docs/tasks/rule-restructure-plugin.md) |
 |  | 筆記新格式（格式 2）：一項一個知識點 | [format-2-spec](../apps/Cards/docs/tasks/format-2-spec.md)、[format-2-reader](../apps/Cards/docs/tasks/format-2-reader.md) |
-|  | 英文規則瘦身、新規則的製卡 | [english-rules-slim](../history/apps/Cards/docs/tasks/english-rules-slim.md)、[english-cards-v2](../apps/Cards/docs/tasks/english-cards-v2.md) |
+|  | 英文規則瘦身、新規則的製卡 | [english-rules-slim](../history/apps/Cards/docs/tasks/english-rules-slim.md)、[english-cards-v2](../apps/Cards/docs/tasks/english-cards-v2.md)、[english-compare](../apps/Cards/docs/tasks/english-compare.md) |
 | 🟡 | 不限學業的知識領域 | 規則寫好了，等 AI 製卡模組 |
 
 ### 科目預設
