@@ -232,6 +232,8 @@ void test('退回：現有資料需要比那一版新的版本時拒絕，列出
   const cases: [Record<string, string>, RegExp][] = [
     [{ 'Essence Cards/新.md': '---\n需要版本: 0.2.0\n---\n' + goal }, /Essence Cards\/新\.md：需要版本 0\.2\.0/],
     [{ 'Essence Cards/壞.md': '---\n科目: [\n需要版本: 0.0.1\n---\n' + goal }, /Essence Cards\/壞\.md：需要版本的寫法讀不懂/],
+    [{ 'Essence Cards/格式2.md': '---\n格式: 2\n---\n' + goal }, /Essence Cards\/格式2\.md：格式 2 需要版本 0\.8\.0/],
+    [{ 'Essence Cards/格式新.md': '---\n格式: 新\n---\n' + goal }, /Essence Cards\/格式新\.md：格式的寫法讀不懂/],
     [{ [log]: JSON.stringify({ t: '2026-10-28T10:00:00.000+08:00', need: '0.2.0', lt: 'aaaaaa', r: 'good', v: '12345678' }) + '\n' }, /複習紀錄：1 個學習目標的紀錄需要比 0\.1\.0 新的版本（aaaaaa）/],
     [{ [log]: JSON.stringify({ t: '2026-10-28T10:00:00.000+08:00', need: 'v0.1.0', set: 'cap', val: 20 }) + '\n' }, /複習紀錄：有讀不懂的行，辨認不出影響哪些學習目標/],
   ];

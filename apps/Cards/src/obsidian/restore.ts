@@ -2,10 +2,11 @@ import { MarkdownView } from 'obsidian';
 import type { App, TFile, ViewState, WorkspaceLeaf } from 'obsidian';
 import { applyRestore, filesReader, hashBytes, openBackup, planRestore, PLUGIN_DATA, readCurrent, sameSettingsNow, settingsNow, textDiff } from '../core/backup/index.ts';
 import type { BackupReader, OpenedBackup, PlannedFile, RestorePlan, RestoreResult, StoredBackup } from '../core/backup/index.ts';
+import { needsNewer } from '../core/deck/index.ts';
 import type { Deck } from '../core/deck/index.ts';
 import { SETTINGS_FILE, restoreBase, savedDiff } from '../core/settings/index.ts';
 import type { SettingsStore } from '../core/settings/index.ts';
-import { canRead, releaseOf } from '../core/version/index.ts';
+import { releaseOf } from '../core/version/index.ts';
 import type { Files } from '../core/files.ts';
 import type { State } from '../state/index.ts';
 import type { BackupWiring } from './backup.ts';
@@ -92,7 +93,6 @@ export function createRestore(host: RestoreHost): RestoreFlow {
   const config = app.vault.configDir;
   const dataTarget = config + '/' + PLUGIN_DATA;
   const version = releaseOf(host.build);
-  const needsUpdate = (deck: Deck): boolean => deck.props.need !== null && !canRead(deck.props.need, version);
   const readData = async (): Promise<Uint8Array | null> => await app.vault.adapter.exists(dataTarget) ? new Uint8Array(await app.vault.adapter.readBinary(dataTarget)) : null;
   const reader = timedReader(filesReader(files, config, readData));
   const folder = (): string => backup.custom() ?? desktop.defaultFolder;
@@ -122,7 +122,7 @@ export function createRestore(host: RestoreHost): RestoreFlow {
     return {
       config,
       sameFile: desktop.host.key,
-      needsUpdate,
+      needsUpdate: (deck: Deck): boolean => needsNewer(deck.props, version),
       refuse({ target }: { target: string }): string | null {
         if (target.split('/').some(part => part.startsWith('.'))) return '檔名以點開頭，外掛讀不到現在的內容';
         if (links.has(target)) return links.get(target)!;

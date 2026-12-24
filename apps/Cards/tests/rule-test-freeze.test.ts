@@ -112,6 +112,9 @@ void test('快照：照外掛的篩選；需要新版的卡組與它的 ID、重
   assert.deepEqual(snap.pool[0], { id: 'aaaaa2', name: 'borrow 英翻中', source: '國一下 L5', path: 'Essence Cards/a.md', questions: ['borrow :: v. 借入', 'lend :: v. 借出'] });
   assert.deepEqual(snap.skipped, { duplicateIds: ['ddddd2'], newerDecks: ['Essence Cards/c.md'] });
   assert.equal(snapshotOf(decks, '社會', '五上', '0.6.0').words, null);
+  // 這一版還不讀的格式 2 也一樣（tasks/format-2-reader.md §4 第 6 點）。
+  const format2 = deck('Essence Cards/c.md', '科目: 英文\n格式: 2', '- 新的 ^nnnnn2\n    - 拼字：new\n');
+  assert.deepEqual(snapshotOf(decks.map(each => each.path === format2.path ? format2 : each), '英文', '國二上', '0.6.0'), snap);
 });
 
 void test('第一輪的快照檔照讀：first 是 null 的不送第一題，英文的單字取 learnedWords', () => {

@@ -12,6 +12,12 @@ export const PICK_NEEDS = '0.4.0';
  */
 export const OUTSIDE_NEEDS = '0.6.0';
 
+/**
+ * 第一個讀得懂卡組筆記格式 2 的正式版號（syntax §12-1、D-275）：`格式: 2` 的卡組當成需要這一版，比它舊的整篇擋住。
+ * 規則同 PICK_NEEDS。發布讀法的那一版之前，正式版號都要比它小（tasks/format-2-reader.md §2）。
+ */
+export const FORMAT2_NEEDS = '0.8.0';
+
 /** 兩個正式版號裡較新的一個（兩個都要是正式版號）。 */
 export const laterRelease = (a: string, b: string): string => compareRelease(a, b) >= 0 ? a : b;
 

@@ -2,9 +2,8 @@
 // 啟用或暫停、讀得懂、有 ID；需要新版的卡組不送，它們的 ID（候選也算）與重複的 ID 在別的卡組也不送（state/index.ts 的 aiExisting、aiWords）。
 // 只讀 vault，不寫。存兩份：送給 AI 的清單（existingTargets、英文另有 learnedWords），和給評審的完整題池。
 import { existingTargets, learnedWords, type ExistingTarget } from '../../src/core/ai/index.ts';
-import { codeKey, listDeckPaths, parseDeck, termKey, type Deck, type Prompt } from '../../src/core/deck/index.ts';
+import { codeKey, listDeckPaths, needsNewer, occupiedIds, parseDeck, termKey, type Deck, type Prompt } from '../../src/core/deck/index.ts';
 import { findDuplicateIds } from '../../src/core/study/index.ts';
-import { canRead } from '../../src/core/version/index.ts';
 import { createNodeFiles } from '../node-files.ts';
 
 interface PoolTarget { id: string; name: string; source: string; path: string; questions: string[] }
@@ -33,9 +32,9 @@ function questionLine(prompt: Prompt): string {
 /** 讀得懂的卡組與不送的 ID（需要新版的卡組的 ID、重複的 ID），外掛 aiExisting、aiWords 的篩法。 */
 function readableOf<T extends { path: string; deck: Deck }>(decks: readonly T[], version: string): { readable: T[]; newer: T[]; duplicateIds: string[]; skip: Set<string> } {
   const sorted = [...decks].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
-  const newer = sorted.filter(entry => entry.deck.props.need !== null && !canRead(entry.deck.props.need, version));
+  const newer = sorted.filter(entry => needsNewer(entry.deck.props, version));
   const readable = sorted.filter(entry => !newer.includes(entry));
-  const gated = newer.flatMap(entry => entry.deck.targets.flatMap(t => [...t.id ? [t.id] : [], ...t.idCandidates ?? []]));
+  const gated = newer.flatMap(entry => occupiedIds(entry.deck));
   const duplicateIds = findDuplicateIds(readable).map(each => each.id);
   return { readable, newer, duplicateIds, skip: new Set([...duplicateIds, ...gated]) };
 }

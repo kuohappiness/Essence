@@ -2,6 +2,9 @@ import type { SourcePart } from './sources.ts';
 
 export interface Deck {
   props: DeckProps;
+  /** 照行號排。補 ID、保護、重複、備份看它；排程看 targets。 */
+  points: Point[];
+  /** 每個 point 的 faces 照順序接起來。 */
   targets: Target[];
   problems: Problem[];
 }
@@ -23,11 +26,35 @@ export interface DeckProps {
    * 值不是字串，或屬性區讀不出來而原文含「需要版本」時是 false（有標記但壞掉，等於讀不懂）。
    */
   need: string | false | null;
+  /**
+   * 屬性「格式」（syntax.md §12-1）：沒寫是 1（舊格式）；有寫但讀不懂，或屬性區讀不出來而原文含「格式」時是 false。
+   * 1 以外的讀不讀，由 needsNewer（need.ts）判斷。
+   */
+  format: 1 | 2 | false;
   /** 屬性寫法有問題（`單元: 3`、沒加引號的 `材料: [[…]]`，§9-2）：目錄與存檔的提示共用，不默默變成沒有。 */
   issues: PropertyIssue[];
 }
 /** line 從 0 算（檔案的第幾行）。 */
 export interface PropertyIssue { line: number; message: string }
+/**
+ * 一個知識點：清單最上層的一項，一個 ID（tasks/format-2-reader.md §3）。舊格式的一個目標就是一個知識點。
+ * 讀不懂格式的一篇，行尾有 ID 的每一行各一個，只用來占用那個 ID。
+ */
+export interface Point {
+  id: string | null;
+  /** 同 Target.idCandidates。 */
+  idCandidates?: string[];
+  line: number;
+  name: string;
+  implicit: boolean;
+  fields: Fields;
+  /** 這一筆沒有寫法的錯誤。 */
+  ok: boolean;
+  /** 底下每一題的指紋，照筆記的順序：改動前後認出是同一筆。 */
+  prints: readonly string[];
+  /** 展開的進度，一份一個目標；沒有題目、只占用 ID 的是空的。 */
+  faces: readonly Target[];
+}
 export interface Target {
   id: string | null;
   name: string;

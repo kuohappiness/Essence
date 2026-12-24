@@ -3,11 +3,12 @@ import { parseDeck } from './parse.ts';
 
 /**
  * 把第 line 行那個學習目標的 ID 設成 id：拿掉那一行上其他的 ID 寫法（行尾的區塊 ID 與行中的程式格式 ID），放在行尾；
- * id 是 null 時只拿掉。那一行不是明確的學習目標（題目、implicit、一般筆記）時回傳 null（W5 §8-3）。
+ * id 是 null 時只拿掉。那一行不是明確的學習目標（題目、implicit、一般筆記），或這一篇的格式讀不懂時回傳 null（W5 §8-3）。
  */
 export function setTargetId(text: string, line: number, id: string | null): string | null {
   if (id !== null && !/^[A-Za-z0-9-]+$/.test(id)) throw Error('學習目標 ID 只能有英數字與 -：' + id);
-  if (!parseDeck(text).targets.some(target => target.line === line && !target.implicit)) return null;
+  const deck = parseDeck(text);
+  if (deck.props.format !== 1 || !deck.points.some(point => point.line === line && !point.implicit)) return null;
   const lines = linesOf(text);
   const raw = lines[line].raw;
   const found = nameIds(raw);

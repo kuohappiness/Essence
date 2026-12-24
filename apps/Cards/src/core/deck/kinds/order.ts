@@ -146,6 +146,8 @@ export const ALT_LIKE = /^[*_=~\s]*另一種排法[*_=~\s]*[：:]/u;
  * 行內程式碼、公式、`%%` 註解裡的是字面的內容，不算。寫在一行中間的不找（L2 第三輪 F7）：分不清是不是連結標題、HTML 屬性這類看不到的地方。
  */
 export function altMentions(text: string): number[] {
+  // 每一項都會問；沒有這幾個字的不用切（大部分都沒有）。
+  if (!text.includes('另一種排法')) return [];
   const masked = maskInline(text).replace(/%%[^]*?%%/g, part => part.replace(/[^\n]/g, '\0'));
   const lines = masked.split('').map((char, i) => text[i] === '\n' ? '\n' : char).join('').split('\n');
   return lines.flatMap((line, at) => ALT_LIKE.test(line) ? [at] : []);

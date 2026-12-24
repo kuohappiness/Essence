@@ -3,11 +3,11 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { readSourceParts, splitOutsideLinks, splitUnit, tracedSplit } from './sources.ts';
 import type { TracedPiece } from './sources.ts';
-import { expandTabs, linesOf, listTree, nameIds, questionSyntax, removeMiddle, stripId } from './markdown.ts';
+import { expandTabs, linesOf, listTree, nameIds, questionSyntax, removeMiddle, stripId, TRAILING_ID } from './markdown.ts';
 import type { Item, Line } from './markdown.ts';
 import { ALT_LIKE, altMentions, bareOptionProblems, comparedWith, markLowerHeads, hasOptionSeparator, optionsTaken, leadWordOf, pairWordOf, readKind, readTyping, typedAnswer } from './question-types.ts';
 import type { OptionLine } from './question-types.ts';
-import type { Deck, DeckProps, FieldColon, FieldName, Fields, Problem, ProblemCode, Prompt, SourceFieldLayout, Span, Target, TargetLayout } from './types.ts';
+import type { Deck, DeckProps, FieldColon, FieldName, Fields, Point, Problem, ProblemCode, Prompt, SourceFieldLayout, Span, Target, TargetLayout } from './types.ts';
 
 /** 資料欄位那一項的開頭（syntax §2-4）：名稱加全形或半形冒號，冒號前可以有空白。 */
 export const fieldStart = /^(出處|類型|重要性|狀態|備註|錯題補強)\s*[：:]/;
@@ -21,7 +21,8 @@ const OPTIONS_LIKE = /^\s*(?:\*\*)?\s*選項\s*(?:\*\*)?\s*[：:]/;
 const ROOT_OPTIONS = '選項行要自己一行，寫在學習目標底下、和題目同一層；寫在這裡照原本的讀法，不算選項';
 /** 同一行接別的欄位的分隔：`｜`，或半形的 `|` 後面接欄位名稱加冒號（D-170 第 12 點）；給 tracedSplit 用，連結裡的不算。 */
 export const FIELD_SEPARATOR = /｜|\|(?=\s*(?:出處|類型|重要性|狀態|備註|錯題補強)\s*[：:])/;
-const defaultProps = (): DeckProps => ({ term: null, subject: null, unit: null, materials: [], status: 'active', statusRead: 'missing', categories: [], isTranscript: false, need: null, issues: [] });
+const defaultProps = (): DeckProps => ({ term: null, subject: null, unit: null, materials: [], status: 'active', statusRead: 'missing', categories: [], isTranscript: false, need: null, format: 1, issues: [] });
+const defaultFields = (): Fields => ({ sources: [], type: null, importance: 'medium', paused: false, remarks: [], mistakes: [] });
 const string = (value: unknown): string | null => typeof value === 'string' ? value : null;
 const strings = (value: unknown): string[] => typeof value === 'string' ? [value] : Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
 
@@ -42,10 +43,15 @@ function unescapeYaml(text: string): string {
     });
 }
 /**
- * 屬性區讀不出來時（YAML 寫壞、最上層不是對照表、沒有結束）：原文或解開跳脫之後含「需要版本」，就算有標記但讀不懂
- * （syntax.md §2-1、Codex 格式查核 F1）。縮排、引號、跳脫的鍵名、冒號前的空白都擋得到；寫在值或註解裡也算，寧可多擋。
+ * 屬性區讀不出來時（YAML 寫壞、最上層不是對照表、沒有結束）：原文或解開跳脫之後含「需要版本」「格式」，就算有寫但讀不懂
+ * （syntax.md §2-1、§12-1，Codex 格式查核 F1）。縮排、引號、跳脫的鍵名、冒號前的空白都擋得到；寫在值或註解裡也算，寧可多擋。
  */
-const mentionsNeed = (raw: string): boolean => raw.includes('需要版本') || unescapeYaml(raw).includes('需要版本');
+function markedIn(raw: string): Pick<DeckProps, 'need' | 'format'> {
+  const mentions = (key: string): boolean => raw.includes(key) || unescapeYaml(raw).includes(key);
+  return { need: mentions('需要版本') ? false : null, format: mentions('格式') ? false : 1 };
+}
+/** 屬性「格式」的值（syntax.md §12-1）：數字 2，或去掉頭尾空白後是半形、全形 2 的文字。 */
+const readFormat = (value: unknown): 2 | false => value === 2 || (typeof value === 'string' && /^[2２]$/.test(value.trim())) ? 2 : false;
 
 /**
  * 屬性區在哪幾行，讀、標記、狀態都看這裡（L2 的 R1：判斷不同時，寫的一方會在屬性區上面再建一個）：
@@ -69,7 +75,7 @@ export function readProperties(lines: Line[]): { props: DeckProps; start: number
     hint(0, '屬性區塊沒有結束，Obsidian 把它當成一般文字；先使用預設值');
     props.statusRead = 'invalid';
     // 沒有結束就看到檔尾（syntax.md §2-1）。
-    if (mentionsNeed(lines.slice(1).map(line => line.raw).join('\n'))) props.need = false;
+    Object.assign(props, markedIn(lines.slice(1).map(line => line.raw).join('\n')));
     return { props, start: 0, problems };
   }
   const start = bounds.close + 1;
@@ -102,6 +108,10 @@ export function readProperties(lines: Line[]): { props: DeckProps; start: number
     props.categories = strings(values['分類']);
     props.isTranscript = Object.hasOwn(values, '來源類型');
     if (Object.hasOwn(values, '需要版本')) props.need = string(values['需要版本']) ?? false;
+    if (Object.hasOwn(values, '格式')) {
+      props.format = readFormat(values['格式']);
+      if (props.format === false) hint(lineOf('格式'), '屬性「格式」的值認不得：這一篇先不出題、不改它，請改成 2，或更新外掛');
+    }
     if (Object.hasOwn(values, '狀態')) {
       const status = values['狀態'];
       props.statusRead = status === '草稿' || status === '暫停' || status === '啟用' ? 'valid' : 'invalid';
@@ -111,18 +121,19 @@ export function readProperties(lines: Line[]): { props: DeckProps; start: number
     }
   } catch {
     hint(0, '屬性區塊寫法有問題，先使用預設值');
-    return { props: { ...defaultProps(), statusRead: 'invalid', need: mentionsNeed(raw) ? false : null }, start, problems };
+    return { props: { ...defaultProps(), statusRead: 'invalid', ...markedIn(raw) }, start, problems };
   }
   return { props, start, problems };
 }
 
+const encoder = new TextEncoder();
 function fingerprint(question: string, answer: string): string {
   const normalize = (text: string): string => text.split('\n')
     .map(line => line.replace(/^\s*(?:[-*+]|\d+[.)])\s+/, '').trim())
     .join('\n').replace(/\s+/g, ' ').trim();
   // 正反面各自整理，分隔的換行保留（任務的三個 SHA-256 驗算值）。
   const normalized = normalize(question) + '\n' + normalize(answer);
-  return bytesToHex(sha256(new TextEncoder().encode(normalized))).slice(0, 8);
+  return bytesToHex(sha256(encoder.encode(normalized)).subarray(0, 4));
 }
 
 /** node.text 的 [from, to) 在原文的位置（§3-2）；跨了兩行或是空的是 null。 */
@@ -152,8 +163,9 @@ export function parseDeck(text: string, options?: { layout?: boolean; subject?: 
   const { props, start, problems } = readProperties(lines);
   const targets: Target[] = [];
   const layouts = options?.layout ? new Map<number, TargetLayout>() : null;
-  const result = (): Deck & { layout?: Map<number, TargetLayout> } => layouts ? { props, targets, problems, layout: layouts } : { props, targets, problems };
-  if (props.isTranscript) return result();
+  const result = (points: Point[]): Deck & { layout?: Map<number, TargetLayout> } => ({ props, points, targets, problems, ...(layouts ? { layout: layouts } : {}) });
+  if (props.isTranscript) return result([]);
+  if (props.format !== 1) return result(unreadPoints(lines));
   // 文法、變化與句子排序只在英文的卡組（§1-1）：結尾的詞別科也會用。
   const subject = (props.subject ?? options?.subject ?? null)?.trim();
   const english = subject === '英文';
@@ -186,7 +198,7 @@ export function parseDeck(text: string, options?: { layout?: boolean; subject?: 
     }
     // 方向前面的空白半形全形都算，pairKey 不留尾端空白（tasks/question-type-seam.md §3 第 2 點）。
     const directionMatch = /[ 　]+(英翻中|中翻英)$/.exec(name);
-    const fields: Fields = { sources: [], type: null, importance: 'medium', paused: false, remarks: [], mistakes: [] };
+    const fields = defaultFields();
     const target: Target = { id, name, line: root.line, implicit, section: root.section, ...(root.sectionIndex === null ? {} : { sectionIndex: root.sectionIndex }),
       fields, prompts: [], shared: [], direction: directionMatch ? directionMatch[1] === '英翻中' ? 'en-zh' : 'zh-en' : null,
       pairKey: directionMatch ? name.slice(0, directionMatch.index) : null, ok: true, ...(idCandidates ? { idCandidates } : {}) };
@@ -476,7 +488,21 @@ export function parseDeck(text: string, options?: { layout?: boolean; subject?: 
   // 英文句子排序句首那塊寫成大寫的（D-266 第 4 點）：要整份讀完才知道哪些字在句中也大寫。
   if (english) markLowerHeads(targets);
   problems.sort((a, b) => a.line - b.line);
-  return result();
+  return result(targets.map(pointOfTarget));
+}
+
+/** 舊格式：一個目標就是一個知識點。 */
+const pointOfTarget = (target: Target): Point => ({
+  id: target.id, ...(target.idCandidates ? { idCandidates: target.idCandidates } : {}), line: target.line, name: target.name, implicit: target.implicit,
+  fields: target.fields, ok: target.ok, prints: target.prompts.map(prompt => prompt.fingerprint), faces: [target],
+});
+
+/** 讀不懂格式的一篇：看不出哪些行是知識點，行尾有 ID 的都算占用（和 blockIds 同一個認法）。 */
+function unreadPoints(lines: readonly Line[]): Point[] {
+  return lines.flatMap((line, at) => {
+    const id = TRAILING_ID.exec(line.raw)?.[1];
+    return id === undefined ? [] : [{ id, line: at, name: line.raw.trim(), implicit: false, fields: defaultFields(), ok: false, prints: [], faces: [] }];
+  });
 }
 
 /**

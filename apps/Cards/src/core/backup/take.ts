@@ -92,7 +92,7 @@ function unstable(first: Snapshot, second: Snapshot): string | null {
 
 /** 卡組的學習目標 ID 與題目指紋：zip 裡的和讀進來的要相同（D-150 第 5 點）。 */
 const signature = (bytes: Uint8Array): string =>
-  JSON.stringify(parseDeck(new TextDecoder().decode(bytes)).targets.map(target => [target.id, target.prompts.map(prompt => prompt.fingerprint)]));
+  JSON.stringify(parseDeck(new TextDecoder().decode(bytes)).points.map(point => [point.id, point.prints]));
 
 /** 原本就有問題、照原樣備份的卡組（不是 UTF-8、有語法錯誤），記在清單的 notes，不算失敗。 */
 function notesOf(files: ReadonlyMap<string, Uint8Array>): BackupManifest['notes'] {

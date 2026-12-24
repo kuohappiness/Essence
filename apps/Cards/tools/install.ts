@@ -3,9 +3,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hashBytes, isPlainPath, readBuild } from '../src/core/backup/index.ts';
-import { readDecks } from '../src/core/deck/index.ts';
+import { needsNewer, readDecks } from '../src/core/deck/index.ts';
 import { readHistory } from '../src/core/study/index.ts';
-import { canRead } from '../src/core/version/index.ts';
+import { canRead, FORMAT2_NEEDS } from '../src/core/version/index.ts';
 import { buildPlugin } from './build.mjs';
 import { cliPath } from './cli-path.ts';
 import { git } from './git.ts';
@@ -139,14 +139,17 @@ async function loadRelease(local: string, version: string): Promise<{ folder: st
 }
 
 /**
- * 退回前的檢查（D-149 第 4 點、任務說明 1-4）：vault 裡那一版讀不懂的「需要版本」與 need（比它新或格式不對），
- * 照外掛讀的規則找（syntax.md §0-1、§2-1、§5-2）。讀不到的檔案讓整個檢查失敗，不當成沒有。
+ * 退回前的檢查（D-149 第 4 點、任務說明 1-4）：vault 裡那一版讀不懂的「需要版本」、「格式」與 need（比它新或寫法不對），
+ * 照外掛讀的規則找（syntax.md §0-1、§2-1、§5-2、§12-1）。讀不到的檔案讓整個檢查失敗，不當成沒有。
  */
 async function newerData(vault: string, version: string): Promise<string[]> {
   const files = createNodeFiles(vault);
   const found: string[] = [];
-  for (const { path, deck: { props: { need } } } of await readDecks(files)) {
+  for (const { path, deck: { props } } of await readDecks(files)) {
+    const { need, format } = props;
+    if (!needsNewer(props, version)) continue;
     if (need !== null && !canRead(need, version)) found.push(`${path}：需要版本${need === false ? '的寫法讀不懂' : ' ' + need}`);
+    else found.push(`${path}：格式${format === 2 ? ` 2 需要版本 ${FORMAT2_NEEDS}` : '的寫法讀不懂'}`);
   }
   const history = await readHistory(files, version);
   if (history.incomplete) found.push('複習紀錄：有讀不懂的行，辨認不出影響哪些學習目標');

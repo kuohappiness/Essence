@@ -1,23 +1,22 @@
 import { expandTabs, linesOf, listTree, nameIds, questionSyntax, removeMiddle, TRAILING_ID } from './markdown.ts';
 import { parseDeck, readProperties } from './parse.ts';
-import type { AssignOptions, AssignResult } from './types.ts';
+import type { AssignOptions, AssignResult, Deck } from './types.ts';
 
 const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789';
 const letters = alphabet.replace(/\d/g, '');
 
 /**
  * D-135：有題目的明確目標底下第一層的項目，清單符號比目標的內容欄多 4 欄以上（Obsidian 當成目標那一行的接續文字）時，
- * 改回一層，底下的行跟著移同樣的欄數，照原本的縮排字元寫。改完任何目標的解析結果不同就不改（題目、指紋與 ID 必須相同）。
+ * 改回一層，底下的行跟著移同樣的欄數，照原本的縮排字元寫。改完任何知識點的解析結果不同就不改（題目、指紋與 ID 必須相同）。
  */
-function fixIndent(text: string, skip: ReadonlySet<number> | undefined): string {
-  const deck = parseDeck(text);
+function fixIndent(text: string, deck: Deck, skip: ReadonlySet<number> | undefined): string {
   const lines = linesOf(text);
   const roots = new Map(listTree(lines, readProperties(lines).start).map(root => [root.line, root]));
   const output = lines.map(line => line.raw);
   let changed = false;
-  for (const target of deck.targets) {
-    if (target.implicit || target.idCandidates || skip?.has(target.line)) continue;
-    const root = roots.get(target.line);
+  for (const point of deck.points) {
+    if (point.implicit || point.idCandidates || skip?.has(point.line)) continue;
+    const root = roots.get(point.line);
     if (!root) continue;
     // 有正常縮排的兄弟項目時對齊它，後面的題目才不會變成改過那一項的子項目。
     const normal = root.children.find(child => child.indent - root.contentColumn < 4);
@@ -38,7 +37,7 @@ function fixIndent(text: string, skip: ReadonlySet<number> | undefined): string 
   }
   if (!changed) return text;
   const fixed = output.map((raw, i) => raw + lines[i].eol).join('');
-  return JSON.stringify(parseDeck(fixed).targets) === JSON.stringify(deck.targets) ? fixed : text;
+  return JSON.stringify(parseDeck(fixed).points) === JSON.stringify(deck.points) ? fixed : text;
 }
 
 /**
@@ -70,10 +69,18 @@ export function newId(random: () => number, used: ReadonlySet<string>, options: 
   return id;
 }
 
+/** 一篇的知識點占用的 ID：認得的，加上 ambiguous-id 的候選（D-134）。同一行寫兩次的只算一次；不同知識點重複的照列。 */
+export function occupiedIds(deck: Deck): string[] {
+  return deck.points.flatMap(point => [...new Set([...point.id === null ? [] : [point.id], ...point.idCandidates ?? []])]);
+}
+
+/** 一個知識點補一個 ID，行中的 ID 移回行尾，縮太多的題目改回一層。讀不懂格式的一篇不動。 */
 export function assignIds(text: string, options: AssignOptions): AssignResult {
+  const before = parseDeck(text);
+  if (before.props.format !== 1) return { text, assigned: [] };
   // 縮排改正不增減行，skip 的行號照樣對得上。
-  const source = fixIndent(text, options.skip);
-  const deck = parseDeck(source);
+  const source = fixIndent(text, before, options.skip);
+  const deck = source === text ? before : parseDeck(source);
   const lines = linesOf(source);
   const start = readProperties(lines).start;
   const roots = new Map(listTree(lines, start).map(root => [root.line, root]));
@@ -81,9 +88,8 @@ export function assignIds(text: string, options: AssignOptions): AssignResult {
     const match = TRAILING_ID.exec(line.raw);
     return match ? [match[1]] : [];
   });
-  // 行中被認得的 ID 與 ambiguous-id 的候選也不能配給別的目標。
-  const named = deck.targets.flatMap(target => [...(target.id ? [target.id] : []), ...(target.idCandidates ?? [])]);
-  const used = new Set([...options.taken, ...existing, ...named]);
+  // 行中被認得的 ID 與 ambiguous-id 的候選也不能配給別的知識點。
+  const used = new Set([...options.taken, ...existing, ...occupiedIds(deck)]);
   const random = options.random ?? Math.random;
   function nextId(): string {
     const id = newId(random, used);
@@ -97,38 +103,38 @@ export function assignIds(text: string, options: AssignOptions): AssignResult {
   const unit = lines.some(line => /^[ \t]*\t/.test(line.raw)) ? '\t' : '    ';
   const fallbackEol = lines.find(line => line.eol)?.eol ?? '\n';
   let added = 0, moved = false;
-  for (const target of deck.targets) {
-    // 待處理的目標不補、不移動。ambiguous-id 不動，等家長選（D-134）。
-    if (options.skip?.has(target.line)) continue;
-    if (target.idCandidates) continue;
-    if (target.implicit) {
-      const syntax = questionSyntax(target.name);
-      if (!target.name || syntax.colon >= 0 || syntax.blanks.length) continue;
+  for (const point of deck.points) {
+    // 待處理的不補、不移動。ambiguous-id 不動，等家長選（D-134）。
+    if (options.skip?.has(point.line)) continue;
+    if (point.idCandidates) continue;
+    if (point.implicit) {
+      const syntax = questionSyntax(point.name);
+      if (!point.name || syntax.colon >= 0 || syntax.blanks.length) continue;
     }
     // 已經有 ID 的一律不換：重複的由家長選（D-157），不靠呼叫端記得傳 skip。
-    if (target.id) {
+    if (point.id) {
       // 歸位：行中的 ID 移回行尾，其他字一字不動。
-      const raw = output[target.line].raw;
+      const raw = output[point.line].raw;
       const found = nameIds(raw);
       if (found.middle.length) {
-        output[target.line].raw = removeMiddle(raw, found.middle) + (found.trailing ? '' : ' ^' + target.id);
+        output[point.line].raw = removeMiddle(raw, found.middle) + (found.trailing ? '' : ' ^' + point.id);
         moved = true;
       }
       continue;
     }
     const id = nextId();
-    assigned.push({ line: target.line + added, id });
-    if (target.implicit) {
-      const root = roots.get(target.line)!;
-      const indent = lines[target.line].raw.match(/^[ \t]*/)![0];
+    assigned.push({ line: point.line + added, id });
+    if (point.implicit) {
+      const root = roots.get(point.line)!;
+      const indent = lines[point.line].raw.match(/^[ \t]*/)![0];
       // 題目裡像 ID 的字不帶進新的名稱那一行，否則它會變成 ambiguous-id。
-      const name = removeMiddle(target.name, nameIds(target.name).middle).trim();
-      insertions.set(target.line, { raw: indent + '- ' + name + ' ^' + id, eol: lines[target.line].eol || fallbackEol });
+      const name = removeMiddle(point.name, nameIds(point.name).middle).trim();
+      insertions.set(point.line, { raw: indent + '- ' + name + ' ^' + id, eol: lines[point.line].eol || fallbackEol });
       for (let i = root.line; i < root.end; i++) if (output[i].raw.trim()) output[i].raw = unit + output[i].raw;
       added++;
     } else {
-      const raw = removeMiddle(output[target.line].raw, nameIds(output[target.line].raw).middle);
-      output[target.line].raw = TRAILING_ID.test(raw) ? raw.replace(/\^[A-Za-z0-9-]+(?=[ \t]*$)/, '^' + id) : raw + ' ^' + id;
+      const raw = removeMiddle(output[point.line].raw, nameIds(output[point.line].raw).middle);
+      output[point.line].raw = TRAILING_ID.test(raw) ? raw.replace(/\^[A-Za-z0-9-]+(?=[ \t]*$)/, '^' + id) : raw + ' ^' + id;
     }
   }
   if (!assigned.length && !moved) return { text: source, assigned };

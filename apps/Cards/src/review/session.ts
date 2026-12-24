@@ -1,5 +1,5 @@
 import { subjectLabels } from '../core/deck/index.ts';
-import { dayStart, lastCard } from '../core/study/index.ts';
+import { dayStart, lastCard, pointOf } from '../core/study/index.ts';
 import type { Card, Rating } from '../core/study/index.ts';
 import type { State, StudyPick } from '../state/index.ts';
 import { crumb } from './crumb.ts';
@@ -188,7 +188,8 @@ export function createSession(options: SessionOptions): Session {
   }
   /** 這張卡牽涉的每一個目標都還能寫（需要新版時會被停掉，任務說明 2-2）。 */
   const canAnswer = (card: Card): boolean => card.blanks.every(blank => state.canAnswer(blank.lt));
-  const touches = (card: Card, ids: ReadonlySet<string>): boolean => card.blanks.some(blank => ids.has(blank.lt));
+  /** 這張卡帶到這幾筆（重複的 ID，那一筆的每一份都算）。 */
+  const touches = (card: Card, ids: ReadonlySet<string>): boolean => card.blanks.some(blank => ids.has(pointOf(blank.lt)));
 
   const readyPromise = state.ready().then(() => {
     if (closed) return;

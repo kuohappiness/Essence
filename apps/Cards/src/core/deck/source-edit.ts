@@ -1,6 +1,6 @@
-import { canRead } from '../version/index.ts';
 import { expandTabs, linesOf, listTree, maskInline, questionSyntax, stripId } from './markdown.ts';
 import type { Item, Line } from './markdown.ts';
+import { needsNewer } from './need.ts';
 import { FIELD_SEPARATOR, fieldStart, parseDeck, readProperties } from './parse.ts';
 import { isAiSupplement, readSourceParts, sourceLinks, splitOutsideLinks, tracedSplit } from './sources.ts';
 import type { SourceItem, SourceOwner, SourcePart } from './sources.ts';
@@ -68,7 +68,7 @@ export function canEditSource(text: string, target: number, part: number | null,
   return blocked(parseDeck(text, { layout: true }), target, part, version);
 }
 function blocked(deck: LaidOut, target: number, part: number | null, version: string | null): string | null {
-  if (deck.props.need !== null && !canRead(deck.props.need, version)) return REASON.newer;
+  if (needsNewer(deck.props, version)) return REASON.newer;
   const layout = deck.layout.get(target);
   if (!layout) return REASON.failed;
   if (layout.fields.length >= 2) return REASON.two;
@@ -478,7 +478,7 @@ export function fixQuestion(fix: FieldFix, count: number): string {
 /** 按了「修改」（§4-4）：同一種交易與核對；這篇需要新版、標示之後筆記改過就不改。 */
 export function fixField(input: { text: string; fix: FieldFixAction; version: string | null }): SourceEditResult {
   const deck = parseDeck(input.text, { layout: true });
-  if (deck.props.need !== null && !canRead(deck.props.need, input.version)) return { ok: false, reason: REASON.newer, failure: null };
+  if (needsNewer(deck.props, input.version)) return { ok: false, reason: REASON.newer, failure: null };
   const fixes = fieldFixes(input.text, deck), doc = docOf(input.text);
   if (input.fix.kind === 'colon') {
     const colons = fixes.filter(fix => fix.kind === 'colon');
@@ -486,7 +486,7 @@ export function fixField(input: { text: string; fix: FieldFixAction; version: st
     const changes = colons.map(fix => { const colon = fix.spans[fix.spans.length - 1], at = offset(doc, colon.line, colon.to - 1); return { from: at, to: at + 1, insert: '：' }; });
     const text = applyChanges(input.text, changes);
     // 核對：全文只有那幾個字不同（長度相同）；重新解析之後和改之前完全一樣。
-    if (!same({ props: deck.props, targets: deck.targets, problems: deck.problems }, parseDeck(text))) return { ok: false, reason: REASON.failed, failure: 'verify:colon action:冒號' };
+    if (!same({ props: deck.props, points: deck.points, targets: deck.targets, problems: deck.problems }, parseDeck(text))) return { ok: false, reason: REASON.failed, failure: 'verify:colon action:冒號' };
     return { ok: true, text, changes: diff(input.text, text), written: '' };
   }
   const line = input.fix.line;

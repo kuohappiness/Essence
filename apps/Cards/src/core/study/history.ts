@@ -1,6 +1,7 @@
 import type { Files } from '../files.ts';
 import { canRead } from '../version/index.ts';
 import { parseLine } from './entries.ts';
+import { pointOf } from './keys.ts';
 import { LOG_FOLDER } from './log.ts';
 import type { ChangeEntry, History, LogEntry, ReviewEntry } from './types.ts';
 
@@ -87,9 +88,10 @@ function looseLts(line: string): string[] {
 function undoLt(line: string): string | null {
   try { return ltOf(JSON.parse(line)); } catch { return null; }
 }
-/** 照字串排序、不重複地加一個；已經有了就回傳同一個陣列。 */
-function withSeen(seen: string[], id: string | null): string[] {
-  if (id === null) return seen;
+/** 照字串排序、不重複地加上 lt 的那一筆；已經有了就回傳同一個陣列。 */
+function withSeen(seen: string[], lt: string | null): string[] {
+  if (lt === null) return seen;
+  const id = pointOf(lt);
   let low = 0, high = seen.length;
   while (low < high) {
     const middle = (low + high) >>> 1;
@@ -147,7 +149,7 @@ export function mergeHistory(sources: readonly { path: string; text: string }[],
   /** 讀得懂的一筆併進結果；text 是它自己的原文（取消行多帶的 lt 要從原文讀）。 */
   function take(entry: LogEntry, text: string): void {
     const lt = entry.kind === 'undo' ? undoLt(text) : entry.lt;
-    if (lt !== null) seen.add(lt);
+    if (lt !== null) seen.add(pointOf(lt));
     if (entry.kind === 'undo') { cancelled.add(entry.undo); return; }
     if (entry.kind === 'change') {
       const key = changeKey(entry);
@@ -194,13 +196,13 @@ export function mergeHistory(sources: readonly { path: string; text: string }[],
         if (!raw) continue;
         const later = unreadable(raw);
         if (later) {
-          for (const id of looseLts(raw)) seen.add(id);
+          for (const lt of looseLts(raw)) seen.add(pointOf(lt));
           hold(later);
           continue;
         }
         const entry = parseLine(raw);
         if (entry) { take(entry, raw); continue; }
-        for (const id of looseLts(raw)) seen.add(id);
+        for (const lt of looseLts(raw)) seen.add(pointOf(lt));
         let message = UNPARSED;
         // 整行是合法 JSON、只是缺必要欄位時不往裡面挖。
         try { JSON.parse(raw); } catch { message = salvage(raw); }
