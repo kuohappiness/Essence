@@ -66,6 +66,9 @@ void test('正式 vault 只看〈現在在哪裡〉段落裡「正式使用的�
   // 引用框、清單、段落中間與 HTML 註解裡的舊句不算；引用框裡的小標不會結束這一節（L2 第二輪）。
   const nested = ['# R', '', '## 現在在哪裡', '', `> ${old}`, '', `- ${old}`, '', `說明：\`${old}\``, '', `<!-- ${old} -->`, '', '> ## 引用的小標', '', now, ''].join('\n');
   assert.deepEqual(parseVault(nested), { version: '0.7.1', date: '2026-12-20' });
+  // 多行 HTML 註解裡有空行與 ## 也不算；新的頂層 # 結束這一節（L2 第三輪）。
+  assert.deepEqual(parseVault(['# R', '', '## 現在在哪裡', '', '<!--', '', old, '', '## 已完成', '', '-->', '', now, ''].join('\n')), { version: '0.7.1', date: '2026-12-20' });
+  assert.equal(parseVault(['# R', '', '## 現在在哪裡', '', '說明。', '', '# 附錄', '', old, ''].join('\n')), null);
 });
 
 void test('格子裡跳脫的 \| 留在同一格，反引號裡的也是', () => {
@@ -136,6 +139,7 @@ void test('等你：等誰寫到「使用者」的排最前、不另標等誰；
   assert.match(findPrivate('<p>寫到 <code>C:</code>\\Users\\x</p>') ?? '', /本機路徑/);
   // 相鄰兩段各自的字不會接成信箱（L2 第二輪 R1）。
   assert.equal(findPrivate('<p>alpha</p><p><a href="https://x.invalid/#sdk">@scope.package</a></p>'), null);
+  assert.equal(findPrivate('<h3>發版 0.7.1<span class="who">@release.test</span></h3>'), null);
 });
 
 // D-208 第一步 §8：外掛的 roadmap（自編的，放在暫存資料夾）。

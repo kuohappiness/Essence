@@ -39,6 +39,8 @@ export class RoadmapError extends Error {
 }
 
 const markdown = new MarkdownIt({ html: false, linkify: false });
+/** 只給 parseVault 用：認得 HTML 區塊，多行註解裡的字（含空行與 ##）不會被當成段落或標題（L2 第三輪）。白板輸出照舊不放原生 HTML。 */
+const withHtml = new MarkdownIt({ html: true, linkify: false });
 
 /** 相對連結以 roadmap 所在的資料夾為基準改成 GitHub 上 main 的網址；roadmap 內的錨點接到那份 roadmap 的網址；http(s) 不動；其他（file:、本機路徑）拿掉連結只留文字。 */
 function fixLinks(tokens: Token[], base: Base): Token[] {
@@ -177,16 +179,16 @@ export function headline(text: string): string {
 
 /**
  * 正式 vault 的版本：Cards roadmap〈現在在哪裡〉裡以「正式使用的（兩個）vault 現在是 `x`（日期」開頭的頂層段落；中間可以有量詞，版本可以帶 +commit。
- * 只認頂層的標題與段落（level 0）：引用框、清單、表格、程式碼區塊、HTML 與段落中間的同樣句型都不算（L2 第一、二輪 R2）。
+ * 只認頂層的標題與段落（level 0）：引用框、清單、表格、程式碼區塊、HTML（含多行註解）與段落中間的同樣句型都不算；頂層的 # 或 ## 結束這一節（L2 第一～三輪 R2）。
  * 沒寫或寫法不同時是 null，白板顯示「roadmap 沒寫版本」。
  */
 export function parseVault(source: string): Vault | null {
-  const tokens = markdown.parse(source, {});
+  const tokens = withHtml.parse(source, {});
   let inNow = false;
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i];
     if (token.level !== 0) continue;
-    if (token.type === 'heading_open' && token.tag === 'h2') inNow = tokens[i + 1].content.trim() === '現在在哪裡';
+    if (token.type === 'heading_open' && (token.tag === 'h1' || token.tag === 'h2')) inNow = token.tag === 'h2' && tokens[i + 1].content.trim() === '現在在哪裡';
     if (!inNow || token.type !== 'paragraph_open') continue;
     const match = /^正式使用的[^`\n]{0,12}?vault 現在是\s*`v?(\d+\.\d+\.\d+[^`]*)`\s*[（(](\d{4}-\d{2}-\d{2})/.exec(tokens[i + 1].content);
     if (match) return { version: match[1], date: match[2] };
@@ -261,8 +263,8 @@ const PRIVATE: [RegExp, string][] = [
 
 /** 查 HTML 原始碼與畫面上看得到的文字：行內格式（粗體、程式碼）切開的信箱，拿掉標籤後也查得到（第一輪 L2 R1）。 */
 export function findPrivate(html: string): string | null {
-  // 區塊標籤換成換行，相鄰兩段不會接成一個假的信箱（L2 第二輪 R1）；行內標籤直接拿掉。
-  const visible = html.replace(/<\/?(?:p|div|li|dd|dt|h[1-6]|summary|details|section|article|header|footer|main|br|time)\b[^>]*>/gi, '\n').replace(/<[^>]*>/g, '').replace(/&(amp|lt|gt|quot|#39);/g, (_, name: string) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" })[name] ?? '');
+  // 區塊標籤與白板自己的標籤（span）換成換行，相鄰兩欄不會接成一個假的信箱（L2 第二、三輪 R1）；粗體、程式碼這類行內標籤直接拿掉。
+  const visible = html.replace(/<\/?(?:p|div|li|dd|dt|h[1-6]|summary|details|section|article|header|footer|main|br|time|span)\b[^>]*>/gi, '\n').replace(/<[^>]*>/g, '').replace(/&(amp|lt|gt|quot|#39);/g, (_, name: string) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" })[name] ?? '');
   for (const text of [html, visible]) {
     for (const [pattern, kind] of PRIVATE) {
       const hit = pattern.exec(text);
