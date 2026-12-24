@@ -13,7 +13,7 @@ v1 開發中（2026-10-20 開始寫程式）。開工只讀這一節；還沒開
 | 國小國語預設 | 待實機 | 外掛的國語製作改送三層的 [elementary-chinese-v1.md](card-rules/elementary-chinese-v1.md)（[D-265](../../../docs/decisions.md#d-265-國小國語與國中自然也不再比現行直接換成三層)），這一份只給國語的加深；v0.11 的多音字與 v0.12 跟著外掛 0.7.0 上線，iPhone 實機併那一次（[任務說明](tasks/polyphone-pick.md)） | 實機 | [預設草稿](card-rules/elementary-chinese.md) |
 | 入口與目錄 | 討論中 | 決定第三批（管理模式）要不要進 v1 | 使用者 | [四批](plans/entry-and-catalog.md) |
 | 英文的學習地圖與預設 | 待實機 | 下一次 iPhone 實機測試看換行、句首大寫與朗讀；外掛的英文製作改送三層的 [english-v1.md](card-rules/english-v1.md)，這一份只給英文的加深 | 實機 | [英文預設](card-rules/english.md) |
-| 製卡規則與學習閉環優化（一串監督，分八步） | 實作中 | 第 1、3、4-A 步的程式都合併了，0.8.0 之後再發（使用者 2026-12-24）；英文新規則 U5 盲選過了；接著重出 U6、做新格式的加深（5-B）與自然的樣本頁（6）；各步進度看計畫〈十八〉 | Claude | [計畫](../../../docs/plans/card-rules-and-learning-optimization.md) |
+| 製卡規則與學習閉環優化（一串監督，分八步） | 實作中 | 第 1、3、4-A 步的程式都合併了，0.8.0 之後再發（使用者 2026-12-24）；英文新規則 U5 盲選過了，使用者在檢討用量，U6 先停；新格式的加深（5-B）審查中，自然寫規則、國語與社會做樣本頁（6）；各步進度看計畫〈十八〉 | Claude | [計畫](../../../docs/plans/card-rules-and-learning-optimization.md) |
 | 用新規則做英文卡的程式 | 程式已合併，還沒發版 | 和背單字、讀格式 2 一起發 0.8.0；真的 AI 做過 U5，結果見下一列 | 監督串 | [任務說明](tasks/english-cards-v2.md) |
 | 新舊兩版英文卡的比較與重出 | 實作中 | U5 比完、過了（盲選 12 比 3）；接著用新版重出 U6、U4、U3 | Claude | [任務說明](tasks/english-compare.md) |
 | 自然製卡規則瘦身（優化計畫第 6 步） | 樣本頁等使用者看 | 三欄清單與國二 5-2 的樣本頁做好；方向對才寫規則、接進外掛，不對就維持現行規則 | 使用者 | [任務說明](tasks/science-rules-slim.md) |
