@@ -260,8 +260,21 @@ export function typedUnits(text: string): TypedUnit[] {
 /** 整段字的比對寫法：去掉頭尾空白之後照 typedUnits；兩段的 key 相同就算一樣（D-122、D-158）。 */
 export const typedKey = (text: string): string => typedUnits(text.trim()).map(unit => unit.key).join('');
 
-/** 對中 prompt.typed 的任何一個就算對（D-122、D-158 的 typedKey）。不是打字題時丟出錯誤。 */
+/**
+ * 縮寫寫開的比對寫法：n't（含 won't、can't、shan't）、'm、're、've、'll 和全寫相同。's、'd 各有兩種全寫（is／has、would／had），不寫開。
+ * 只決定算不算對，不改題目指紋，標出錯字的畫面也照 typedUnits（tasks/english-cards-v2.md〈每個 PR 怎麼算做完〉PR 2）。
+ */
+const fullKey = (text: string): string => typedKey(typedKey(text)
+  .replace(/\bwon't\b/g, 'will not').replace(/\bcan't\b/g, 'cannot').replace(/\bshan't\b/g, 'shall not')
+  .replace(/([a-z])n't\b/g, '$1 not')
+  .replace(/'m\b/g, ' am').replace(/'re\b/g, ' are').replace(/'ve\b/g, ' have').replace(/'ll\b/g, ' will'));
+
+/** 對中的那一個答案：先找寫法相同的（D-122、D-158 的 typedKey），再找縮寫寫開之後相同的；都沒有是 undefined。 */
+export const matchTyped = (answers: readonly string[], input: string): string | undefined =>
+  answers.find(answer => typedKey(answer) === typedKey(input)) ?? answers.find(answer => fullKey(answer) === fullKey(input));
+
+/** 對中 prompt.typed 的任何一個就算對。不是打字題時丟出錯誤。 */
 export function checkTyped(prompt: Prompt, input: string): boolean {
   if (prompt.kind !== 'qa' || prompt.typed === null) throw TypeError('不是打字題');
-  return prompt.typed.some(answer => typedKey(input) === typedKey(answer));
+  return matchTyped(prompt.typed, input) !== undefined;
 }

@@ -41,6 +41,16 @@ void test('文法是打字卡；拼錯進第 2 步，提示文法點；朗讀先
   assert.equal(view(s).speakable, true);
 });
 
+void test('打縮寫的全寫也算對：結果那一行寫對中的答案；兩種都列時寫學生打的那一種', async t => {
+  const deckWith = (answers: string): string => deck(`- 助動詞的否定 文法 ^doesnt\n    - I ＿＿ like it. (do) :: ${answers}\n`);
+  for (const [answers, shown] of [["don't", "don't"], ["don't | do not", 'do not']]) {
+    const h = await setup(t, { [P]: deckWith(answers) });
+    const s = await h.open({ subject: '英文' });
+    type(s, 'do not');
+    assert.deepEqual([typedOf(s).finished, typedOf(s).first, typedOf(s).answer], [true, 'right', shown]);
+  }
+});
+
 void test('題目已經寫了文法點：第 2 步跳過，紀錄的 retry 是 not-needed', async t => {
   const h = await setup(t, { [P]: GIVEN });
   const s = await h.open({ subject: '英文' });

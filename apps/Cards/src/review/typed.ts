@@ -1,5 +1,5 @@
 import { typedHint } from '../core/deck/index.ts';
-import { checkTyped, INPUT_LIMIT, typedKey } from '../core/study/index.ts';
+import { checkTyped, INPUT_LIMIT, matchTyped, typedKey } from '../core/study/index.ts';
 import type { Card, Rating } from '../core/study/index.ts';
 import { answerSpeech, canSpeak, openingSpeech, questionOf } from './english.ts';
 import type { Flow, PreviewFlow, ReviewLine } from './flow.ts';
@@ -53,7 +53,7 @@ function hintOf(card: Card): string | null {
   return base;
 }
 /** 學生打的字對中的那一個答案；沒對中是 undefined。 */
-const matchOf = (card: Card, text: string): string | undefined => answersOf(card).find(answer => typedKey(answer) === typedKey(text));
+const matchOf = (card: Card, text: string): string | undefined => matchTyped(answersOf(card), text);
 /** 能按的自評（D-066、D-116、D-121）：拼對只能記住了／太簡單；拼錯只能差一點／沒印象；按「沒印象」只剩沒印象。 */
 export function allowedFor(first: StepResult | null): readonly Rating[] {
   if (first === null) return RATINGS;
@@ -206,9 +206,10 @@ export function createPreviewTyped(card: Card, reveal: boolean): PreviewFlow {
     step: 1, first: null, second: null, notice: false, hint: null, answer: answersOf(card)[0] ?? '', attempt: null, copy: null, live: null, firstAttempt: null, input: '', finished: false, canSkip: true, skipLabel: '顯示答案',
   };
   function finish(text: string): void {
-    const match = text.trim() ? closest(text, answersOf(card)) : answersOf(card)[0] ?? '';
+    const right = matchOf(card, text);
+    const match = right ?? (text.trim() ? closest(text, answersOf(card)) : answersOf(card)[0] ?? '');
     const attempt = spelling(text, match);
-    typed = { ...typed, step: 3, first: !text.trim() ? 'skip' : attempt.ok ? 'right' : 'wrong', answer: match, attempt, finished: true, canSkip: false, input: text };
+    typed = { ...typed, step: 3, first: !text.trim() ? 'skip' : right !== undefined ? 'right' : 'wrong', answer: match, attempt, finished: true, canSkip: false, input: text };
     const speech = answerSpeech(card, match);
     if (speech) flow.autoRead = speech;
   }
