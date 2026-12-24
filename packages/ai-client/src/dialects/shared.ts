@@ -57,7 +57,9 @@ function refineByMessage(kind: AiErrorKind, message: string): AiErrorKind {
   const m = message.toLowerCase();
   if (kind === 'invalid_request' || kind === 'unknown') {
     if (/context length|context window|prompt is too long|too many tokens|maximum context|token count.*exceeds|exceeds the maximum number of tokens|request too large|payload size exceeds|request payload/.test(m)) return 'input_too_large';
-    if (/credit balance|insufficient (credits|funds|balance|quota)|billing/.test(m)) return 'quota';
+    // 使用者自己在 Claude 後台設的花費上限到了，回的是 400 invalid_request_error，只有訊息分得出來
+    // （2026-12-24 查：https://platform.claude.com/docs/en/api/rate-limits#setting-your-own-spend-limit）。
+    if (/credit balance|insufficient (credits|funds|balance|quota)|billing|reached your specified (workspace )?api usage limits/.test(m)) return 'quota';
   }
   return kind;
 }

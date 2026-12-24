@@ -2,7 +2,7 @@ import { Modal } from 'obsidian';
 import type { App } from 'obsidian';
 import { readPasted, topicUnit } from '../core/ai/index.ts';
 import type { CardForm } from '../core/ai/index.ts';
-import type { Material } from '../core/connect/index.ts';
+import type { DirectLog, Material } from '../core/connect/index.ts';
 import type { State } from '../state/index.ts';
 import type { AiCards, DirectDeps } from './ai-cards.ts';
 import { directHost, pdfPages } from './ai-direct-host.ts';
@@ -18,7 +18,7 @@ declare const LESSON_RULES: string;
 const RUN = 'essence-cards-dev-lesson';
 const TERMS = ['國一上', '國一下', '國二上', '國二下', '國三上', '國三下'];
 
-export interface LessonHost { app: App; ai: AiCards | null; state: State | null; live: LiveModels | null; openNote(path: string): void; check(): void }
+export interface LessonHost { app: App; ai: AiCards | null; state: State | null; live: LiveModels | null; onFailure(log: DirectLog): void; openNote(path: string): void; check(): void }
 
 const useLine = (use: LessonUse): string => `✓ ${STEP_NAMES[use.step]}：${use.model}，${String(Math.round(use.ms / 1000))} 秒，寫 ${String(use.output ?? '?')} token，${use.cost === null ? '不知道多少錢' : `約 US$${use.cost.toFixed(3)}`}`;
 
@@ -135,6 +135,6 @@ class LessonModal extends Modal {
 /** 打開視窗；沒有連線的裝置（手機）說明原因。 */
 export function openLesson(host: LessonHost): { opened: boolean; why?: string } {
   if (!host.live) return { opened: false, why: '這台裝置沒有「AI 連線」' };
-  new LessonModal(host, directHost(host.app, ({ msg }) => { console.error('Essence Cards', 'ai', msg); }, host.live)).open();
+  new LessonModal(host, directHost(host.app, log => { host.onFailure(log); }, host.live)).open();
   return { opened: true };
 }

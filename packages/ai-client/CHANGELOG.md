@@ -9,3 +9,4 @@
 - `catalog.json` 的廠商名稱改成一般人認得的產品名稱：`ChatGPT`、`Claude`、`Gemini`（`OpenRouter` 不變），代號不變（D-244）。
 - 新增 `listModels`（這把金鑰能用的模型）與 `market`（OpenRouter 公開模型列表），以及 `chatModels`、`findMarketModel`、`marketOverrides`、`MARKET_URL` 與 `Market`、`MarketModel` 型別（D-268）。`ModelInfo` 多兩個選填欄位 `created`（毫秒）、`generates`（Gemini 的 `supportedGenerationMethods` 有沒有 `generateContent`）。`check` 的讀法和 `listModels` 共用一段，行為不變。
 - `catalog.json` 的 Gemini 兩個模型（`gemini-3.8-flash`、`gemini-3.5-flash-lite`）補上 `maxOutputTokens: 65536` 與 `contextTokens: 1048576`（官方模型頁 `https://ai.google.dev/gemini-api/docs/models/<模型>`，2026-11-28 查）：請求沒寫上限時照它送，原本沒寫、照服務的預設。
+- Anthropic 後台自己設的花費上限到了（400 `invalid_request_error`，訊息是 `You have reached your specified (workspace) API usage limits`），現在算 `quota`，原本算 `invalid_request`。
