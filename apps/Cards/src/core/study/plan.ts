@@ -3,7 +3,8 @@ import { cardGroupKey, SINGLE } from './compose.ts';
 import { eligibleTargets } from './eligible.ts';
 import { dueAt, recall, replay } from './fsrs.ts';
 import { notScheduled } from './self.ts';
-import { compareText, firstAtOrAfter, retentionOf } from './shared.ts';
+import { variantOf } from './session.ts';
+import { compareNote, compareText, firstAtOrAfter, retentionOf } from './shared.ts';
 import { addShown } from './shown.ts';
 import { dayOf, dayStart } from './time.ts';
 import type { DeckEntry, Lane, Memory, QueueItem, ReviewEntry, Shown, Slot, Today, TodayInput } from './types.ts';
@@ -16,7 +17,9 @@ const MAX_GAP = 120_000;
 
 interface Candidate {
   entry: DeckEntry;
+  /** 今天出的樣子：混了好幾種題型的一份，今天選定的那一種（variantOf）。source 是卡組裡的那一份。 */
   target: Target;
+  source: Target;
   id: string;
   memory: Memory | null;
   retention: number;
@@ -95,7 +98,8 @@ export function planToday(input: TodayInput): Today {
     // 考試範圍生效時，課外層（延伸）連重學也排在範圍內的目標後面（D-142 第 5 點、tasks/ai-cards-deepen.md §6）：放進一般的到期那一條。
     else if ((memory.last.r === 'miss' || memory.last.r === 'near') && memory.last.src !== 'mistake') lane = exam?.outside?.(entry, target) ? 'due' : 'relearn';
     else lane = inExam ? 'exam-due' : 'due';
-    candidates.set(id, { entry, target, id, memory, retention, inExam, due, recall: memory ? recall(memory, start) : 0, lane });
+    const shape = target.variants ? variantOf(target, { seen: seen.get(id) ?? new Map() as Shown, correct: correct.has(id) }) : target;
+    candidates.set(id, { entry, target: shape, source: target, id, memory, retention, inExam, due, recall: memory ? recall(memory, start) : 0, lane });
   }
   const shows = (c: Candidate): boolean => c.due === null || c.due < end;
 
@@ -117,8 +121,8 @@ export function planToday(input: TodayInput): Today {
       if (en.id !== null && zh.id !== null) { pairOf.set(en.id, zh.id); pairOf.set(zh.id, en.id); }
       const e = en.id === null ? undefined : candidates.get(en.id);
       const z = zh.id === null ? undefined : candidates.get(zh.id);
-      if (!z || z.target !== zh) continue;
-      if (!e || e.target !== en) continue;
+      if (!z || z.source !== zh) continue;
+      if (!e || e.source !== en) continue;
       // 兩個方向今天都要出時（這個字有別的意思，英翻中沒有退場），只留比較快忘的；相同時留英翻中。
       if (shows(e) && shows(z)) dropped.add(z.recall < e.recall ? e.id : z.id);
     }
@@ -206,6 +210,6 @@ function compareInLane(a: Candidate, b: Candidate): number {
     case 'relearn': return (a.due ?? 0) - (b.due ?? 0);
     case 'exam-due':
     case 'due': return IMPORTANCE[a.target.fields.importance] - IMPORTANCE[b.target.fields.importance] || a.recall - b.recall;
-    default: return compareText(a.entry.path, b.entry.path) || a.target.line - b.target.line;
+    default: return compareText(a.entry.path, b.entry.path) || compareNote(a.target, b.target);
   }
 }

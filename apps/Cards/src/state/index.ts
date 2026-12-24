@@ -26,7 +26,7 @@ import { createSnapshots } from './snapshots.ts';
 import type { SnapshotPlan } from './snapshots.ts';
 import type { Observation } from './observe.ts';
 export type { IdIssue, IdIssueKind, Malformed } from './ids.ts';
-import { appendLine, BATCH, createLogWriter, dayOf, dayStart, formatTime, isLogPath, LOG_FOLDER, memoryColors, mergeHistory, nextCard, parseTime, planToday, pointOf, progress, scopeCount, selfIds, selfLearned, selfLeft, selfRound, stoppedBy, todayLeft, weakTargets } from '../core/study/index.ts';
+import { appendLine, BATCH, createLogWriter, dayOf, dayStart, formatTime, isLogPath, LOG_FOLDER, memoryColors, mergeHistory, nextCard, parseTime, planToday, pointOf, progress, scopeCount, selfIds, selfLearned, selfLeft, selfRound, stoppedBy, todayLeft, unreadableBy, weakTargets } from '../core/study/index.ts';
 import type { DeckEntry, DuplicateId, ExamScope, History, NewEntry, Next, Pick, Progress, QueuedLine, ScopeCount, Settings, Today, TodayInput } from '../core/study/index.ts';
 import { DEFAULT_SETTINGS, semesterOn } from '../core/settings/index.ts';
 import type { SemesterPick, SettingsValue } from '../core/settings/index.ts';
@@ -254,7 +254,7 @@ export interface State {
   permits(entry: NewEntry): boolean;
   /** 和 answer 相同，回傳排進寫入的那一行與路徑：開發命令要和檔案比對時用它，不各自重新編碼。 */
   answerLine(entry: NewEntry): QueuedLine | null;
-  /** 這個學習目標現在能不能寫紀錄：讀不懂的紀錄行停掉的（或整份紀錄不完整）、需要新版的卡組裡的、重複的（conflicts()）ID 都不能。 */
+  /** 這個學習目標現在能不能寫紀錄：讀不懂的紀錄行停掉的（或整份紀錄不完整）、需要新版的卡組裡的、重複的（conflicts()）、以前分開記而現在讀成一份的 ID 都不能。 */
   canAnswer(lt: string): boolean;
   /**
    * 用了同一個學習目標 ID 的目標（D-157、syntax.md §2-3）：範圍是讀得懂的卡組（decks()），依 state 最近讀到的內容（讀不到的那一篇用上一次的）；
@@ -402,7 +402,7 @@ export interface State {
 
 /** 第一次載入最多等範圍檔多久（毫秒，tasks/exam-scope.md §4）。 */
 const EXAM_WAIT = 2000;
-const EMPTY_HISTORY: History = { reviews: [], changes: [], problems: [], cancelled: [], seen: [], held: [], incomplete: false };
+const EMPTY_HISTORY: History = { reviews: [], changes: [], problems: [], cancelled: [], seen: [], held: [], split: [], incomplete: false };
 const byPath = (a: DeckEntry, b: DeckEntry): number => a.path < b.path ? -1 : a.path > b.path ? 1 : 0;
 
 export function createState(options: StateOptions): State {
@@ -515,7 +515,7 @@ export function createState(options: StateOptions): State {
     if (seenIds?.of !== history) seenIds = { of: history, ids: new Set(history.seen) };
     return seenIds.ids;
   }
-  const tracker = createIdTracker({ random: options.random, logIds, partial: () => unread.size > 0, readable: deck => !needsUpdate(deck), reserved: options.reserved });
+  const tracker = createIdTracker({ random: options.random, logIds, history: () => history, partial: () => unread.size > 0, readable: deck => !needsUpdate(deck), reserved: options.reserved });
 
   /** 月檔還讀不到時記下的作答：t 可能撞到看不到的舊 undo（tasks/record-gaps.md §4、L2 的 R4），讀到之後才知道。 */
   const blind = new Map<string, { path: string; entry: Extract<NewEntry, { r: unknown }> }>();
@@ -621,15 +621,17 @@ export function createState(options: StateOptions): State {
     });
   }
   // 讀不懂的紀錄行停掉哪些：一個一個問的地方很多，照 history 物件的身分快取一個。
-  let stops: { of: History; stopped: (lt: string) => boolean } | null = null;
-  function stopped(lt: string): boolean {
-    if (stops?.of !== history) stops = { of: history, stopped: stoppedBy(history) };
-    return stops.stopped(lt);
+  let unreads: { of: History; by: (lt: string) => boolean } | null = null;
+  function unreadable(lt: string): boolean {
+    if (unreads?.of !== history) unreads = { of: history, by: unreadableBy(history) };
+    return unreads.by(lt);
   }
   /** 這個目標的紀錄讀得懂：不是讀不懂的紀錄行停掉的、紀錄不是不完整、那一筆不在需要新版的卡組裡（§5-2、§2-1）。 */
-  const readableLog = (lt: string): boolean => !stopped(lt) && !gatedIds.has(pointOf(lt));
-  /** 能寫這個目標新的作答與狀態變更：上面的門檻，加上它的 ID 沒有重複（D-157）。 */
-  const answerable = (lt: string): boolean => readableLog(lt) && !tracker.isDuplicate(pointOf(lt));
+  const readableLog = (lt: string): boolean => !unreadable(lt) && !gatedIds.has(pointOf(lt));
+  /** 能寫這個目標的狀態變更：上面的門檻，加上它的 ID 沒有重複（D-157）。 */
+  const changeable = (lt: string): boolean => readableLog(lt) && !tracker.isDuplicate(pointOf(lt));
+  /** 能寫這個目標新的作答：還要不是以前分開記、現在讀成一份的（§12-3）。 */
+  const answerable = (lt: string): boolean => changeable(lt) && !history.split.includes(lt);
   /**
    * answer 能不能寫這一行。分類和 encodeEntry 同一個順序（Codex L2 的 F2）：有 undo 就是取消，看它指到的每一筆作答的紀錄門檻（多帶的欄位
    * 不寫出、也不看；找不到那一筆照舊寫；不因 ID 重複擋：不能只因重複就禁止撤銷先前的誤記，D-157）；有 set 是變更，學習目標看 lt，卡組的狀態是從卡組的內容得出的，需要新版的卡組不寫（§2-1）；
@@ -637,7 +639,7 @@ export function createState(options: StateOptions): State {
    */
   function permits(entry: NewEntry): boolean {
     if ('undo' in entry) return history.reviews.every(review => review.t !== entry.undo || readableLog(review.lt));
-    if ('set' in entry) return 'deck' in entry ? !gated.includes(entry.deck) : 'lt' in entry ? answerable(entry.lt) : true;
+    if ('set' in entry) return 'deck' in entry ? !gated.includes(entry.deck) : 'lt' in entry ? changeable(entry.lt) : true;
     return answerable(entry.lt);
   }
   /** 這一篇（state 最近讀到的內容，或給了的這份文字）需要新版：Cards 不寫它（§2-1）。 */
@@ -693,7 +695,7 @@ export function createState(options: StateOptions): State {
   /** 單元索引：卡組或停掉的目標變了才重建；讀不懂的紀錄行停掉的目標看 history（syntax §5-2）。 */
   let indexed: { decks: DeckEntry[]; held: string; index: CatalogIndex } | null = null;
   function catalogIndex(): CatalogIndex {
-    const held = history.incomplete ? '*' : history.held.join('\n');
+    const held = history.incomplete ? '*' : [...history.held, '', ...history.split].join('\n');
     if (indexed?.decks !== planList || indexed.held !== held) indexed = { decks: planList, held, index: buildIndex(planList, stoppedBy(history)) };
     return indexed.index;
   }
@@ -1010,8 +1012,10 @@ export function createState(options: StateOptions): State {
   function answerLine(entry: NewEntry): QueuedLine | null {
     if (!life.loaded) throw Error('state 還沒 ready');
     if (!permits(entry)) return null;
+    const { split } = history;
     const queued = record(entry);
-    if ('undo' in entry && current && Date.parse(entry.undo) < dayStart(current.day, current.offset)) current = null;
+    // 取消的可能是唯一一次分開記的作答（§12-3）：先停的那一筆馬上恢復，也要重排。
+    if ('undo' in entry && current && (Date.parse(entry.undo) < dayStart(current.day, current.offset) || history.split !== split)) current = null;
     return queued;
   }
 

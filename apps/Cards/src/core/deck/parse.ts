@@ -1,16 +1,15 @@
 import { isMap, isScalar, parseDocument } from 'yaml';
-import { sha256 } from '@noble/hashes/sha2.js';
-import { bytesToHex } from '@noble/hashes/utils.js';
-import { readSourceParts, splitOutsideLinks, splitUnit, tracedSplit } from './sources.ts';
-import type { TracedPiece } from './sources.ts';
-import { expandTabs, linesOf, listTree, nameIds, questionSyntax, removeMiddle, stripId } from './markdown.ts';
+import { readEntryName } from './entry-name.ts';
+import { fingerprint } from './fingerprint.ts';
+import { splitUnit } from './sources.ts';
+import { createFieldReader, defaultFields, fieldStart, FORMAT1_FIELDS } from './fields.ts';
+import { linesOf, listTree, markdownOf, nameIds, questionSyntax, rawItem, stripId } from './markdown.ts';
 import type { Item, Line } from './markdown.ts';
 import { ALT_LIKE, altMentions, bareOptionProblems, comparedWith, markLowerHeads, hasOptionSeparator, optionsTaken, leadWordOf, pairWordOf, readKind, readTyping, typedAnswer } from './question-types.ts';
 import type { OptionLine } from './question-types.ts';
-import type { Deck, DeckProps, FieldColon, FieldName, Fields, Point, Problem, ProblemCode, Prompt, SourceFieldLayout, Span, Target, TargetLayout } from './types.ts';
+import { readFormat2 } from './format2/read.ts';
+import type { Deck, DeckProps, Point, Problem, ProblemCode, Prompt, Target, TargetLayout } from './types.ts';
 
-/** 資料欄位那一項的開頭（syntax §2-4）：名稱加全形或半形冒號，冒號前可以有空白。 */
-export const fieldStart = /^(出處|類型|重要性|狀態|備註|錯題補強)\s*[：:]/;
 /** 背面補充「記憶錨點：」（和 review/extras.ts 的 extraLabel 一樣只認全形冒號）；1 是寫在同一行的內容。 */
 const ANCHOR_LABEL = /^記憶錨點：([\s\S]*)$/;
 /** 單選的選項行（tasks/matching-single-choice.md §2）：只認全形冒號、緊接「選項」。 */
@@ -19,10 +18,7 @@ const OPTIONS_LABEL = /^選項：/;
 const OPTIONS_LIKE = /^\s*(?:\*\*)?\s*選項\s*(?:\*\*)?\s*[：:]/;
 /** 選項行寫在最上層時的提示（L2 第一輪 R7、第二輪 7）。 */
 const ROOT_OPTIONS = '選項行要自己一行，寫在學習目標底下、和題目同一層；寫在這裡照原本的讀法，不算選項';
-/** 同一行接別的欄位的分隔：`｜`，或半形的 `|` 後面接欄位名稱加冒號（D-170 第 12 點）；給 tracedSplit 用，連結裡的不算。 */
-export const FIELD_SEPARATOR = /｜|\|(?=\s*(?:出處|類型|重要性|狀態|備註|錯題補強)\s*[：:])/;
 const defaultProps = (): DeckProps => ({ term: null, subject: null, unit: null, materials: [], status: 'active', statusRead: 'missing', categories: [], isTranscript: false, need: null, format: 1, issues: [] });
-const defaultFields = (): Fields => ({ sources: [], type: null, importance: 'medium', paused: false, remarks: [], mistakes: [] });
 const string = (value: unknown): string | null => typeof value === 'string' ? value : null;
 const strings = (value: unknown): string[] => typeof value === 'string' ? [value] : Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
 
@@ -64,8 +60,8 @@ export function frontmatterLines(lines: readonly Line[]): { close: number } | 'u
   return close < 0 ? 'unclosed' : { close };
 }
 
-/** 屬性區讀不出來時怎麼做：原文有「格式」的整篇停（§12-1），要改好的是屬性區，不是更新外掛。 */
-const broken = (props: DeckProps): string => props.format === false ? '這一篇先不出題、不改它，請改好屬性區' : '先使用預設值';
+/** 屬性區讀不出來時怎麼做：原文有「格式」或「需要版本」的整篇停（§2-1、§12-1），要改好的是屬性區，不是更新外掛。 */
+const broken = (props: DeckProps): string => props.format === false || props.need === false ? '這一篇先不出題、不改它，請改好屬性區' : '先使用預設值';
 
 export function readProperties(lines: Line[]): { props: DeckProps; start: number; problems: Problem[] } {
   const props = defaultProps();
@@ -115,6 +111,10 @@ export function readProperties(lines: Line[]): { props: DeckProps; start: number
       props.format = readFormat(values['格式']);
       if (props.format === false) hint(lineOf('格式'), '屬性「格式」的值認不得：這一篇先不出題、不改它，請改成 2，或更新外掛');
     }
+    if (props.format === 2 && Object.hasOwn(values, '新卡')) {
+      if (string(values['新卡'])?.trim() === '自己背') props.selfPaced = true;
+      else hint(lineOf('新卡'), '屬性「新卡」只能寫「自己背」，這一行先當作沒寫');
+    }
     if (Object.hasOwn(values, '狀態')) {
       const status = values['狀態'];
       props.statusRead = status === '草稿' || status === '暫停' || status === '啟用' ? 'valid' : 'invalid';
@@ -128,27 +128,6 @@ export function readProperties(lines: Line[]): { props: DeckProps; start: number
     return { props: read, start, problems };
   }
   return { props, start, problems };
-}
-
-const encoder = new TextEncoder();
-function fingerprint(question: string, answer: string): string {
-  const normalize = (text: string): string => text.split('\n')
-    .map(line => line.replace(/^\s*(?:[-*+]|\d+[.)])\s+/, '').trim())
-    .join('\n').replace(/\s+/g, ' ').trim();
-  // 正反面各自整理，分隔的換行保留（任務的三個 SHA-256 驗算值）。
-  const normalized = normalize(question) + '\n' + normalize(answer);
-  return bytesToHex(sha256(encoder.encode(normalized)).subarray(0, 4));
-}
-
-/** node.text 的 [from, to) 在原文的位置（§3-2）；跨了兩行或是空的是 null。 */
-function textSpan(node: Item, from: number, to: number): Span | null {
-  if (from >= to) return null;
-  const textLines = node.text.split('\n');
-  let k = 0, base = 0;
-  while (k < textLines.length - 1 && from > base + textLines[k].length) { base += textLines[k].length + 1; k++; }
-  const start = node.starts[k];
-  if (!start || to > base + textLines[k].length) return null;
-  return { line: start.line, from: start.column + from - base, to: start.column + to - base };
 }
 
 /**
@@ -169,37 +148,19 @@ export function parseDeck(text: string, options?: { layout?: boolean; subject?: 
   const layouts = options?.layout ? new Map<number, TargetLayout>() : null;
   const result = (points: Point[]): Deck & { layout?: Map<number, TargetLayout> } => ({ props, points, targets, problems, ...(layouts ? { layout: layouts } : {}) });
   if (props.isTranscript) return result([]);
-  if (props.format !== 1) return { ...result(unreadPoints(lines)), unread: true };
+  if (props.format === false) return { ...result(unreadPoints(lines)), unread: true };
   // 文法、變化與句子排序只在英文的卡組（§1-1）：結尾的詞別科也會用。
   const subject = (props.subject ?? options?.subject ?? null)?.trim();
+  if (props.format === 2) {
+    const points = readFormat2(lines, start, props, { subject: subject ?? null, problems, layouts });
+    targets.push(...points.flatMap(point => point.faces));
+    return finish(points);
+  }
   const english = subject === '英文';
   const bare = options?.bare === true;
   const seenIds = new Set<string>();
   for (const root of listTree(lines, start)) {
-    const head = stripId(root.text);
-    const syntax = questionSyntax(head.text);
-    const implicit = syntax.colon >= 0 || syntax.blanks.length > 0;
-    let name = implicit ? (syntax.colon >= 0 ? head.text.slice(0, syntax.colon) : head.text) : head.text.split('\n')[0];
-    if (implicit) {
-      // 只移除程式碼與公式外、成對的記號；由後往前改，保留原本的位置。
-      for (const { start, end } of questionSyntax(name).blanks.reverse()) {
-        name = name.slice(0, start) + name.slice(start + 2, end - 2) + name.slice(end);
-      }
-      name = name.trim().replaceAll('\n', ' ');
-    }
-    // 明確目標的名稱那一行：行中只有一個程式格式的 ID 時照樣認得；兩個以上或和行尾的不同是身分衝突（D-134）。
-    let id = implicit ? null : head.id;
-    let idProblem: 'misplaced-id' | 'ambiguous-id' | null = null;
-    let idCandidates: string[] | undefined;
-    if (!implicit) {
-      const firstLine = root.text.split('\n')[0];
-      const found = nameIds(firstLine);
-      if (found.middle.length) {
-        const distinct = [...new Set([...found.middle.map(m => m.id), ...(found.trailing ? [found.trailing.id] : [])])];
-        name = removeMiddle(found.trailing ? firstLine.slice(0, found.trailing.start) : firstLine, found.middle).trim();
-        if (distinct.length === 1) { id = distinct[0]; idProblem = 'misplaced-id'; } else { id = null; idProblem = 'ambiguous-id'; idCandidates = distinct; }
-      }
-    }
+    const { name, implicit, id, problem: idProblem, candidates: idCandidates } = readEntryName(root);
     // 方向前面的空白半形全形都算，pairKey 不留尾端空白（tasks/question-type-seam.md §3 第 2 點）。
     const directionMatch = /[ 　]+(英翻中|中翻英)$/.exec(name);
     const fields = defaultFields();
@@ -217,140 +178,17 @@ export function parseDeck(text: string, options?: { layout?: boolean; subject?: 
     };
     if (idProblem === 'misplaced-id') addProblem(root, idProblem, '學習目標 ID 跑到名稱中間；照樣認得，存檔時移回行尾');
     if (idProblem === 'ambiguous-id') addProblem(root, idProblem, '學習目標那一行有兩個以上的 ID，先不出題，等家長選要用哪一個', 'error');
-    const seenFields = new Set<string>();
-    // 出處的原文位置（§3-3）：和讀欄位同一次遞迴收集，順序和 fields.sources 一致。
-    const sourceFields: SourceFieldLayout[] = [], entries: (Span | null)[] = [], fieldColons: FieldColon[] = [];
-    /** piece 遮罩後的 [from, to) 照頓號切，每一項照順序加進出處，記原文位置；切不出連續的原文（私用區字元）是 null。 */
-    function addSources(node: Item, piece: TracedPiece, from: number, to: number): void {
-      let begin = from;
-      for (let at = from; at <= to; at++) {
-        if (at < to && piece.masked[at] !== '、') continue;
-        let a = begin, b = at;
-        begin = at + 1;
-        while (a < b && /\s/.test(piece.masked[a])) a++;
-        while (b > a && /\s/.test(piece.masked[b - 1])) b--;
-        const range = piece.range(a, b);
-        if (!range) continue;
-        fields.sources.push(range.text);
-        entries.push(node.text.slice(range.from, range.to) === range.text ? textSpan(node, range.from, range.to) : null);
-      }
-    }
-    function collectFields(node: Item): void {
-      let values: string[] | null = null;
-      let field: SourceFieldLayout | null = null;
-      if (fieldStart.test(node.text)) {
-        // 半形的 `|` 後面接欄位名稱加冒號也是分隔（D-170 第 12 點）；連結裡的不算（`[[筆記|類型：x]]`）。
-        const pieces = tracedSplit(node.text, FIELD_SEPARATOR);
-        for (const piece of pieces) {
-          const segment = piece.text;
-          const match = /^\s*([^：:]+?)\s*[：:]\s*([\s\S]*?)\s*$/.exec(segment);
-          const key = match?.[1] ?? '', value = match?.[2] ?? '';
-          // 位置看遮罩後的字（§1-2、§3-2）：連結藏成短字，分隔符號與私用區字元都對得回原文。名稱一定在連結前面，所以和 key 相同。
-          const masked = /^\s*([^：:]+?)\s*([：:])\s*([\s\S]*?)\s*$/d.exec(piece.masked);
-          const at = (from: number, to: number): Span | null => { const range = piece.range(from, to); return range && textSpan(node, range.from, range.to); };
-          const group = (index: number): Span | null => { const found = masked?.indices?.[index]; return found ? at(found[0], found[1]) : null; };
-          if (!['出處', '類型', '重要性', '狀態', '備註', '錯題補強'].includes(key)) {
-            const columns = at(piece.masked.length - piece.masked.trimStart().length, piece.masked.trimEnd().length) ?? undefined;
-            addProblem(node, 'unknown-field', '資料中有不認得的欄位，已忽略這一段', 'hint', columns);
-            if (OPTIONS_LIKE.test(segment)) addProblem(node, 'options-invalid', '選項行要自己一行，寫在學習目標底下、和題目同一層，不接在資料欄位那一行；這一段已忽略', 'hint', columns);
-            continue;
-          }
-          const name = masked?.[1] === key ? group(1) : null, colon = masked?.[1] === key ? group(2) : null;
-          if (name && colon) fieldColons.push({ field: key as FieldName, name, colon });
-          const valueSpan = (): Problem['columns'] => group(3) ?? undefined;
-          if (key === '出處') {
-            const indices = masked?.indices?.[3];
-            if (indices) addSources(node, piece, indices[0], indices[1]);
-            if (name && colon) {
-              // 值是冒號後面同一行的字，到這一段或這一行結束；那一行沒有字是 null（值寫在子項目，或沒有值）。
-              const after = masked?.indices?.[2]?.[1] ?? piece.masked.length;
-              let a = after;
-              while (a < piece.masked.length && /[^\S\n]/.test(piece.masked[a])) a++;
-              let b = piece.masked.indexOf('\n', a);
-              if (b < 0) b = piece.masked.length;
-              while (b > a && /\s/.test(piece.masked[b - 1])) b--;
-              field = { line: node.line, name, colon, value: at(a, b), joined: pieces.length > 1, continued: node.starts.length > 1, children: [] };
-              sourceFields.push(field);
-            }
-          } else if (key === '備註' || key === '錯題補強') {
-            addValues(key === '備註' ? fields.remarks : fields.mistakes, value);
-          } else {
-            if (seenFields.has(key)) { addProblem(node, 'duplicate-field', '「' + key + '」寫了兩次，使用第一個', 'hint', valueSpan()); continue; }
-            seenFields.add(key);
-            if (key === '類型') fields.type = value || null;
-            if (key === '重要性') {
-              const importance = ({ 高: 'high', 中: 'medium', 低: 'low' } as const)[value as '高' | '中' | '低'];
-              if (importance) fields.importance = importance;
-              else addProblem(node, 'unknown-field-value', '重要性的值認不得，先當作中', 'hint', valueSpan());
-            }
-            if (key === '狀態') {
-              if (value === '暫停') fields.paused = true;
-              else if (value !== '啟用') {
-                fields.statusInvalid = true;
-                addProblem(node, 'unknown-field-value', '狀態的值認不得，先當作啟用', 'hint', valueSpan());
-              }
-            }
-          }
-        }
-        values = fieldChildren(node, pieces.length > 1);
-      }
-      // 一項一項走，普通的子項目和帶欄位名稱的子項目混著寫時，順序照筆記（D-164 第 5 點）。
-      for (const child of node.children) {
-        if (values && !fieldStart.test(child.text)) {
-          if (values === fields.sources) {
-            // 出處的子項目：整項是一段，照頓號切；欄位那一項沒有 ｜，所以只有一個出處欄位（fieldChildren）。
-            const [whole] = tracedSplit(child.text, /(?!)/);
-            addSources(child, whole, 0, whole.masked.length);
-            field?.children.push(child.line);
-            // 子項目有接續行，和那一欄有接續行一樣（L2 第二輪 R13：寫回不寫進接續行，§8）。
-            if (field && child.starts.length > 1) field.continued = true;
-          } else addValues(values, child.text);
-        }
-        collectFields(child);
-      }
-    }
-    /** 頓號分隔的值，照順序加進去，重複的只留第一個（備註、錯題補強；出處用 addSources，讀完才去重，D-170 第 6 點）。 */
-    function addValues(destination: string[], text: string): void {
-      for (const entry of splitOutsideLinks(text, /、/).map(v => v.trim()).filter(Boolean)) if (!destination.includes(entry)) destination.push(entry);
-    }
-    /**
-     * 資料欄位分行（§9-4、D-164 第 4 點）：出處、備註、錯題補強底下的子項目和寫在同一行相同，回傳要加到哪裡；開頭是欄位名稱的子項目是別的欄位（collectFields 的遞迴）。
-     * 其他欄位帶子項目、同一行有｜又帶子項目、子項目底下還有子項目：忽略並提示，不默默不見。一個欄位提示一次。
-     */
-    function fieldChildren(node: Item, joined: boolean): string[] | null {
-      const values = node.children.filter(child => !fieldStart.test(child.text));
-      if (!values.length) return null;
-      const key = /^\s*([^：:]+?)\s*[：:]/.exec(node.text)?.[1] ?? '';
-      const destination = key === '出處' ? fields.sources : key === '備註' ? fields.remarks : key === '錯題補強' ? fields.mistakes : null;
-      if (joined || !destination) {
-        addProblem(values[0], 'field-children', joined ? '同一行有「｜」的資料，底下的子項目已忽略' : '「' + key + '」底下的子項目已忽略；這個欄位寫在同一行');
-        return null;
-      }
-      const deeper = values.find(child => child.children.some(each => !fieldStart.test(each.text)));
-      if (deeper) addProblem(deeper, 'field-children', '「' + key + '」的子項目底下再分層的部分已忽略');
-      return destination;
-    }
+    const reader = createFieldReader(fields, addProblem, { unknown: (node, segment, columns) => {
+      if (OPTIONS_LIKE.test(segment)) addProblem(node, 'options-invalid', '選項行要自己一行，寫在學習目標底下、和題目同一層，不接在資料欄位那一行；這一段已忽略', 'hint', columns);
+    } });
     // 補充或多行答案裡的資料也屬於整個目標。
-    for (const child of root.children) collectFields(child);
-    /** 一項連同底下的子項目的原文；資料欄位不放（collectFields 讀了）。 */
-    function markdown(node: Item, base = node.indent, nested = false): string {
-      if (fieldStart.test(node.text)) return '';
-      const prefix = nested ? ' '.repeat(node.indent - base) + lines[node.line].raw.trimStart().match(/^(?:[-*+]|\d+[.)])\s*/)?.[0] : '';
-      const body = (prefix ?? '') + node.text;
-      return [body, ...node.children.map(child => markdown(child, base, true)).filter(Boolean)].join('\n');
-    }
+    for (const child of root.children) reader.read(child);
+    const markdown = (node: Item): string => markdownOf(lines, node, FORMAT1_FIELDS.starts);
     /**
      * 題目的一項補充。另一種排法照它在原文的範圍放（L2 第一輪 R2、第二輪 F4、第三輪 F9、第四輪 F11）：底下的資料欄位、子項目，清單不建項目的圍欄程式碼與引言都在，
      * 有就多出一行、不認（order.ts 的 readOther）；欄位照樣屬於整個目標。
      */
-    const extraOf = (child: Item): string => {
-      if (!ALT_LIKE.test(child.text)) return markdown(child);
-      // 整段照原文（L2 第三輪 F9）：接續行、子項目、後面的段落照原本的順序，不只取最後一條接續行之後的。
-      // 照項目內容的起始欄去掉外層的縮排、留下裡面的相對縮排（第四輪 F11），空一行後的段落不會多出四欄變成程式碼區塊。
-      const rest = lines.slice(child.line + 1, child.end).map(({ raw }) =>
-        raw.trim() ? ' '.repeat(Math.max(0, /^ */.exec(expandTabs(raw))![0].length - child.contentColumn)) + raw.trim() : '');
-      return [lines[child.line].raw.slice(child.starts[0].column).trimEnd(), ...rest].join('\n');
-    };
+    const extraOf = (child: Item): string => ALT_LIKE.test(child.text) ? rawItem(lines, child) : markdown(child);
     /** 寫在題目的下一層、當成那一題補充的另一種排法：句子排序在 readKind 讀，其他卡型下面提示；其他位置的由 misplaced 提示。 */
     const placed = new Set<Item>();
     const placeAlternatives = (children: readonly Item[]): void => {
@@ -483,16 +321,19 @@ export function parseDeck(text: string, options?: { layout?: boolean; subject?: 
     }
     targets.push(target);
     if (layouts) {
-      // 段的位置是在那一項原文裡的位置：那一項切不出原文時，它的段也沒有位置。
-      const parts = readSourceParts(fields.sources, props).map(part => entries[part.entry] ? part : { ...part, from: null, to: null });
-      layouts.set(root.line, { fields: sourceFields, entries, parts, fieldColons, end: root.end });
+      layouts.set(root.line, reader.layout(props, root.end));
     }
   }
-  manyGroups(targets);
-  // 英文句子排序句首那塊寫成大寫的（D-266 第 4 點）：要整份讀完才知道哪些字在句中也大寫。
-  if (english) markLowerHeads(targets);
-  problems.sort((a, b) => a.line - b.line);
-  return result(targets.map(pointOfTarget));
+  return finish(targets.map(pointOfTarget));
+
+  /** 要整篇讀完才知道的：一列可以放好幾個的單選、英文句子排序句首那塊寫成大寫的（D-266 第 4 點：哪些字在句中也大寫）。 */
+  function finish(points: Point[]): ReturnType<typeof result> {
+    const shown = targets.flatMap(target => target.variants ?? [target]);
+    manyGroups(shown);
+    if (subject === '英文') markLowerHeads(shown);
+    problems.sort((a, b) => a.line - b.line);
+    return result(points);
+  }
 }
 
 /** 舊格式：一個目標就是一個知識點。 */

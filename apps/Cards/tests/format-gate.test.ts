@@ -11,7 +11,7 @@ import { createMemoryEditor } from './helpers/editor.ts';
 import { createMemoryFiles } from './helpers/memory-files.ts';
 import type { MemoryFiles } from './helpers/memory-files.ts';
 
-// 讀不讀這個格式（syntax.md §12-1、tasks/format-2-reader.md §4 第 6 點、§5 PR 1）：這一版還沒有格式 2 的讀法，寫了 `格式` 的一篇
+// 讀不讀這個格式（syntax.md §12-1、tasks/format-2-reader.md §4 第 6 點、§5 PR 1）：0.8.0 以前格式 2 還沒打開，寫了 `格式` 的一篇
 // 整篇擋住：不出題、不寫檔、不寫紀錄，裡面的 ID 照樣占用。
 
 const OLD = '0.7.1', HERE = OLD + '+1a2b3c4';
@@ -67,7 +67,10 @@ void test('needsNewer：格式讀不懂的每一版都不讀；格式 2 要到�
   for (const [lines, version, want] of cases) assert.equal(needsNewer(props(...lines), version), want, `${lines.join('、')}，${String(version)}`);
 });
 
-for (const [name, text] of BLOCKED) {
+/** 格式 2 讀得出內容（format2-read.test.ts），只是這一版還不出題、不寫：占用的 ID 看它自己的讀法，題目那一行的不算。 */
+const isFormat2 = (text: string): boolean => parseDeck(text).props.format === 2;
+
+for (const [name, text] of BLOCKED) if (!isFormat2(text)) {
   void test(`這一版不讀的格式（${name}）：沒有題目可出，行尾的 ID 都算占用，補 ID、換 ID、縮排都不動它`, () => {
     // 縮太多的題目、寫在中間的 ID：讀得懂的話存檔會改。
     const messy = text + '- 名稱 ^aaaaac 後面還有字 ^aaaaac\n          - 縮太多 :: 答案\n';
@@ -98,6 +101,8 @@ async function setup(t: TestContext, vault: Record<string, string>): Promise<Har
 
 for (const [name, text] of BLOCKED) {
   void test(`這一版不讀的格式（${name}）：不出題、存檔不改一個字、不寫紀錄；別篇同一個 ID 也停，新的 ID 避開它`, async t => {
+    const inside = occupiedIds(parseDeck(text));
+    assert.deepEqual(inside, isFormat2(text) ? ['aaaaaa'] : ['aaaaaa', 'aaaaab']);
     const h = await setup(t, { [NEW]: text, [P]: goal('aaaaaa') + goal('bbbbbb') + '- 新目標\n    - Q :: A\n' });
     assert.deepEqual([h.share(), h.state.blocked().decks, h.state.decks().map(deck => deck.path)], [['bbbbbb'], [NEW], [P]]);
     assert.deepEqual(h.state.deckStatus(NEW), { missing: 0, issues: [], malformed: [], needsUpdate: true });
@@ -107,7 +112,7 @@ for (const [name, text] of BLOCKED) {
     assert.equal(await h.state.fillIds(NEW), false);
     assert.deepEqual([editor.value, editor.applies, h.texts.get(NEW), h.modifies.includes(NEW)], [text, 0, text, false]);
     // 裡面的 ID 不能寫作答；配新 ID 時避開（random 固定從 aaaaaa 開始找）。
-    assert.deepEqual(['aaaaaa', 'aaaaab', 'bbbbbb'].map(id => h.state.canAnswer(id)), [false, false, true]);
+    assert.deepEqual([...inside, 'bbbbbb'].map(id => h.state.canAnswer(id)), [...inside.map(() => false), true]);
     assert.equal(h.state.answer({ lt: 'aaaaaa', r: 'good', v: '12345678' }), null);
     assert.equal(await h.state.fillIds(P), true);
     assert.match(h.texts.get(P)!, /- 新目標 \^aaaaac\n/);
@@ -206,10 +211,11 @@ void test('讀不出格式的一篇，行中的 ID 和一行兩個 ID 也都算�
   assert.match(h.texts.get(P)!, /- 新目標 \^aaaaad\n/);
 });
 
-void test('屬性區讀不出來的提示：有「格式」的寫整篇停、要改好屬性區，沒有的照舊用預設值', () => {
+void test('屬性區讀不出來的提示：有「格式」「需要版本」的寫整篇停、要改好屬性區，沒有的照舊用預設值', () => {
   const hint = (text: string) => parseDeck(text).problems.map(problem => problem.message);
   assert.deepEqual(hint(properties('單元: [', '格式: 2') + BODY), ['屬性區塊寫法有問題，這一篇先不出題、不改它，請改好屬性區']);
   assert.deepEqual(hint('---\n格式: 2\n' + BODY), ['屬性區塊沒有結束，Obsidian 把它當成一般文字；這一篇先不出題、不改它，請改好屬性區']);
+  assert.deepEqual(hint(properties('單元: [', '需要版本: 0.7.0') + BODY), ['屬性區塊寫法有問題，這一篇先不出題、不改它，請改好屬性區'], '只有「需要版本」也是整篇停');
   assert.deepEqual(hint(properties('單元: [')), ['屬性區塊寫法有問題，先使用預設值']);
 });
 

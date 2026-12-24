@@ -11,7 +11,7 @@ const SENTENCE_END = /^[，。；！？：,;!?]+[」』）)】〕》〉"”’]*
  * 題目照句尾標點切成每一句，連同自己的標點；==…== 裡面的標點不切，句子之間的空白拿掉。
  * 有填空以外的行內 Markdown 時不切（plainOr couplet：切開會把結構拆成兩半，L2 R4），整句交給渲染器（照一般的方式換行）。
  */
-function coupletLines(text: string): string[] {
+export function coupletLines(text: string): string[] {
   if (plainOr(text, 'couplet') === null) return [text.trim()];
   const lines: string[] = [];
   let start = 0, inside = false;

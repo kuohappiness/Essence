@@ -12,6 +12,8 @@ export interface Item {
   section: string | null;
   /** section 是第幾個分組的標題（從 0 算）；同名的兩個標題靠它分（接句卡 L2 R1、R5）。沒有標題是 null。 */
   sectionIndex: number | null;
+  /** 在「以後再做」的標題底下（syntax.md §12-9），到下一個同級或更高的標題為止；格式 2 才看。 */
+  later?: true;
 }
 export function linesOf(text: string): Line[] {
   const lines: Line[] = [];
@@ -103,7 +105,7 @@ export function questionSyntax(text: string): { colon: number; blanks: { start: 
 }
 export function listTree(lines: Line[], start: number): Item[] {
   const roots: Item[] = [], stack: Item[] = [];
-  let section: string | null = null, sectionIndex: number | null = null;
+  let section: string | null = null, sectionIndex: number | null = null, laterLevel: number | null = null;
   let fence: { char: string; count: number; contentColumn: number } | null = null;
   // 上一行是哪個項目的段落文字；下一行沒有空行又縮排不夠時，照 CommonMark 接在這段後面（Obsidian 相同，W5 對照）。
   let paragraph: Item | null = null;
@@ -146,7 +148,10 @@ export function listTree(lines: Line[], start: number): Item[] {
     const heading = /^(#{1,6})(?:\s+(.*)|$)/.exec(trimmed);
     // 只有不在任何項目內容裡的標題才分組；在項目內容裡的是那一項的文字。
     if (heading && indent < 4 && (!stack.length || indent < stack[0].contentColumn)) {
-      section = (heading[2] ?? '').replace(/\s+#+\s*$/, '').trim(); sectionIndex = (sectionIndex ?? -1) + 1; stack.length = 0; paragraph = null; inside = false; continue;
+      section = (heading[2] ?? '').replace(/\s+#+\s*$/, '').trim(); sectionIndex = (sectionIndex ?? -1) + 1; stack.length = 0; paragraph = null; inside = false;
+      if (laterLevel !== null && heading[1].length <= laterLevel) laterLevel = null;
+      if (laterLevel === null && section === '以後再做') laterLevel = heading[1].length;
+      continue;
     }
     const thematic = /^(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$/.test(trimmed);
     // 標題與分隔線（相對所屬項目縮排不到 4 欄）是自己的區塊：打斷段落，`- - -` 也不是清單項目（CommonMark 4.1）。
@@ -168,6 +173,7 @@ export function listTree(lines: Line[], start: number): Item[] {
       }
       const item: Item = { line: i, end: i + 1, indent, contentColumn: indent + match[2].length + gap,
         text: body.trimEnd(), starts: [{ line: i, column: raw.length - body.length }], children: [], section, sectionIndex };
+      if (laterLevel !== null) item.later = true;
       (stack.at(-1)?.children ?? roots).push(item);
       stack.push(item);
       paragraph = body.trim() ? item : null; inside = false;
@@ -191,4 +197,20 @@ export function listTree(lines: Line[], start: number): Item[] {
     }
   }
   return roots;
+}
+/** 一項連同底下的子項目的原文，去掉這一項的縮排；資料欄位（isData）不放，它不顯示。 */
+export function markdownOf(lines: readonly Line[], node: Item, isData: (text: string) => boolean, base = node.indent, nested = false): string {
+  if (isData(node.text)) return '';
+  const prefix = nested ? ' '.repeat(node.indent - base) + lines[node.line].raw.trimStart().match(/^(?:[-*+]|\d+[.)])\s*/)?.[0] : '';
+  const body = (prefix ?? '') + node.text;
+  return [body, ...node.children.map(child => markdownOf(lines, child, isData, base, true)).filter(Boolean)].join('\n');
+}
+/**
+ * 一項在原文的整段（L2 第三輪 F9）：接續行、子項目、後面的段落照原本的順序，資料欄位、圍欄程式碼與引言都在。
+ * 照項目內容的起始欄去掉外層的縮排、留下裡面的相對縮排（第四輪 F11），空一行後的段落不會多出四欄變成程式碼區塊。
+ */
+export function rawItem(lines: readonly Line[], node: Item): string {
+  const rest = lines.slice(node.line + 1, node.end).map(({ raw }) =>
+    raw.trim() ? ' '.repeat(Math.max(0, /^ */.exec(expandTabs(raw))![0].length - node.contentColumn)) + raw.trim() : '');
+  return [lines[node.line].raw.slice(node.starts[0].column).trimEnd(), ...rest].join('\n');
 }

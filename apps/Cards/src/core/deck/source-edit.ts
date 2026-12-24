@@ -1,7 +1,8 @@
 import { expandTabs, linesOf, listTree, maskInline, questionSyntax, stripId } from './markdown.ts';
 import type { Item, Line } from './markdown.ts';
 import { needsNewer } from './need.ts';
-import { FIELD_SEPARATOR, fieldStart, parseDeck, readProperties } from './parse.ts';
+import { FIELD_SEPARATOR, fieldStart } from './fields.ts';
+import { parseDeck, readProperties } from './parse.ts';
 import { isAiSupplement, readSourceParts, sourceLinks, splitOutsideLinks, tracedSplit } from './sources.ts';
 import type { SourceItem, SourceOwner, SourcePart } from './sources.ts';
 import type { Deck, SourceFieldLayout, Span, Target, TargetLayout } from './types.ts';

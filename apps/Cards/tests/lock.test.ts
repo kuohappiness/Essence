@@ -228,9 +228,9 @@ void test('鎖定的範圍和 parseDeck 對照：每個有 ID 的明確目標都
   ];
   for (const text of [...examples, ...extra]) {
     const locked = new Set(scanTokens(Text.of(text.split(/\r?\n/))).map(t => t.id));
-    for (const target of parseDeck(text).targets) {
+    for (const point of parseDeck(text).points) {
       // 名稱是空的（`- ^aaaaaa`）不鎖：游標停在 ID 前面會打進清單符號裡。
-      if (target.id && !target.implicit && target.name) assert.ok(locked.has(target.id), text.slice(0, 60) + '：' + target.id);
+      if (point.id && !point.implicit && point.name) assert.ok(locked.has(point.id), text.slice(0, 60) + '：' + point.id);
     }
   }
   assert.deepEqual(scanTokens(Text.of(extra[0].split('\n'))).map(t => t.id), ['bbbbbb']);

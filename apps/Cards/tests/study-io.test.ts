@@ -210,7 +210,7 @@ void test('合法的每一種都寫得出去，寫出來的字不變', async () 
 void test('寫檔後 readHistory 讀回；不存在回空，子資料夾與非 jsonl 都不讀', async () => {
   const memory = createMemoryFiles();
   const { files } = memory;
-  assert.deepEqual(await readHistory(files), { reviews: [], changes: [], problems: [], cancelled: [], seen: [], held: [], incomplete: false });
+  assert.deepEqual(await readHistory(files), { reviews: [], changes: [], problems: [], cancelled: [], seen: [], held: [], split: [], incomplete: false });
   const writer = createLogWriter(files, { device: 'Phone-abcd', now: () => at, offset: () => 480 });
   const t1 = writer.write(answer).t;
   const t2 = writer.write(answer).t;

@@ -26,7 +26,8 @@ export interface PreviewOptions {
  * 比較卡（tasks/question-type-seam.md §9）：一組的卡放在組裡第一個目標的位置。多音字（tasks/polyphone-pick.md §3-4）：第一次的卡加其餘的句子各一張。
  */
 function cardsOf(path: string, targets: readonly Target[]): Card[] {
-  const ok = targets.filter(target => target.ok);
+  // 混了好幾種題型的一份（格式 2），每一種照自己的樣子出。
+  const ok = targets.filter(target => target.ok).flatMap(target => target.variants ?? [target]);
   const groups = new Set<string>(), singles = new Set<string>();
   return ok.flatMap(target => {
     const plain = (): Card[] => target.prompts.map(prompt => cardOf({ lt: target.id ?? '', deck: path, target, prompt, isNew: false, early: false }));

@@ -2,12 +2,13 @@ import type { Target } from '../deck/index.ts';
 import { cardGroupKey, cardOf, choiceCardOf, pickCardOf, singleCardKey, singleCardOf } from './compose.ts';
 import { dueAt, recall, replay } from './fsrs.ts';
 import { retiredTo } from './self.ts';
-import { compareText, firstAtOrAfter, retentionOf } from './shared.ts';
-import { choosePrompt, joins, wrong } from './session.ts';
+import { pointOf } from './keys.ts';
+import { compareNote, compareText, firstAtOrAfter, retentionOf } from './shared.ts';
+import { choosePrompt, joins, variantOf, wrong } from './session.ts';
 import { shownWith } from './shown.ts';
 import { dayOf, dayStart } from './time.ts';
 import type { PickMate } from './compose.ts';
-import type { DeckEntry, Memory, MemoryColor, Next, ReviewEntry, Slot, TodayInput } from './types.ts';
+import type { DeckEntry, Memory, MemoryColor, Next, Past, ReviewEntry, Slot, TodayInput } from './types.ts';
 
 // 全部卡的一輪（D-097、D-146、D-163 第 4 點）：依目標集合選卡（D-142 原則 5）。Today.slots 只有今天會出的目標，所以不能借 more。
 // 一輪從 since 算：從頭練是按下去的時間，今天稍早答過的這一輪照樣出；接著做（D-269）是今天的界線，今天答對過的不再出；since 之後的作答裡最後一次是記住了或太簡單的算完成；答錯照 D-062 的時間再出。
@@ -23,11 +24,17 @@ interface Item { id: string; path: string; entry: DeckEntry; target: Target }
 interface Placed { id: string; path: string; target: Target }
 type Partner<T extends Placed> = (item: Placed) => T | undefined;
 
-/** 接句卡配對用的位置：同一篇、同一個詩名小標題（照第幾個標題）、第幾句；沒有詩名或編號時 null。index 給了就換成那一句。 */
+/**
+ * 接句卡配對用的位置：同一篇、同一個詩名小標題（照第幾個標題）、第幾句；沒有詩名或編號時 null。index 給了就換成那一句。
+ * 格式 2 一筆是一聯（鍵有後面那一段，syntax.md §12-3），看同一筆的上句、下句。
+ */
 export function coupletKey(item: Placed, index?: number): string | null {
   const { kind, sectionIndex } = item.target;
   const couplet = kind?.id === 'couplet' ? kind.couplet : undefined;
-  if (!couplet || couplet.title === null || couplet.index === null) return null;
+  if (!couplet || couplet.index === null) return null;
+  const point = pointOf(item.id);
+  if (point !== item.id) return JSON.stringify([item.path, point, index ?? couplet.index]);
+  if (couplet.title === null) return null;
   return JSON.stringify([item.path, sectionIndex, index ?? couplet.index]);
 }
 
@@ -199,7 +206,7 @@ function roundOrder(items: readonly Item[], memories: ReadonlyMap<string, Memory
     if (group === 0 && x && y) return dueOf(a, x) - dueOf(b, y) || compareText(a.id, b.id);
     if (group === 1 && x && y) return IMPORTANCE[a.target.fields.importance] - IMPORTANCE[b.target.fields.importance] || recall(x, start) - recall(y, start) || compareText(a.id, b.id);
     if ((group === 2 || group === 4) && x && y) return recall(x, since) - recall(y, since) || compareText(a.id, b.id);
-    return compareText(a.path, b.path) || a.target.line - b.target.line;
+    return compareText(a.path, b.path) || compareNote(a.target, b.target);
   };
   const ordered = [...items].sort(compare);
   // 同一篇裡同一個字的兩個方向：英翻中排到中翻英前面。
@@ -212,12 +219,18 @@ function roundOrder(items: readonly Item[], memories: ReadonlyMap<string, Memory
   return ordered;
 }
 
+/** 這幾次作答的出題歷史，與答對過沒有。 */
+const slotHistory = (prior: readonly ReviewEntry[]): Past => ({ seen: shownWith(new Map(), prior), correct: prior.some(entry => entry.r === 'good' || entry.r === 'easy') });
+
 /** 這一輪下一張：規則和今天的份一樣：到時間的先，再來是新的，沒有別張時提早出（early）；成對的卡隔開（chooseSpaced）。全部答對是 done。 */
 export function practiceNext(input: TodayInput, ids: readonly string[], since: number): Next {
   const reviews = input.history.reviews;
-  const items = itemsOf(input, ids);
-  const wanted = new Set(items.map(item => item.id));
+  const whole = itemsOf(input, ids);
+  const wanted = new Set(whole.map(item => item.id));
   const before = reviews.slice(0, firstAtOrAfter(reviews, since)).filter(entry => wanted.has(entry.lt));
+  const priorOf = (id: string): ReviewEntry[] => before.filter(entry => entry.lt === id && entry.src !== 'mistake');
+  // 混了好幾種題型的一份，這一輪從頭到尾出同一種：看這一輪以前的紀錄選。
+  const items = whole.map(item => item.target.variants ? { ...item, target: variantOf(item.target, slotHistory(priorOf(item.id))) } : item);
   const memories = replay(before);
   const { valid, any } = roundAnswers(reviews, since);
   // 再出的時間看到現在為止全部的作答（含這一輪），和今天的份相同。
@@ -242,9 +255,7 @@ export function practiceNext(input: TodayInput, ids: readonly string[], since: n
       return each && wrong(valid.get(lt)?.at(-1)) ? cardGroupKey(each.path, each.target) : null;
     });
   if (!item) return { kind: 'done' };
-  const priorOf = (id: string): ReviewEntry[] => before.filter(entry => entry.lt === id && entry.src !== 'mistake');
-  const prior = priorOf(item.id);
-  const seen = shownWith(new Map(), prior);
+  const { seen, correct } = slotHistory(priorOf(item.id));
   // 併卡的目標（比較卡、單選）：出題歷史是本輪以前加上這一輪；答錯的到時間了才併（joins）。
   const mateOf = (each: Item): PickMate => ({ lt: each.id, target: each.target, shown: shownWith(shownWith(new Map(), priorOf(each.id)), valid.get(each.id) ?? []) });
   const dueBy = (each: Item): boolean => {
@@ -277,7 +288,7 @@ export function practiceNext(input: TodayInput, ids: readonly string[], since: n
   }
   const slot: Slot = {
     target: item.target, pair: null, memory: memories.get(item.id) ?? null, retention: retentionOf(input, item.entry, item.target), inExam: input.exam?.contains(item.entry, item.target) ?? false,
-    correct: prior.some(entry => entry.r === 'good' || entry.r === 'easy'), seen,
+    correct, seen,
   };
   const prompt = choosePrompt(slot, valid.get(item.id) ?? []);
   return { kind: 'card', card: cardOf({

@@ -1,4 +1,5 @@
 import type { Choice, PickGroup, PoemOrder, Prompt, SentenceCells, SentenceOrder, Single, Target } from '../deck/index.ts';
+import { compareNote } from './shared.ts';
 import type { Blank, Card, CardGroup, Shown } from './types.ts';
 
 // 題型接點的第二個（D-181）：這張卡是哪一種題型、有哪幾格。其他三個在 core/deck/question-types.ts、review/flow.ts、ui/screens.tsx。
@@ -61,7 +62,7 @@ function shuffled<T>(items: readonly T[], random: () => number): T[] {
 const seedOf = (cells: readonly Blank[]): string => cells.map(cell => cell.prompt.fingerprint).sort().join(' ');
 
 /** 這個目標的句子照該出的順序（§5-2）：最久沒出的（沒出過的先）；一樣久的，次數少的先；再一樣照筆記順序。指紋相同的算一句。 */
-function rotation(target: Target, shown: Shown): Prompt[] {
+export function rotation(target: Pick<Target, 'prompts'>, shown: Shown): Prompt[] {
   const prints = new Set<string>();
   const distinct = target.prompts.filter(prompt => {
     if (prints.has(prompt.fingerprint)) return false;
@@ -111,7 +112,7 @@ export function pickCardOf(fields: { deck: string; isNew: boolean; early: boolea
   const cells: Blank[] = [];
   const rest: { mate: PickMate; prompt: Prompt }[] = [];
   // 照筆記順序排，範圍怎麼排都是同一張卡。
-  for (const mate of [...mates].sort((a, b) => a.target.line - b.target.line)) {
+  for (const mate of [...mates].sort((a, b) => compareNote(a.target, b.target))) {
     const order = rotation(mate.target, mate.shown);
     const count = group.members.length === 2 && mate.shown.size > 0 ? 2 : 1;
     for (const prompt of order.slice(0, count)) cells.push(cellOf(group, mate, prompt));
@@ -246,7 +247,7 @@ export function singleCardOf(fields: { deck: string; isNew: boolean; early: bool
   const chosen = mates[0];
   const single = singleOf(chosen.target);
   if (!single) throw TypeError('不是單選：' + chosen.target.name);
-  const cells = [...mates].sort((a, b) => a.target.line - b.target.line).map(mate => singleCell(single, mate, rotation(mate.target, mate.shown)[0]));
+  const cells = [...mates].sort((a, b) => compareNote(a.target, b.target)).map(mate => singleCell(single, mate, rotation(mate.target, mate.shown)[0]));
   return singleAssembled(fields, chosen, single, cells);
 }
 

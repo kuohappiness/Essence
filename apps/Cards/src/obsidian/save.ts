@@ -59,6 +59,7 @@ export const MESSAGES: Record<IdIssueKind, (name: string, line: number) => strin
   changed: name => `〈${name}〉的編號和原本的不一樣。`,
   ambiguous: name => `〈${name}〉那一行有兩個編號。`,
   duplicate: (name, line) => `第 ${line} 行〈${name}〉`,
+  split: (name, line) => `第 ${line} 行〈${name}〉以前分開記過好幾份（例如認字和拼字、比較的每個字），現在讀成一份，先不出題。先看底下的「拼字：」這類開頭詞、「比較：」那一行有沒有打錯或刪掉，改回來就接著算；真的要換成一份的，才選下面的從頭複習。`,
 };
 /** duplicate 的說明與 others：說明在小視窗裡只寫一次（使用者 2026-11-02 看截圖後選的）；others 分同一篇、別篇（可以點，打開那一篇、捲到那一行）。line 從 1 算。 */
 const DUPLICATE = {
@@ -209,7 +210,7 @@ class IssuesModal extends Modal {
       row.createEl('p', { text: MESSAGES[issue.kind](issue.name, issue.line + 1) });
       const buttons = row.createDiv({ cls: 'essence-cards-issue-buttons' });
       if (issue.restore) buttons.createEl('button', { text: BUTTONS.restore, cls: 'mod-cta' }).addEventListener('click', () => { this.choose(issue, 'restore'); });
-      else row.createEl('p', { text: BUTTONS.unsure, cls: 'essence-cards-issue-note' });
+      else if (issue.kind !== 'split') row.createEl('p', { text: BUTTONS.unsure, cls: 'essence-cards-issue-note' });
       buttons.createEl('button', { text: BUTTONS.fresh }).addEventListener('click', () => { this.choose(issue, 'new'); });
     }
     const duplicates = issues.filter(each => each.kind === 'duplicate');

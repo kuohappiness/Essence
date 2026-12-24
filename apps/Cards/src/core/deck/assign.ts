@@ -74,10 +74,10 @@ export function occupiedIds(deck: Deck): string[] {
   return deck.points.flatMap(point => [...new Set([...point.id === null ? [] : [point.id], ...point.idCandidates ?? []])]);
 }
 
-/** 一個知識點補一個 ID，行中的 ID 移回行尾，縮太多的題目改回一層。讀不懂格式的一篇不動。 */
+/** 一個知識點補一個 ID，行中的 ID 移回行尾，縮太多的題目改回一層。讀不懂格式的一篇不動；格式 2 看得出是少縮了一層的不補（noId）。 */
 export function assignIds(text: string, options: AssignOptions): AssignResult {
   const before = parseDeck(text);
-  if (before.props.format !== 1) return { text, assigned: [] };
+  if (before.props.format === false) return { text, assigned: [] };
   // 縮排改正不增減行，skip 的行號照樣對得上。
   const source = fixIndent(text, before, options.skip);
   const deck = source === text ? before : parseDeck(source);
@@ -106,7 +106,7 @@ export function assignIds(text: string, options: AssignOptions): AssignResult {
   for (const point of deck.points) {
     // 待處理的不補、不移動。ambiguous-id 不動，等家長選（D-134）。
     if (options.skip?.has(point.line)) continue;
-    if (point.idCandidates) continue;
+    if (point.idCandidates || point.noId) continue;
     if (point.implicit) {
       const syntax = questionSyntax(point.name);
       if (!point.name || syntax.colon >= 0 || syntax.blanks.length) continue;
