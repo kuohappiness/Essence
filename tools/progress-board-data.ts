@@ -1,19 +1,67 @@
-// 開發進度畫板的資料：讀 docs/progress-map.md（唯一來源），算完成度；清單頁與畫布頁共用這裡的資料、流程位置與配色。
+// 開發進度畫板的資料：讀 docs/progress-map.md，算完成度；進度白板（roadmap.html）的下半頁與畫布頁共用這裡的資料、流程位置與配色。
+// 連到任務說明的列，符號由任務的狀態行算（D-276）：符號欄留空，全部做完是 🟢，還有沒做完的是 🟡，並帶出「下一步」。
+import { posix } from 'node:path';
 import MarkdownIt, { type Token } from 'markdown-it';
 
 export const MAP = 'docs/progress-map.md';
-// 發布到 GitHub Pages 的檔名；根網址 index.html 轉到清單頁。
+// 發布到 GitHub Pages 的檔名：舊的清單頁網址轉到白板的功能地圖（D-276）。
 export const LIST_PAGE = 'progress-map-list.html';
 export const BOARD_PAGE = 'progress-map-board.html';
+/** 任務說明：最上層、外掛與 history/ 底下的 docs/tasks/*.md（路徑從 repo 根目錄算）。 */
+export const TASK = /(?:^|\/)docs\/tasks\/[^/]+\.md$/;
 const REPO = 'https://github.com/kuohappiness/Essence';
 const DOCS_URL = `${REPO}/blob/main/docs/`;
 
 export type Status = 'done' | 'part' | 'todo' | 'later';
 const ICONS: Record<string, Status> = { '🟢': 'done', '🟡': 'part', '⚪': 'todo', '🔵': 'later' };
 
-/** name、note 是轉好的 HTML 片段（行內 Markdown，相對連結改成 GitHub 上的網址）。 */
-export interface Item { status: Status; name: string; note: string }
-export interface Module { name: string; items: Item[] }
+/** name、note 是轉好的 HTML 片段（行內 Markdown，相對連結改成 GitHub 上的網址）；tasks 是這一列連到的任務說明（repo 根目錄算的路徑）。 */
+export interface Item { status: Status; name: string; note: string; tasks: string[] }
+/** 任務做完了沒有、還沒做完的下一步（純文字）。 */
+export interface TaskState { done: boolean; next: string }
+/** 照路徑找任務說明的狀態；檔不在時回傳 undefined。 */
+export type TaskLookup = (path: string) => TaskState | undefined;
+
+// 狀態行第一段是這些開頭的算做完；等觸發點是正常流程做完、剩下的等時機（workflow.md〈入口的狀態行〉）。
+/** 下一步在手機上最多顯示幾個字，其餘看任務說明。 */
+const NEXT_LENGTH = 60;
+const DONE = /^(?:已合併|已完成|已結案|完成|結案|已結|結束|等觸發點)/;
+
+/** 讀任務說明的狀態行（第一個 # 標題下第一個不是空白的行）。搬進 history/ 的一律算做完。 */
+export function taskState(path: string, text: string): TaskState {
+  if (path.startsWith('history/')) return { done: true, next: '' };
+  const lines = text.split('\n');
+  const title = lines.findIndex(line => line.startsWith('# '));
+  const status = lines.slice(title + 1).find(line => line.trim()) ?? '';
+  const first = status.replace(/^狀態[：:]\s*/, '').replace(/[*_]/g, '');
+  const next = /下一步[：:]([^｜]*)/.exec(status)?.[1] ?? '';
+  const plainNext = next.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/`/g, '').trim();
+  const short = [...plainNext].length > NEXT_LENGTH ? [...plainNext].slice(0, NEXT_LENGTH).join('') + '…' : plainNext;
+  return { done: /^狀態[：:]/.test(status) && DONE.test(first), next: plainNext === '—' ? '' : short };
+}
+
+/** read 讀 repo 裡的檔（不在時回傳 undefined），包成 parseMap 要的 lookup。 */
+export const fileLookup = (read: (path: string) => string | undefined): TaskLookup => path => {
+  const text = read(path);
+  return text === undefined ? undefined : taskState(path, text);
+};
+
+/** 行內連結裡指到任務說明的（相對連結以 docs/ 為基準），換成 repo 根目錄算的路徑。 */
+function taskLinks(cells: Token[]): string[] {
+  const found: string[] = [];
+  for (const cell of cells) {
+    for (const child of cell.children ?? []) {
+      const href = child.type === 'link_open' ? child.attrGet('href') ?? '' : '';
+      if (!href || /^[a-z][a-z0-9+.-]*:|^#|^\//i.test(href)) continue;
+      let path = href.replace(/[#?].*$/, '');
+      try { path = decodeURIComponent(path); } catch { /* 照原樣 */ }
+      path = posix.normalize(posix.join('docs', path));
+      if (TASK.test(path) && !found.includes(path)) found.push(path);
+    }
+  }
+  return found;
+}
+interface Module { name: string; items: Item[] }
 export interface Stage { name: string; description: string; modules: Module[] }
 export interface Counts { done: number; part: number; todo: number; later: number }
 
@@ -43,8 +91,8 @@ export class MapError extends Error {
   constructor(line: number, reason: string) { super(reason); this.line = line; }
 }
 
-/** 讀 progress-map.md：第一個 `##` 之前是說明，不讀。 */
-export function parseMap(source: string): Stage[] {
+/** 讀 progress-map.md：第一個 `##` 之前是說明，不讀。lookup 給符號欄留空的列查任務狀態；沒給時這種列擋下。 */
+export function parseMap(source: string, lookup?: TaskLookup): Stage[] {
   const tokens = markdown.parse(source, {});
   const stages: Stage[] = [];
   let stage: Stage | undefined;
@@ -72,10 +120,27 @@ export function parseMap(source: string): Stage[] {
       if (header) continue;
       if (!module) throw new MapError(line(token), '功能的表格要寫在某個模組（###）底下');
       const icon = plain(cells[0]);
-      const status = ICONS[icon];
-      if (!status) throw new MapError(line(token), `不認得的符號「${icon}」，只能用 ${Object.keys(ICONS).join(' ')}`);
       if (!plain(cells[1])) throw new MapError(line(token), '功能名稱是空的');
-      module.items.push({ status, name: inline(cells[1]), note: inline(cells[2]) });
+      const tasks = taskLinks(cells.slice(1));
+      let status = ICONS[icon];
+      let next: string[] = [];
+      if (icon === '') {
+        if (!tasks.length) throw new MapError(line(token), '符號欄空白的列要連到任務說明（tasks/*.md），符號照它的狀態行算；沒有任務就手寫符號');
+        if (!lookup) throw new MapError(line(token), '符號欄空白的列要讀任務說明才算得出符號');
+        const states = tasks.map(path => {
+          const state = lookup(path);
+          if (!state) throw new MapError(line(token), `找不到任務說明 ${path}`);
+          return state;
+        });
+        status = states.every(state => state.done) ? 'done' : 'part';
+        next = states.filter(state => !state.done && state.next).map(state => state.next);
+      } else if (!status) {
+        throw new MapError(line(token), `不認得的符號「${icon}」，只能用 ${Object.keys(ICONS).join(' ')}，或留空照任務算`);
+      } else if (tasks.length && status !== 'later') {
+        throw new MapError(line(token), '連到任務說明的列符號欄留空，由任務的狀態行算（D-276）；只做了一部分就拆成兩列');
+      }
+      const note = inline(cells[2]) + next.map(text => `<span class="next">下一步：${escape(text)}</span>`).join('');
+      module.items.push({ status, name: inline(cells[1]), note, tasks });
     }
   }
   if (!stages.length) throw new MapError(1, '找不到任何一段（##）');

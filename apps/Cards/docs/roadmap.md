@@ -2,7 +2,7 @@
 
 更新：2026-11-21｜狀態：2026-11-20 從最上層的 roadmap 拆出（D-208 第 8 點，第二步 B）；跨外掛的工作在[最上層的入口](../../../docs/roadmap.md#現在在哪裡)。
 
-手機看進度：[進度白板](https://kuohappiness.github.io/Essence/roadmap.html)，由各份 roadmap 的〈現在在哪裡〉〈已完成〉與決策紀錄自動產生，合併進 `main` 後一兩分鐘更新（`tools/roadmap-board.ts`）。
+手機看進度：[進度白板](https://kuohappiness.github.io/Essence/roadmap.html)，由各份 roadmap 的〈現在在哪裡〉〈已完成〉與功能地圖自動產生，合併進 `main` 後一兩分鐘更新（`tools/roadmap-board.ts`）。
 
 ## 現在在哪裡
 
@@ -13,10 +13,10 @@ v1 開發中（2026-10-20 開始寫程式）。開工只讀這一節；還沒開
 | 國小國語預設 | 待實機 | 外掛的國語製作改送三層的 [elementary-chinese-v1.md](card-rules/elementary-chinese-v1.md)（[D-265](../../../docs/decisions.md#d-265-國小國語與國中自然也不再比現行直接換成三層)），這一份只給國語的加深；v0.11 的多音字與 v0.12 跟著外掛 0.7.0 上線，iPhone 實機併那一次（[任務說明](tasks/polyphone-pick.md)） | 實機 | [預設草稿](card-rules/elementary-chinese.md) |
 | 入口與目錄 | 討論中 | 決定第三批（管理模式）要不要進 v1 | 使用者 | [四批](plans/entry-and-catalog.md) |
 | 英文的學習地圖與預設 | 待實機 | 下一次 iPhone 實機測試看換行、句首大寫與朗讀；外掛的英文製作改送三層的 [english-v1.md](card-rules/english-v1.md)，這一份只給英文的加深 | 實機 | [英文預設](card-rules/english.md) |
-| 製卡規則與學習閉環優化（一串監督，分八步） | 實作中 | 第 3 步（新格式的程式）審查五個 PR，第 4-A 步（英文製卡的程式）寫任務說明；各步進度看計畫〈十八〉 | Claude | [計畫](../../../docs/plans/card-rules-and-learning-optimization.md) |
+| 製卡規則與學習閉環優化（一串監督，分八步） | 實作中 | 第 3 步（新格式的程式）審查五個 PR，第 4-A 步（英文製卡的程式）先寫反例檢查的驗證指令；各步進度看計畫〈十八〉 | Claude | [計畫](../../../docs/plans/card-rules-and-learning-optimization.md) |
 | 背單字、學字詞：新的字由孩子自己背，會過一次才排進每天的複習 | 待實機 | 說要發版時照 [release.md](release.md) 發 0.7.2（使用者 2026-12-24 選「先合併，發版再等等」），裝好後看 iPhone 畫面、選兩個孩子各先背哪一課 | 使用者 | [任務說明](tasks/self-study-words.md) |
-| 讀得懂新筆記格式（格式 2）的程式 | 實作中 | 五個 PR 都寫好、審過一輪，照順序修完合併；全部合併後問使用者發 0.8.0 | Claude | [任務說明](tasks/format-2-reader.md) |
-| 用新規則做英文卡的程式 | 規劃中 | 讀格式 2 的五個 PR 合併後，從 PR 1 開始寫 | Claude | [任務說明](tasks/english-cards-v2.md) |
+| 讀得懂新筆記格式（格式 2）的程式 | 實作中 | 寫 PR 1（知識點的骨架） | Claude | [任務說明](tasks/format-2-reader.md) |
+| 用新規則做英文卡的程式 | 實作中 | 反例檢查驗過了，可以接進製卡（PR 1）；其他六個 PR 等讀格式 2 的程式合併 | Claude | [任務說明](tasks/english-cards-v2.md) |
 | 自家孩子的提早試用 | 實作中 | 用 AI 製卡做 Unit 4～6 的卡組；12 月 2 日起開始算數字 | 使用者、Claude | [計畫](plans/early-trial.md) |
 | 家長的手機也能製卡與啟用 | 實作中 | 第一步（手機製卡、存成草稿）L2 四輪審完（[報告](<../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-24-phone-cards-l2.md>)），使用者同意第四輪的 P1 記成限制並合併；開關文字使用者 2026-11-25 同意（「在這台裝置製卡」）；iPhone 實機測試在提早試用之後；第二步（手機啟用）另開；格式查核已做（[回報](<../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-24-phone-cards-format-review.md>)，第二步開工前再查一次 §3） | 使用者 | [任務說明](tasks/phone-cards.md) |
 | 驗證卡片評估機制（先確定 AI 評審判得出好卡片，才比規則） | 實作中 | Codex 補跑完，Fable 與 Codex 合起來第 2 層仍沒過、判錯也沒過（§6-5）；判錯改成只報告（D-264），比較測試工具照改；第 3 層等孩子的複習紀錄 | Claude | [討論稿](<Claude Codex Discussion/2026-11-27-validate-evaluation.md>) |
