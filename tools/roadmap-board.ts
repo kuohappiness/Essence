@@ -1,15 +1,16 @@
-// 開發進度白板：把各份 roadmap 的〈現在在哪裡〉與〈已完成〉換成手機好讀的單欄一頁（D-141、D-274：roadmap 手動維護、是唯一來源，這頁只換樣子顯示，不讀別的檔）。
+// 開發進度白板：把各份 roadmap 的〈現在在哪裡〉與〈已完成〉換成手機好讀的單欄一頁（D-141、D-274：roadmap 手動維護、是唯一來源）；
+// 下半頁接功能地圖（docs/progress-map.md），連到任務說明的列符號照任務的狀態行算（D-276）。
 // 最上層的 docs/roadmap.md 是入口；外掛有自己的 roadmap（apps/<軟體>/docs/roadmap.md，D-208 第 4 點）時也讀，名稱前加外掛名。正式 vault 的版本從 Cards 的 roadmap 讀。
 // main 上的 roadmap 一改，GitHub Actions（.github/workflows/progress-board.yml）就產生並發布到 GitHub Pages：https://kuohappiness.github.io/Essence/roadmap.html
 // 本機預覽：node tools/roadmap-board.ts（要先在 tools/ 裝過相依），輸出 _site/roadmap.html（_site/ 在 .gitignore）；--out <檔案> 改輸出位置。
-// --check：只讀、只解析每一份 roadmap 並查會不會帶出私人資訊，不寫網頁（tools 的 npm run check 與 pre-commit 用；--staged 讀暫存區）。--root <資料夾> 給測試用。
+// --check：只讀、只解析每一份 roadmap 與功能地圖、查外掛還沒做完的任務都連進地圖、查會不會帶出私人資訊，不寫網頁（tools 的 npm run check 與 pre-commit 用；--staged 讀暫存區）。--root <資料夾> 給測試用。
 // 找不到需要的節或欄時印出「檔案:行號  原因」並以 exit code 1 結束；表格內容怎麼改都照樣產生。
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import MarkdownIt, { type Token } from 'markdown-it';
-import { LIST_PAGE as PROGRESS_MAP, TOKENS, escape } from './progress-board-data.ts';
+import { BOARD_PAGE as CANVAS, LEGEND, MAP, MapError, TASK, TOKENS, bar, count, escape, fileLookup, itemsOf, parseMap, percent, tally, type Stage } from './progress-board-data.ts';
 import { APPS_ROOT } from './apps.ts';
 
 export const ROADMAP = 'docs/roadmap.md';
@@ -211,8 +212,22 @@ function renderDone(done: Done): string {
   return `<details class="done"><summary><time>${escape(done.date.slice(5))}</time><span>${escape(headline(done.work.text))}</span></summary><p>${done.work.html}</p></details>`;
 }
 
-/** generated：產生的時間；commit：GitHub Actions 的 GITHUB_SHA，本機預覽沒有；sources：讀了哪幾份 roadmap（頁尾的來源）。 */
-export function renderBoard(roadmap: Roadmap, generated: string, commit?: string, sources: readonly string[] = [ROADMAP]): string {
+/** 功能地圖：v1 完成度、每一段一個可以展開的區塊（D-276）。 */
+export function renderMap(stages: readonly Stage[]): string {
+  const all = count(stages.flatMap(itemsOf));
+  const blocks = stages.map(stage => {
+    const counts = count(itemsOf(stage));
+    const value = percent(counts);
+    const modules = stage.modules.map(module => `<h4>${escape(module.name)}</h4><ul>${module.items.map(item =>
+      `<li class="item s-${item.status}"><i></i><span class="name">${item.name}</span>${item.note ? `<span class="note">${item.note}</span>` : ''}</li>`).join('')}</ul>`).join('');
+    return `<details class="stage"><summary><span class="sn">${escape(stage.name)}</span>${bar(value)}<span class="pct">${value === null ? 'v1 之後' : `${value}%`}</span></summary><p class="desc">${stage.description}</p>${modules}</details>`;
+  }).join('');
+  const legend = LEGEND.map(([status, label]) => `<span class="s-${status}"><i></i>${label}</span>`).join('');
+  return `<section class="list" id="map"><h2>功能地圖</h2><div class="total"><span class="big">${percent(all) ?? 0}<small>%</small></span><span>v1 完成度（用項目數算，不是工作量）</span>${bar(percent(all))}<span class="tallies">${tally(all)}</span></div>${blocks}<p class="legend">${legend}<a href="${CANVAS}">畫布</a></p></section>`;
+}
+
+/** generated：產生的時間；commit：GitHub Actions 的 GITHUB_SHA，本機預覽沒有；sources：讀了哪幾份 roadmap（頁尾的來源）；map：功能地圖，沒給就不畫。 */
+export function renderBoard(roadmap: Roadmap, generated: string, commit?: string, sources: readonly string[] = [ROADMAP], map?: readonly Stage[]): string {
   const yours = roadmap.works.filter(isYours);
   const others = roadmap.works.filter(work => !isYours(work));
   const vault = roadmap.vault
@@ -247,8 +262,9 @@ ${vault}
 ${you}
 ${rest}
 ${done}
+${map ? renderMap(map) : ''}
 </main>
-<footer>來源：${from}${source} · <a href="${PROGRESS_MAP}">功能地圖</a></footer>
+<footer>來源：${from}${map ? `、<a href="${BLOB}${MAP}" target="_blank" rel="noopener">${MAP}</a>` : ''}${source}</footer>
 </body>
 </html>
 `;
@@ -316,8 +332,54 @@ details.done summary span{min-width:0}
 details.done p{margin:0;padding:0 10px 10px 50px;font-size:13.5px;overflow-wrap:anywhere}
 details.more>summary{font-size:13px;color:var(--muted);padding:8px 10px;border-top:1px solid var(--line)}
 footer{padding-block:0 32px;font-size:12px;color:var(--muted)}
+.total{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:2px 10px;padding:0 10px 10px;font-size:13px;color:var(--muted)}
+.big{font-size:30px;font-weight:700;color:var(--ink);line-height:1;grid-row:span 2}.big small{font-size:15px}
+.bar{display:block;height:6px;border-radius:999px;background:var(--todo-bg);overflow:hidden}.bar span{display:block;height:100%;background:var(--done)}
+.tallies{grid-column:1/-1;display:flex;gap:10px;font-size:12px}
+.tally,.legend span{display:inline-flex;align-items:center;gap:4px}
+.tally i,.legend i,.item i{width:9px;height:9px;border-radius:50%;flex:none;display:inline-block}
+.s-done i{background:var(--done)}.s-part i{background:var(--part)}.s-todo i{background:var(--todo)}.s-later i{background:var(--later)}
+details.stage{border-top:1px solid var(--line)}
+details.stage>summary{padding:8px 10px;font-size:14px;display:grid;grid-template-columns:6em 1fr 3.6em 8px;align-items:center}
+details.stage .pct{font-size:12px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.desc{margin:0;padding:0 10px 4px;font-size:13px;color:var(--muted)}
+details.stage h4{margin:8px 10px 2px;font-size:13px}
+details.stage ul{list-style:none;margin:0;padding:0 10px 6px}
+.item{display:grid;grid-template-columns:9px 1fr;column-gap:8px;padding:3px 0;font-size:13.5px}
+.item i{margin-top:7px}.item .note{grid-column:2;color:var(--muted);font-size:12.5px;overflow-wrap:anywhere}
+.item .note .next{display:block;color:var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;margin:6px 10px 4px;font-size:12px;color:var(--muted)}
 @media (prefers-reduced-motion:reduce){summary::after{transition:none}}
 `;
+
+/** 讀 repo 的檔：staged 時清單與內容都讀暫存區。read 在檔不在時回傳 undefined。 */
+function repoReader(root: string, staged: boolean): { files: () => string[]; read: (file: string) => string | undefined } {
+  if (staged) {
+    const listed = execFileSync('git', ['-c', 'core.quotepath=false', 'ls-files', '-z'], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 }).split('\0').filter(Boolean);
+    const known = new Set(listed);
+    return {
+      files: () => listed,
+      read: file => (known.has(file) ? execFileSync('git', ['show', `:${file}`], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 }) : undefined),
+    };
+  }
+  return {
+    // 工作樹只需要外掛的任務說明（unlinkedTasks 用），直接列資料夾，不用是 git repo。
+    files: () => (existsSync(join(root, APPS_ROOT)) ? readdirSync(join(root, APPS_ROOT)) : []).flatMap(app => {
+      const dir = `${APPS_ROOT}${app}/docs/tasks`;
+      return existsSync(join(root, dir)) ? readdirSync(join(root, dir)).map(name => `${dir}/${name}`) : [];
+    }),
+    read: file => (existsSync(join(root, file)) ? readFileSync(join(root, file), 'utf8') : undefined),
+  };
+}
+
+/** 外掛的任務說明（不含審查請求與清單）：還沒做完的都要連進功能地圖，地圖才不會落後（D-276）。 */
+export const FEATURE_TASK = /^apps\/[^/]+\/docs\/tasks\/(?![^/]*(?:review|l2|inventory))[^/]+\.md$/;
+
+/** 還沒做完、又沒連進地圖的外掛任務說明。 */
+export function unlinkedTasks(stages: readonly Stage[], files: readonly string[], lookup: (file: string) => { done: boolean } | undefined): string[] {
+  const linked = new Set(stages.flatMap(itemsOf).flatMap(item => item.tasks));
+  return files.filter(file => FEATURE_TASK.test(file) && TASK.test(file) && !linked.has(file) && lookup(file)?.done === false).sort();
+}
 
 /** 最上層與存在的外掛 roadmap，最上層排第一；staged 時清單與內容都讀暫存區。 */
 function readRoadmaps(root: string, staged: boolean): { file: string; text: string }[] {
@@ -368,11 +430,31 @@ function main(): void {
       failed = true;
     }
   }
+  const repo = repoReader(root, staged);
+  const lookup = fileLookup(repo.read);
+  let map: Stage[] | undefined;
+  const mapText = repo.read(MAP);
+  if (mapText === undefined) {
+    console.error(`${MAP}  找不到這份檔`);
+    failed = true;
+  } else {
+    try {
+      map = parseMap(mapText, lookup);
+      for (const file of unlinkedTasks(map, repo.files(), lookup)) {
+        console.error(`${file}  還沒做完、沒連進功能地圖：在 ${MAP} 對應的列連過去（符號欄留空），或加一列（D-276）`);
+        failed = true;
+      }
+    } catch (error) {
+      if (!(error instanceof MapError)) throw error;
+      console.error(`${MAP}${error.line ? `:${error.line}` : ''}  ${error.message}`);
+      failed = true;
+    }
+  }
   if (failed) process.exit(1);
   const files = roadmaps.map(r => r.file);
   const roadmap: Roadmap = { works, done: mergeDone(doneLists), vault };
   const generated = new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' }).format(new Date());
-  const html = renderBoard(roadmap, generated, process.env.GITHUB_SHA, files);
+  const html = renderBoard(roadmap, generated, process.env.GITHUB_SHA, files, map);
   // --check 也查：會帶出私人資訊時 Pages 一樣產生不了，commit 就擋。
   const leak = findPrivate(html);
   if (leak) {
@@ -380,7 +462,7 @@ function main(): void {
     process.exit(1);
   }
   if (check) {
-    console.log(`進度白板讀得出來：${files.join('、')}`);
+    console.log(`進度白板讀得出來：${files.join('、')}、${MAP}`);
     return;
   }
   const out = resolve(root, at >= 0 ? args[at + 1] : `_site/${BOARD_FILE}`);
