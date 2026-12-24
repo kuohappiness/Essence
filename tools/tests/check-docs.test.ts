@@ -222,21 +222,8 @@ void test('D-218 驗收第 8 項：Markdown 連到大小寫不對的軟體資料
   assert.deepEqual(run(), ['docs/a.md:3  ../apps/cards/AGENTS.md  大小寫不符（實際是 apps/Cards/AGENTS.md）']);
 });
 
-void test('原生 HTML 的 href、src 也查：獨立一行與段落裡的都算，網址與錨點照一般連結的規則（L2 R3）', async t => {
+void test('只查 Markdown 連結：原生 HTML 的 href、src 不查（D-274 收窄，L2 第二輪）', async t => {
   const { add, run } = await repo(t);
-  await add('ok.md', '# 標題\n');
-  await add('a.md', [
-    '# A',
-    '',
-    '<a href="missing-a.md">甲</a>',
-    '',
-    '段落裡 <a href="missing-b.md">乙</a>、<img src="missing.png">、<a href="ok.md#標題">好的</a>、<a href="https://example.invalid/x">外連</a>，[一般](missing-c.md)。',
-    '',
-  ].join('\n'));
-  assert.deepEqual(run(), [
-    'a.md:3  missing-a.md  找不到檔案',
-    'a.md:5  missing-b.md  找不到檔案',
-    'a.md:5  missing.png  找不到檔案',
-    'a.md:5  missing-c.md  找不到檔案',
-  ]);
+  await add('a.md', ['# A', '', '<a href="missing-a.md">甲</a>', '', '段落裡 <a href=missing-b.md>乙</a>，[一般](missing-c.md)。', ''].join('\n'));
+  assert.deepEqual(run(), ['a.md:5  missing-c.md  找不到檔案']);
 });

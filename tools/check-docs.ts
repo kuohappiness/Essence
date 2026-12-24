@@ -147,27 +147,21 @@ function parse(file: string, text: string): Doc {
   return { file, lines: source.split('\n'), tokens, anchors, headings };
 }
 
-// 連結與圖片的目的地，行號取所在區塊的第一行；原生 HTML 的 href、src 也算（第一輪 L2 R3）。
+// Markdown 連結與圖片的目的地，行號取所在區塊的第一行。原生 HTML 的 href、src 不查（D-274：repo 內部連結用 Markdown 寫；
+// L2 第一、二輪試過從 HTML 原文取，註解、其他屬性與不加引號的寫法都會誤報或漏報，所以收窄成只查 Markdown）。
 function linksOf(doc: Doc): { line: number; href: string }[] {
   const links: { line: number; href: string }[] = [];
-  const fromHtml = (html: string, line: number) => {
-    for (const [, , href] of html.matchAll(/\b(href|src)\s*=\s*["']([^"']*)["']/gi)) links.push({ line, href: decodeEntities(href) });
-  };
   let line = 1;
   for (const token of doc.tokens) {
     if (token.map) line = token.map[0] + 1;
-    if (token.type === 'html_block') { fromHtml(token.content, line); continue; }
     if (token.type !== 'inline') continue;
     for (const child of token.children ?? []) {
       const href = child.type === 'link_open' ? child.attrGet('href') : child.type === 'image' ? child.attrGet('src') : null;
       if (href !== null) links.push({ line, href });
-      else if (child.type === 'html_inline') fromHtml(child.content, line);
     }
   }
   return links;
 }
-
-const decodeEntities = (text: string) => text.replace(/&(amp|lt|gt|quot|#39);/g, (_, name: string) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" })[name] ?? '');
 
 const isExternal = (href: string) => href === '' || /^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith('//');
 

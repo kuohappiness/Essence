@@ -176,17 +176,19 @@ export function headline(text: string): string {
 }
 
 /**
- * 正式 vault 的版本：Cards roadmap〈現在在哪裡〉一般段落裡「正式使用的（兩個）vault 現在是 `x`（日期」那一句；中間可以有量詞，版本可以帶 +commit。
- * 只看這一節的段落：程式碼區塊、表格與〈已完成〉裡同樣句型的舊例子不算（第一輪 L2 R2）。沒寫或寫法不同時是 null，白板顯示「roadmap 沒寫版本」。
+ * 正式 vault 的版本：Cards roadmap〈現在在哪裡〉裡以「正式使用的（兩個）vault 現在是 `x`（日期」開頭的頂層段落；中間可以有量詞，版本可以帶 +commit。
+ * 只認頂層的標題與段落（level 0）：引用框、清單、表格、程式碼區塊、HTML 與段落中間的同樣句型都不算（L2 第一、二輪 R2）。
+ * 沒寫或寫法不同時是 null，白板顯示「roadmap 沒寫版本」。
  */
 export function parseVault(source: string): Vault | null {
   const tokens = markdown.parse(source, {});
   let inNow = false;
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i];
+    if (token.level !== 0) continue;
     if (token.type === 'heading_open' && token.tag === 'h2') inNow = tokens[i + 1].content.trim() === '現在在哪裡';
-    if (!inNow || token.type !== 'inline' || tokens[i - 1]?.type !== 'paragraph_open') continue;
-    const match = /正式使用的[^`\n]{0,12}?vault 現在是\s*`v?(\d+\.\d+\.\d+[^`]*)`\s*[（(](\d{4}-\d{2}-\d{2})/.exec(token.content);
+    if (!inNow || token.type !== 'paragraph_open') continue;
+    const match = /^正式使用的[^`\n]{0,12}?vault 現在是\s*`v?(\d+\.\d+\.\d+[^`]*)`\s*[（(](\d{4}-\d{2}-\d{2})/.exec(tokens[i + 1].content);
     if (match) return { version: match[1], date: match[2] };
   }
   return null;
@@ -259,7 +261,8 @@ const PRIVATE: [RegExp, string][] = [
 
 /** 查 HTML 原始碼與畫面上看得到的文字：行內格式（粗體、程式碼）切開的信箱，拿掉標籤後也查得到（第一輪 L2 R1）。 */
 export function findPrivate(html: string): string | null {
-  const visible = html.replace(/<[^>]*>/g, '').replace(/&(amp|lt|gt|quot|#39);/g, (_, name: string) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" })[name] ?? '');
+  // 區塊標籤換成換行，相鄰兩段不會接成一個假的信箱（L2 第二輪 R1）；行內標籤直接拿掉。
+  const visible = html.replace(/<\/?(?:p|div|li|dd|dt|h[1-6]|summary|details|section|article|header|footer|main|br|time)\b[^>]*>/gi, '\n').replace(/<[^>]*>/g, '').replace(/&(amp|lt|gt|quot|#39);/g, (_, name: string) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" })[name] ?? '');
   for (const text of [html, visible]) {
     for (const [pattern, kind] of PRIVATE) {
       const hit = pattern.exec(text);

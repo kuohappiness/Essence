@@ -8375,7 +8375,7 @@
 **決定**（使用者 2026-12-22 確認 Gemini 建議的定案清單；2026-12-24 在「整理歷史文件並翻新進度白板」串確認範圍，選「直接寫 D-ID，程式照常審」）：
 
 1. **roadmap 手動維護**：狀態板、〈等觸發點〉與〈已完成〉都手寫，不再從入口的狀態行同步；`tools/roadmap-sync.ts`、`tools/status-line.ts` 與凍結清單 `tools/legacy-status-docs.json` 刪掉，pre-commit 與 `npm run check` 不再跑它。寫法見[工作流程規範〈roadmap〉](agents/workflow.md#roadmap)。
-2. **文件檢查只查連結**：`tools/check-docs.ts` 只擋找不到的檔案與錨點、大小寫不符、指到 repo 外；狀態行的格式、「來自」與「→」互相連回、roadmap 與 backlog 的節、任務結束要寫「延後的測試：」、舊位置都不再擋。這些仍是寫法（照 workflow.md）；決定的「來自」照舊由決策索引工具檢查。
+2. **文件檢查只查連結**：`tools/check-docs.ts` 只查 Markdown 寫的連結與圖片（原生 HTML 的 `href` 不查，repo 內部連結用 Markdown 寫），擋找不到的檔案與錨點、大小寫不符、指到 repo 外；狀態行的格式、「來自」與「→」互相連回、roadmap 與 backlog 的節、任務結束要寫「延後的測試：」、舊位置都不再擋。這些仍是寫法（照 workflow.md）；決定的「來自」照舊由決策索引工具檢查。
 3. **進度白板只讀 roadmap**：`tools/roadmap-board.ts` 只讀各份 roadmap，手機單欄：「等你」（等誰寫到使用者的）、「進行中」（標出等誰）、「最近完成」；正式 vault 的版本只看 Cards roadmap 那一句「正式使用的…vault 現在是」。「最近定案」與「已合併、還沒發布」拿掉；發布前的私人資訊檢查（`--check`）保留。功能地圖那兩頁不動，之後再問使用者。
 4. **歷史檔搬進 `history/`**（修改 D-143「做完的不刪不搬」）：狀態行是已完成、已合併、已結案的任務與討論稿、`docs/archive/`、Cards 的 `docs/research/` 與兩份 backlog 的〈已轉出〉，照原本的資料夾結構搬進 repo 內的 `history/`，列進 `.ignore`；搬之前在 `main` 打 tag 當還原點，repo 裡指向它們的連結一起改。還在進行、等觸發點的留在原處；`card-rules/next/` 與舊的單層規則等新流程上線、確認沒有引用後才刪。和第 1～3 點分兩個 PR，等當時開著、改到同一批資料夾的 PR 合併再搬。
 5. **不做**：不新增 `CHANGELOG.md`（Cards roadmap 的〈已完成〉與發版 tag 已經記了）；〈待處理〉不拆檔；`quality.md` 要不要精簡另開一串再談。
