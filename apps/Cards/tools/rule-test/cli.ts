@@ -2,6 +2,7 @@
 // 用法：npm run rule-test -- <指令> …；指令與步驟見同一個資料夾的 README.md。
 import { blind } from './blind.ts';
 import { check } from './check.ts';
+import { counter } from './counter.ts';
 import { deepen } from './deepen.ts';
 import { disputes } from './disputes.ts';
 import { examples } from './examples.ts';
@@ -25,6 +26,7 @@ const COMMANDS: Record<string, () => Promise<void>> = {
   generate,
   paste,
   check,
+  counter,
   deepen,
   blind,
   judge,
