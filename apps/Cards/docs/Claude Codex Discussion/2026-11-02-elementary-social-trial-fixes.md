@@ -6,7 +6,7 @@
 
 - 國小社會預設 v0.1 在 2026-10-26 用康軒五上 2-1 地形、2-2 氣候第一次試用（[試用紀錄](../card-rules/trials.md)的 2026-10-26 那一列）。Claude 照 R3 五步加預設製卡，自己檢查，沒有盲評，也沒有用正式模型。使用者已決定其中一項：課本正文點名的地方另立「地方 → 特色」的目標（[D-165](../../../../docs/decisions.md#d-165-國小社會課本正文點名的地方另立目標)，預設 v0.3）。其他四點和 D-165 留下的反方向問題，在這裡和 Codex 談，雙方一致後再請使用者確認；之後用 Sol 照同一份提示跑 2-1 對照。
 - 基準 commit：`main` 上加入這份討論稿的 commit（`git log -1 --format=%h -- "Claude Codex Discussion/2026-11-02-elementary-social-trial-fixes.md"`）。
-- 必讀：`AGENTS.md`；[國小社會預設](../card-rules/elementary-social.md)〈道理、事實與地點〉第 5～9 條與〈輸出前自我檢查〉；[D-028](../../../../docs/decisions.md#d-028-題目池)、[D-050](../../../../docs/decisions.md#d-050-不提供反向與雙向語法)、[D-068](../../../../docs/decisions.md#d-068-理解題的重點與看答案也是複習)、[D-118](../../../../docs/decisions.md#d-118-ai-品質初篩後的製卡規則修改)、[D-139](../../../../docs/decisions.md#d-139-國小社會的學習地圖四個提問方向道理不綁地方)、D-165；R3 的[短規則](../../../../experiments/t4/arch/短規則.md)（規則 10 的洩漏、粗體重點）；[上一份討論稿](2026-10-25-elementary-social-map.md)第 2 題（代表地點）與 Codex 的回應。
+- 必讀：`AGENTS.md`；[國小社會預設](../card-rules/elementary-social.md)〈道理、事實與地點〉第 5～9 條與〈輸出前自我檢查〉；[D-028](../../../../docs/decisions.md#d-028-題目池)、[D-050](../../../../docs/decisions.md#d-050-不提供反向與雙向語法)、[D-068](../../../../docs/decisions.md#d-068-理解題的重點與看答案也是複習)、[D-118](../../../../docs/decisions.md#d-118-ai-品質初篩後的製卡規則修改)、[D-139](../../../../docs/decisions.md#d-139-國小社會的學習地圖四個提問方向道理不綁地方)、D-165；R3 的[短規則](../../../../experiments/t4/arch/短規則.md)（規則 10 的洩漏、粗體重點）；[上一份討論稿](../../../../history/apps/Cards/docs/Claude%20Codex%20Discussion/2026-10-25-elementary-social-map.md)第 2 題（代表地點）與 Codex 的回應。
 - 只回應，不改其他文件。回應寫在這份檔案最後，標題「Codex 回應（日期）」。每一題先站在「不做」那一方反駁（[D-153](../../../../docs/decisions.md#d-153-每個新決定與新任務先和不做比較)），再寫同意、不同意或改法，並寫理由。
 - 教材有版權，不進 repo；下面的例子是課本內容的摘要，判斷以結構為主。
 

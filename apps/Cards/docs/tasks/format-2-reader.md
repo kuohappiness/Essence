@@ -289,7 +289,7 @@ interface History { /* …照舊 */ split: ReadonlySet<string> }   // 紀錄裡�
 其他：
 
 5. 目錄一筆一列、連結找不到時的「待確認」、`branch`、`why`、`scope` 這三欄，跟第 4 步的檢視畫面一起做。
-6. [英文規則瘦身](english-rules-slim.md)〈4〉的第 8、10、11、14 點在 PR 2、PR 5；第 4 點（縮寫比對）照原計畫在第 4 步。
+6. [英文規則瘦身](../../../../history/apps/Cards/docs/tasks/english-rules-slim.md)〈4〉的第 8、10、11、14 點在 PR 2、PR 5；第 4 點（縮寫比對）照原計畫在第 4 步。
 7. 錯題本的 `對應` 要寫明哪一份，等寫錯題補強時接。
 8. 分成五個 PR；`compare-versions` 在 PR 1 就跑一次。
 

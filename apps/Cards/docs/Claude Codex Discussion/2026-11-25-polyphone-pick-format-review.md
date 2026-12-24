@@ -2,7 +2,7 @@
 
 狀態：待審｜下一步：使用者選舊版遇到這種卡怎麼辦（第 1 項）與一張卡出幾句（任務 §3）；其餘照〈Claude 回應〉改進任務說明｜等誰：使用者
 
-任務說明：[polyphone-pick.md](../tasks/polyphone-pick.md)；請求：[polyphone-pick-format-review.md](../tasks/polyphone-pick-format-review.md)。
+任務說明：[polyphone-pick.md](../tasks/polyphone-pick.md)；請求：[polyphone-pick-format-review.md](../../../../history/apps/Cards/docs/tasks/polyphone-pick-format-review.md)。
 
 ## Codex 回應（2026-11-25）
 

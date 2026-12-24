@@ -8,7 +8,7 @@
 
 - worktree：`D:\程式開發\Essence-Cards-plugin-backup-1`，分支 `claude/plugin-backup-1`。
 - 基準：`5d17605c61b7e2ba146282c45632c407d7eb226f`；受查 HEAD：`99087ae844bf7ddc306e24703c510d8f7acaf4e9`。檢查指定兩點之間全部 46 個檔案的差異，並讀相關呼叫端與測試。開始及結束查核時，受查 worktree 都沒有未提交的修改。
-- 規格：[任務 §1 與第一部分結果](../tasks/plugin-backup.md)、[syntax §8](../syntax.md#8-備份檔)、D-150／D-148／D-154／D-156 與 D-149 第 7 點，以及[格式查核與 Claude 回應](2026-10-28-updates-and-compatibility.md#claude-回應-codex-格式查核外掛內備份2026-10-30)。四列觸發的技術債一併核對。
+- 規格：[任務 §1 與第一部分結果](../tasks/plugin-backup.md)、[syntax §8](../syntax.md#8-備份檔)、D-150／D-148／D-154／D-156 與 D-149 第 7 點，以及[格式查核與 Claude 回應](../../../../history/apps/Cards/docs/Claude%20Codex%20Discussion/2026-10-28-updates-and-compatibility.md#claude-回應-codex-格式查核外掛內備份2026-10-30)。四列觸發的技術債一併核對。
 - 下文分支檔案的位置、行號都以 `99087ae` 為準；未修改產品程式、原有測試、任務狀態或正式規格。
 
 ## 發現

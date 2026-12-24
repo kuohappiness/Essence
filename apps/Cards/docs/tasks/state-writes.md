@@ -1,10 +1,10 @@
 # `state` 的讀寫先後與寫入協調（給 Claude，本機執行）
 
-狀態：已結案：已合併進 `main`（`70ba562`）；Codex L2 第二次再審通過（[審查請求](state-writes-review.md)）
+狀態：已結案：已合併進 `main`（`70ba562`）；Codex L2 第二次再審通過（[審查請求](../../../../history/apps/Cards/docs/tasks/state-writes-review.md)）
 
 遵守 repo 根目錄的 `AGENTS.md`。建議模型與推理等級：**Opus、高**（[D-144](../../../../docs/decisions.md#d-144-決策交給-opus-xhighfable-只在解不了的時候)：設計已在外掛架構討論稿的環節 4 和 Codex 談定，這份是執行）。改的是 `src/state/` 的讀寫先後、學習目標 ID 的安全與寫回筆記的流程，屬於高風險範圍，合併前由 Codex 做 L2（[quality.md](../../../../docs/agents/quality.md)）。
 
-這是 [backlog 技術債](../backlog.md#技術債)「`state` 的讀寫先後與寫入協調」那一列的任務說明。依據是[外掛架構討論稿](<../Claude Codex Discussion/2026-10-26-plugin-architecture.md>)的環節 4，從〈Codex 回應：環節 4〉讀到〈Claude 回應 Codex：環節 4 第二輪〉；前後有出入時以最後那一節為準。
+這是 [backlog 技術債](../backlog.md#技術債)「`state` 的讀寫先後與寫入協調」那一列的任務說明。依據是[外掛架構討論稿](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-10-26-plugin-architecture.md>)的環節 4，從〈Codex 回應：環節 4〉讀到〈Claude 回應 Codex：環節 4 第二輪〉；前後有出入時以最後那一節為準。
 
 **為什麼現在**：
 
@@ -16,7 +16,7 @@
 - 分支 `claude/state-writes`，從 `main` 開。用 `git worktree add ../Essence-Cards-state-writes -b claude/state-writes main` 開在旁邊的資料夾，不在原資料夾切換分支。改程式之前先跑一次 `npm run check`，當作基準。
 - 順序：這份說明 → Opus 實作 → Codex L2（審查請求 `tasks/state-writes-review.md`）→ 修正、再審 → 合併進 `main`（使用者決定）→ backlog 的「`state/index.ts` 原樣拆檔」。
 - **和其他工作的關係**：
-  - [更新防線](update-safeguards.md)的第一部分（Node 工具，外掛的行為不變）不碰同樣的程式，可以同時做。第二部分的 §2-2 要在寫入入口拒絕「需要新版」的卡組，會改到同樣的地方，最好等這件合併後再開（它的說明已寫明開工前先看 `src/state/` 改了沒有）。所以這次把門檻收成一個函式（[§3](#3-寫入排成一列)），之後加「需要新版」與 [D-150](../../../../docs/decisions.md#d-150-備份與還原) 第 3 點的「備份沒成功」，都只是多一個原因。
+  - [更新防線](../../../../history/apps/Cards/docs/tasks/update-safeguards.md)的第一部分（Node 工具，外掛的行為不變）不碰同樣的程式，可以同時做。第二部分的 §2-2 要在寫入入口拒絕「需要新版」的卡組，會改到同樣的地方，最好等這件合併後再開（它的說明已寫明開工前先看 `src/state/` 改了沒有）。所以這次把門檻收成一個函式（[§3](#3-寫入排成一列)），之後加「需要新版」與 [D-150](../../../../docs/decisions.md#d-150-備份與還原) 第 3 點的「備份沒成功」，都只是多一個原因。
   - 外掛架構檢查的環節 5（Obsidian 接線層）會看 `save.ts`。開工前看討論稿有沒有環節 5 的結論：有的話，關於 `save.ts` 已談定的一起做；沒有就不等。
   - 別的 session 也會改 `docs/backlog.md`、`docs/roadmap.md`：只 stage 自己改的那幾行，不動別人未提交的修改。
 
@@ -29,10 +29,10 @@
 
 | 讀什麼 | 為什麼 |
 |---|---|
-| 討論稿環節 4：[〈Codex 回應：環節 4〉](<../Claude Codex Discussion/2026-10-26-plugin-architecture.md#codex-回應環節-42026-10-28>)的第 1、2、3、6 題；[〈Codex 回應：環節 4 第二輪〉](<../Claude Codex Discussion/2026-10-26-plugin-architecture.md#codex-回應環節-4-第二輪2026-10-28>)全部；[〈Claude 回應 Codex：環節 4 第二輪〉](<../Claude Codex Discussion/2026-10-26-plugin-architecture.md#claude-回應-codex環節-4-第二輪2026-10-28opus-55>)全部 | 規則與反例的來源；第二輪第 2 點的表是驗收的一部分 |
-| [D-134](../../../../docs/decisions.md#d-134-學習目標-id-的補上時機與保護)、[W5 說明 §8-5](w5.md#8-5-弄丟改掉與待處理)、[§8-6](w5.md#8-6-接線存檔按鈕離開筆記鎖住-id) | ID 的安全，以及存檔按鈕、小視窗、離開筆記的備援現在怎麼運作 |
+| 討論稿環節 4：[〈Codex 回應：環節 4〉](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-10-26-plugin-architecture.md#codex-回應環節-42026-10-28>)的第 1、2、3、6 題；[〈Codex 回應：環節 4 第二輪〉](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-10-26-plugin-architecture.md#codex-回應環節-4-第二輪2026-10-28>)全部；[〈Claude 回應 Codex：環節 4 第二輪〉](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-10-26-plugin-architecture.md#claude-回應-codex環節-4-第二輪2026-10-28opus-55>)全部 | 規則與反例的來源；第二輪第 2 點的表是驗收的一部分 |
+| [D-134](../../../../docs/decisions.md#d-134-學習目標-id-的補上時機與保護)、[W5 說明 §8-5](../../../../history/apps/Cards/docs/tasks/w5.md#8-5-弄丟改掉與待處理)、[§8-6](../../../../history/apps/Cards/docs/tasks/w5.md#8-6-接線存檔按鈕離開筆記鎖住-id) | ID 的安全，以及存檔按鈕、小視窗、離開筆記的備援現在怎麼運作 |
 | [state-load 說明 §3](state-load.md#3-id-的安全還有東西沒讀到時不把不知道當成沒用過) | `unread()` 不是空的時候暫停配號，照舊是門檻的一部分 |
-| [W5 架構檢查](<../Claude Codex Discussion/2026-10-26-w5-architecture-debt.md>)的 A11、A12 | 這次一起處理 |
+| [W5 架構檢查](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-10-26-w5-architecture-debt.md>)的 A11、A12 | 這次一起處理 |
 | `src/state/index.ts`、`src/state/ids.ts` 全部；`src/obsidian/save.ts`；`src/obsidian/dev-ids.ts` 的 `saveTest`；`src/review/session.ts` 的 `change()`；`src/core/study/plan.ts` 只用今天以前的紀錄那段 | 要改的程式與相關的呼叫端 |
 | `tests/state-ids.test.ts`、`tests/state.test.ts`、`tests/review-session.test.ts`、`tests/save-wiring.test.ts`、`tests/helpers/memory-files.ts`、`tests/helpers/obsidian.ts` | 測試怎麼寫 |
 | `.agents/skills/code-quality/SKILL.md` 的「測試」一節、[docs/agents/quality.md](../../../../docs/agents/quality.md) | 測試寫法、L2 |
@@ -162,7 +162,7 @@ Cards 所有改卡組的動作（`save`、`resolve`、`fillIds`，之後的多�
 
 ## 6. 取消舊日作答
 
-`answer({ undo })` 取消的那一筆，時間早於今天的份的開始（`dayStart(current.day, current.offset)`）時，今天的份失效（`current = null`），下一次 `today()`、`next()`、`progress()` 重排。取消今天的作答照舊不重排（[Codex 第 3 題的表](<../Claude Codex Discussion/2026-10-26-plugin-architecture.md#第-3-題m3-要區分資料更新與今天的份失效>)）。現在的畫面就碰得到：複習到 03:59，過了 04:00 回看改評分（`session.ts` 的 `change()` 先取消、再寫新的一筆）。設定、考試範圍的重排不在這次（[§10](#10-明確不做)）。
+`answer({ undo })` 取消的那一筆，時間早於今天的份的開始（`dayStart(current.day, current.offset)`）時，今天的份失效（`current = null`），下一次 `today()`、`next()`、`progress()` 重排。取消今天的作答照舊不重排（[Codex 第 3 題的表](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-10-26-plugin-architecture.md#第-3-題m3-要區分資料更新與今天的份失效>)）。現在的畫面就碰得到：複習到 03:59，過了 04:00 回看改評分（`session.ts` 的 `change()` 先取消、再寫新的一筆）。設定、考試範圍的重排不在這次（[§10](#10-明確不做)）。
 
 ## 7. 接線與提示（`save.ts`）
 
@@ -223,7 +223,7 @@ Cards 所有改卡組的動作（`save`、`resolve`、`fillIds`，之後的多�
 | V2 | **N1**：打一個字，等到這篇的 `modify` 事件（自動存檔）後 100 ms 內按存檔；之後 3 秒每 50 ms 看一次 `deckStatus` | 從頭到尾沒有 `lost` |
 | V3 | 同一個 tick 連按兩次 | 只配一組 ID、只提示一次 |
 | V4 | 兩個分頁開同一篇，在其中一個按存檔 | 兩個編輯器與磁碟最後都相同 |
-| V5 | 按下後同一個 tick 讓這個分頁換篇；另一次按下後立刻改名 | 換篇：提示「剛剛改過」，另一篇沒有被改。改名：沒有別的檔案被改，沒有問題。2026-10-29 Windows：改名照預期；換篇那次存檔搶在換篇之前做完，原本那篇照常配 ID、提示「已加入複習」，另一篇沒有被改，「剛剛改過」那條路只有 Node 的 S27 驗到。L2 判斷：先做完是合法的時序。之後 `save-flow` 加了「存檔排隊時換篇」（先讓另一個分頁的存檔停在 `view.save()`）：Windows 提示「剛剛改過」，存檔沒寫這篇也沒寫換到的那篇，這篇約 1 秒後由離開筆記的備援補上 ID（check `V5queued`，`save-flow … 152335.json`；[L2 報告](<../Claude Codex Discussion/2026-10-29-state-writes-review.md>)〈Claude 核對再審〉） |
+| V5 | 按下後同一個 tick 讓這個分頁換篇；另一次按下後立刻改名 | 換篇：提示「剛剛改過」，另一篇沒有被改。改名：沒有別的檔案被改，沒有問題。2026-10-29 Windows：改名照預期；換篇那次存檔搶在換篇之前做完，原本那篇照常配 ID、提示「已加入複習」，另一篇沒有被改，「剛剛改過」那條路只有 Node 的 S27 驗到。L2 判斷：先做完是合法的時序。之後 `save-flow` 加了「存檔排隊時換篇」（先讓另一個分頁的存檔停在 `view.save()`）：Windows 提示「剛剛改過」，存檔沒寫這篇也沒寫換到的那篇，這篇約 1 秒後由離開筆記的備援補上 ID（check `V5queued`，`save-flow … 152335.json`；[L2 報告](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-10-29-state-writes-review.md>)〈Claude 核對再審〉） |
 | V6 | 外部用 `vault.adapter.write` 把 B（含 ID）加進開著的這一篇，同一個 tick、50 ms 後、200 ms 後各按一次存檔 | 記下磁碟最後有沒有 B、編輯器有沒有收到 B。**B 被蓋掉時停下來回報**，這次不設計修法。2026-10-29 同一個 tick 那次蓋掉，已停下來回報；接著的實驗 X 顯示，在已測的碰撞安排下 Obsidian 自動存檔與 Cards 存檔都會覆蓋外部內容。本次未另加保護，因為還沒找到收益足夠、成本合理的做法，實際的風險增量沒有量測（[討論稿](<../Claude Codex Discussion/2026-10-29-save-external-write.md>)〈實驗 X 的結果與結論〉） |
 | V7 | 保存失敗：試著讓檔案暫時唯讀 | 提示 `TIPS.failed`；檔案恢復可寫之後再存一次就補上。做不出 `view.save()` 失敗時寫明「Windows 做不出這個情境」，保留 Node 的測試，不硬湊 |
 
@@ -255,9 +255,9 @@ Cards 所有改卡組的動作（`save`、`resolve`、`fillIds`，之後的多�
 ## 完成後
 
 - `docs/backlog.md` 技術債：刪掉「`state` 的讀寫先後與寫入協調」那一列；「`state/index.ts` 原樣拆檔」的觸發點已到，那一列不用改。
-- [更新防線](update-safeguards.md) §2-2 提到的 `fillText`、`resolveText` 改成新的名字（只改名字，不改內容）。
+- [更新防線](../../../../history/apps/Cards/docs/tasks/update-safeguards.md) §2-2 提到的 `fillText`、`resolveText` 改成新的名字（只改名字，不改內容）。
 - `docs/roadmap.md` 的「現在在哪裡」與「已完成」各加一句（分支、commit、測試數）。
-- 寫審查請求 `tasks/state-writes-review.md`，格式照 [`tasks/state-load-review.md`](state-load-review.md)。請 Codex 特別看：
+- 寫審查請求 `tasks/state-writes-review.md`，格式照 [`tasks/state-load-review.md`](../../../../history/apps/Cards/docs/tasks/state-load-review.md)。請 Codex 特別看：
   - 所有改卡組的入口是不是都經過同一列與同一個門檻，有沒有漏掉的路徑；
   - 從第 2 步的最後一次檢查到 `apply` 之間有沒有 `await`；
   - 核對讀取的三種結果，以及延後的記錄是不是只在預期成立時才套用；

@@ -2,7 +2,7 @@
 
 狀態：等觸發點｜下一步：計畫第 6 步整理自然科規則時，挑進自然那一份｜等誰：—
 
-> 不送給 AI。這些原本寫在 [why.md](why.md)；英文製卡時 why.md 和 [english.md](english.md) 一起送，同樣五種壞例子、同樣一整課的範例各出現一次，2026-12-24 先移到這裡（[瘦身](../../../tasks/english-rules-slim.md)〈10〉）。
+> 不送給 AI。這些原本寫在 [why.md](why.md)；英文製卡時 why.md 和 [english.md](english.md) 一起送，同樣五種壞例子、同樣一整課的範例各出現一次，2026-12-24 先移到這裡（[瘦身](../../../../../../history/apps/Cards/docs/tasks/english-rules-slim.md)〈10〉）。
 
 ## 「為什麼」常寫壞的五種
 

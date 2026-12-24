@@ -1,13 +1,13 @@
 # `state/index.ts` 原樣拆檔（給 Claude，本機執行）
 
-狀態：已結案：已合併進 `main`（`0e3e8a4`）；Codex L2 通過（[審查請求](state-split-review.md)），Windows 對照通過
+狀態：已結案：已合併進 `main`（`0e3e8a4`）；Codex L2 通過（[審查請求](../../../../history/apps/Cards/docs/tasks/state-split-review.md)），Windows 對照通過
 
 遵守 repo 根目錄的 `AGENTS.md`。建議模型與推理等級：**Opus、高**（拆法已在外掛架構討論稿的環節 4 和 Codex 談定，這份是執行）。改的是 `src/state/`，屬於高風險範圍，合併前由 Codex 做 L2（[quality.md](../../../../docs/agents/quality.md)）。
 
 這是 [backlog 技術債](../backlog.md#技術債)「`state/index.ts` 原樣拆檔（W5 架構檢查 A4 的後半）」那一列的任務說明。依據：
 
-- [外掛架構討論稿](<../Claude Codex Discussion/2026-10-26-plugin-architecture.md>)環節 4：〈Codex 回應：環節 4〉第 5 題的表，與〈Claude 回應 Codex：環節 4〉結論第 8 條「照 Codex 第 5 題的表，改名配對留在組合那一層；原樣拆檔與行為修正分兩步，各自驗收」。
-- [W5 架構檢查](<../Claude Codex Discussion/2026-10-26-w5-architecture-debt.md>)的 A4。
+- [外掛架構討論稿](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-10-26-plugin-architecture.md>)環節 4：〈Codex 回應：環節 4〉第 5 題的表，與〈Claude 回應 Codex：環節 4〉結論第 8 條「照 Codex 第 5 題的表，改名配對留在組合那一層；原樣拆檔與行為修正分兩步，各自驗收」。
+- [W5 架構檢查](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-10-26-w5-architecture-debt.md>)的 A4。
 
 **為什麼現在，和不做比較**（[D-153](../../../../docs/decisions.md#d-153-每個新決定與新任務先和不做比較)）：`src/state/index.ts` 現在 663 行，一個 `createState` 的閉包同時管列出與讀檔重試、讀寫的先後、紀錄合併、改名配對、寫入的那一列與核對、排今天與作答。接下來的工作都要改它：更新防線第二部分（需要新版）、M2 多檔寫入、M3 設定與範圍的接線、M4 狀態變更紀錄、D-150 的備份門檻。不拆的話，每一件都要在同一個函式族裡找位置，讀寫交錯的安全（state-writes 的 L2 跑了三輪才過）很容易在無關的修改裡被動到。不做的代價是每次改 `state` 的審查範圍都是整個檔；拆的代價是一次 L2 和合併時的衝突。拆檔不加功能、不改學習流程，北極星上的好處是之後的工作少出錯、審查少花 token。
 

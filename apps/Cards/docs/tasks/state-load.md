@@ -17,17 +17,17 @@
 ## 基準與開工條件
 
 - 基準是這份說明所在的 commit：`git log -1 --format=%h -- tasks/state-load.md`。開工前 `git diff <那個 commit> -- docs/backlog.md docs/decisions.md tasks/w5.md` 看有沒有改過；有改以新版為準，並在回報註明。
-- `main` 上 `src/state/index.ts` 的 `State` 介面以實際匯出為準（W5 說明 [§1](w5.md#外掛的資料狀態)、[§8-3](w5.md#8-3-介面)、〈L2 審查後的修正〉）。
+- `main` 上 `src/state/index.ts` 的 `State` 介面以實際匯出為準（W5 說明 [§1](../../../../history/apps/Cards/docs/tasks/w5.md#外掛的資料狀態)、[§8-3](../../../../history/apps/Cards/docs/tasks/w5.md#8-3-介面)、〈L2 審查後的修正〉）。
 - 這份說明沒寫到、做了又很難收回的，停下來回報，交給 Fable（D-140）。
 
 ## 必讀範圍
 
 | 讀什麼 | 為什麼 |
 |---|---|
-| [D-134](../../../../docs/decisions.md#d-134-學習目標-id-的補上時機與保護)、[W5 說明 §8-5](w5.md#8-5-弄丟改掉與待處理) | 「沒見過的 ID」「避開紀錄裡出現過的 `lt`」是 ID 安全的依據 |
-| [W5 說明 §3-1～§3-3](w5.md#3-外掛的資料狀態) | 現在的讀取與檔案變動規則；這一件改 §3-1 的失敗語義，§3-3 不變 |
-| [W5 L2 報告](<../Claude Codex Discussion/2026-10-24-w5-review.md>)的 F3、[W5 第二部分 L2 報告](<../Claude Codex Discussion/2026-10-25-w5-ids-review.md>)的〈`ready()` 全部重試的技術債評估〉與〈紀錄讀取失敗與相鄰行為〉 | 完成條件的來源：讀不到時整個重讀是 F3 定的，這次改掉；「未知占用不可視為未占用」「失敗→恢復→pending 仍保留」兩個情境要帶進測試 |
-| [W5 架構的技術債檢查](<../Claude Codex Discussion/2026-10-26-w5-architecture-debt.md>) A1、A4、A5 | A1、A5 這次做；A4 只做「第一次載入和之後的變動走同一條路」，拆檔不做 |
+| [D-134](../../../../docs/decisions.md#d-134-學習目標-id-的補上時機與保護)、[W5 說明 §8-5](../../../../history/apps/Cards/docs/tasks/w5.md#8-5-弄丟改掉與待處理) | 「沒見過的 ID」「避開紀錄裡出現過的 `lt`」是 ID 安全的依據 |
+| [W5 說明 §3-1～§3-3](../../../../history/apps/Cards/docs/tasks/w5.md#3-外掛的資料狀態) | 現在的讀取與檔案變動規則；這一件改 §3-1 的失敗語義，§3-3 不變 |
+| [W5 L2 報告](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-10-24-w5-review.md>)的 F3、[W5 第二部分 L2 報告](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-10-25-w5-ids-review.md>)的〈`ready()` 全部重試的技術債評估〉與〈紀錄讀取失敗與相鄰行為〉 | 完成條件的來源：讀不到時整個重讀是 F3 定的，這次改掉；「未知占用不可視為未占用」「失敗→恢復→pending 仍保留」兩個情境要帶進測試 |
+| [W5 架構的技術債檢查](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-10-26-w5-architecture-debt.md>) A1、A4、A5 | A1、A5 這次做；A4 只做「第一次載入和之後的變動走同一條路」，拆檔不做 |
 | `src/state/index.ts` 全部、`src/state/ids.ts` 的 `observe`／`fill`／`resolve`、`src/core/study/history.ts`、`src/core/deck/read.ts` | 要改的程式 |
 | cherry-pick 之後的 `tests/state.test.ts`、`tests/state-ids.test.ts`、`tests/helpers/memory-files.ts` | 測試怎麼寫：`failing` 集合模擬讀不到，`settle()` 推進假計時器 |
 | `.agents/skills/code-quality/SKILL.md` 的「測試」一節、[docs/agents/quality.md](../../../../docs/agents/quality.md) | 測試怎麼寫、L2 |

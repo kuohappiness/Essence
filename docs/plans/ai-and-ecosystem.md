@@ -45,7 +45,7 @@
 |---|---|---|
 | Essence Cards 和 NotebookLM 怎麼分工 | NotebookLM 一次產生各種學習材料，適合理解階段；Essence Cards 負責長期記住，包括排程、複習紀錄、跳回出處。NotebookLM 不知道學生三週後忘了哪一張，也就沒有北極星要的閉環。真正要比較的對象是「NotebookLM 製卡＋Anki 排程」，我們多的是題目池共用排程、少而精的製卡規則、卡組就在 Obsidian、所有科目同一個今日佇列。Google 如果加上長期排程，差異會變小 | 💡 助理看法 |
 | 理解用的材料要不要自己做 | 語音摘要、資訊圖，以及當閱讀材料用的心智圖，交給 NotebookLM，Essence Cards 不做。點子收集箱「多種呈現方式」的心智圖是挖掉節點的提取練習，可以排程，性質不同，仍留在之後 | 💡 |
-| 我們的製卡規則比 NotebookLM 的閃卡好多少 | 用 [NotebookLM 對照實驗](../../apps/Cards/docs/card-rules/README.md#notebooklm-對照實驗)回答，結果決定製卡規則要投入多少 | 暫緩（2026-10-11 使用者沒有時間）。2026-10-20 使用者同意先做不需要使用者時間的「AI 品質初篩」：同一個模型、同一種格式，比較精簡指令和完整規則（設計見[討論稿](<../../apps/Cards/docs/Claude Codex Discussion/2026-10-20-core-chain-and-rule-loop.md>)的 Codex 回應 §4），交給 Codex，不擋 v1 |
+| 我們的製卡規則比 NotebookLM 的閃卡好多少 | 用 [NotebookLM 對照實驗](../../apps/Cards/docs/card-rules/README.md#notebooklm-對照實驗)回答，結果決定製卡規則要投入多少 | 暫緩（2026-10-11 使用者沒有時間）。2026-10-20 使用者同意先做不需要使用者時間的「AI 品質初篩」：同一個模型、同一種格式，比較精簡指令和完整規則（設計見[討論稿](<../../history/apps/Cards/docs/Claude Codex Discussion/2026-10-20-core-chain-and-rule-loop.md>)的 Codex 回應 §4），交給 Codex，不擋 v1 |
 | NotebookLM 能不能當複製貼上模式的 AI | 它以上傳的教材為依據、會附引用，符合 D-021；也免費。能不能照出題語法輸出、引用能不能對應課本頁碼，在對照實驗一起測 | 💡 暫緩，隨對照實驗 |
 | 匯入 NotebookLM 的閃卡 CSV | 可行，但會跳過製卡規則，也沒有題目池與出處頁碼，一節課的大量卡片會直接變成複習負擔。對照實驗如果顯示它的卡片已經夠好，再做簡單匯入（CSV → 草稿卡組） | 💡 暫緩，隨對照實驗 |
 

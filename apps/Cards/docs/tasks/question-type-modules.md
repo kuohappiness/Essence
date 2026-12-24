@@ -1,6 +1,6 @@
 # 題型模組：照形式分、每一科通用（給 Claude，L2 在本機）
 
-狀態：已合併｜完成：第 A 步（PR #56，2026-11-26，`ff848530`）與[句子排序好幾種順序都算對](sentence-order-alternatives.md)（D-238，PR #73，2026-11-27，`8433d5f6`）已合併；[配對與單選](matching-single-choice.md)第 1 段已合併（PR #117，2026-11-28，`bad3e103`），[第 2 段連連看](matching-many.md)已合併（PR #138，2026-11-29，`a0110889`），之後照使用者同意的先後做了第 C 步 → 第 B 步（使用者 2026-11-30：「完成"題型模組這串還剩兩步"」「以上做完的都併入0.7.0」），兩步都在 PR #182：第 C 步零差異、[L2](<../Claude Codex Discussion/2026-11-30-visible-text-l2.md>) 沒有一定修；第 B 步的[格式查核](<../Claude Codex Discussion/2026-11-30-question-type-modules-format-review.md>) F1 使用者選甲、[L2](<../Claude Codex Discussion/2026-11-30-sentence-order-any-subject-l2.md>) 沒有 P1；兩個 vault 的 `compare-versions` 兩段都是 0 項，Windows 看過（〈結果〉〈第 C、B 步合併前的檢查〉），長詞塊的字鍵跟著字變高（使用者 2026-12-01「照建議，合併」，同時同意合併）；iPhone 實機 0.7.0 第二項 A2、B2～B5 通過，隨 0.7.0 上線；第 A 步的畫面（B1）沒有單獨記錄，留在 [Cards backlog](../backlog.md)〈技術債〉；§6 四題使用者 2026-11-27 都回了（第 1 題寫成 [D-243](../../../../docs/decisions.md#d-243-好幾題的排序各科都用點的)、第 3 題寫成 [D-248](../../../../docs/decisions.md#d-248-排序是自己一種題型)）；審查者是 Fable 5.2 high（使用者 2026-11-30 選）｜等誰：—
+狀態：已合併｜完成：第 A 步（PR #56，2026-11-26，`ff848530`）與[句子排序好幾種順序都算對](sentence-order-alternatives.md)（D-238，PR #73，2026-11-27，`8433d5f6`）已合併；[配對與單選](matching-single-choice.md)第 1 段已合併（PR #117，2026-11-28，`bad3e103`），[第 2 段連連看](matching-many.md)已合併（PR #138，2026-11-29，`a0110889`），之後照使用者同意的先後做了第 C 步 → 第 B 步（使用者 2026-11-30：「完成"題型模組這串還剩兩步"」「以上做完的都併入0.7.0」），兩步都在 PR #182：第 C 步零差異、[L2](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-30-visible-text-l2.md>) 沒有一定修；第 B 步的[格式查核](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-30-question-type-modules-format-review.md>) F1 使用者選甲、[L2](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-30-sentence-order-any-subject-l2.md>) 沒有 P1；兩個 vault 的 `compare-versions` 兩段都是 0 項，Windows 看過（〈結果〉〈第 C、B 步合併前的檢查〉），長詞塊的字鍵跟著字變高（使用者 2026-12-01「照建議，合併」，同時同意合併）；iPhone 實機 0.7.0 第二項 A2、B2～B5 通過，隨 0.7.0 上線；第 A 步的畫面（B1）沒有單獨記錄，留在 [Cards backlog](../backlog.md)〈技術債〉；§6 四題使用者 2026-11-27 都回了（第 1 題寫成 [D-243](../../../../docs/decisions.md#d-243-好幾題的排序各科都用點的)、第 3 題寫成 [D-248](../../../../docs/decisions.md#d-248-排序是自己一種題型)）；審查者是 Fable 5.2 high（使用者 2026-11-30 選）｜等誰：—
 
 來自：使用者 2026-11-25：「我要做的不是每一科目不同的題型，是一個通用模組，例如每一科都有填空題，配對題，單選題等等」「現在做，進0.7.0」；[題型模組規劃稿](<../Claude Codex Discussion/2026-11-25-question-type-modules.md>)（第 2 版，Fable 5.2 xhigh 第一輪審過）的 §2、§5 第 1、2 段。
 
@@ -23,7 +23,7 @@
 | 0 | 這份說明；Fable 5.2 xhigh 審（第一輪 §7、第二輪 §9） | | |
 | A1 | §1-1～§1-6：卡型欄位併成一欄、拆檔、每一層照卡型分；`QuestionType` 仍是三個；行為不變 | §1-7 | PR #53（多音字）與 PR #52（卡型分類表）都已合併，`main` 上 `npm run check` 全過、分類表已有多音字的列與範例。A1 照搬、不改卡組的寫法與解析結果，不用格式查核 |
 | A2 | §1-8：排序成為自己的題型（內部的 `QuestionType`） | §1-8 | A1；§6 第 3 題只影響文件與家長看得到的名稱，程式不等 |
-| — | 配對、單選（D-233）：另寫任務說明，接在 A2 的結構上 | 照那份 | A2；[配對與單選討論稿](<../Claude Codex Discussion/2026-11-25-matching-single-choice.md>)談定 |
+| — | 配對、單選（D-233）：另寫任務說明，接在 A2 的結構上 | 照那份 | A2；[配對與單選討論稿](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-25-matching-single-choice.md>)談定 |
 | — | 英文句子排序好幾種順序都算對（D-238，coordinator 2026-11-26 併進這一串）：另寫任務說明，排在配對前面 | 照那份 | A2 |
 | C | §3：去格式一處 | §3-5 | A2；自己一個 PR。解析結果除了 §3-3 列的句首例外都不變（第 1 條不變量保證），不用格式查核 |
 | B | §2：好幾題的排序各科都能點 | §2-4 | A2；使用者同意 §6 第 1 題；§2 先過格式查核（§2-5）；自己一個 PR |
@@ -93,7 +93,7 @@ export type KindId = Kind['id'];
 
 - **`kinds/` 之間的 import**：`polyphone.ts`（`readPick`）、`typing.ts`（第 302 行）、`order.ts`（第 392 行）都呼叫 `group.ts` 的 `readPick`／`readGroup`，允許這三個 import `group.ts`；其他 `kinds/` 之間不互相 import（Fable G14）。
 - **「邏輯一字不改」的例外**：`readOrder`、`readSentence`、`readCouplet` 裡排除 `target.group`、`target.order` 的條件，在「讀成就停」的流程裡不會成立（前面已經讀成就不會走到），A1 刪掉，差分證明行為不變（Fable G14）。
-- **lookbehind 的基準**：`eslint-suppressions.json` 照檔名記 `obsidianmd/regex-lookbehind` 的基準，`question-types.ts` 的那 1 筆是 `plainBlock` 的 `(?<![\p{L}\p{N}])_`。A1 照 [Obsidian 官方檢查的任務說明](obsidian-review-check.md)的做法把那一筆移到 `kinds/order.ts`，總數 13 不變，不改寫 regex、不加 `eslint-disable`；原檔少一筆時 ESLint 報不報錯，A1 跑一次寫進〈結果〉（Fable G3）。
+- **lookbehind 的基準**：`eslint-suppressions.json` 照檔名記 `obsidianmd/regex-lookbehind` 的基準，`question-types.ts` 的那 1 筆是 `plainBlock` 的 `(?<![\p{L}\p{N}])_`。A1 照 [Obsidian 官方檢查的任務說明](../../../../history/apps/Cards/docs/tasks/obsidian-review-check.md)的做法把那一筆移到 `kinds/order.ts`，總數 13 不變，不改寫 regex、不加 `eslint-disable`；原檔少一筆時 ESLint 報不報錯，A1 跑一次寫進〈結果〉（Fable G3）。
 
 **認的先後**（`parse.ts` 第 181～183 行與第 363～375 行換成照表跑）：
 
@@ -198,7 +198,7 @@ A1 合併時在這一節附一張「舊寫法 → 新寫法」的表（`target.g
 
 ### 1-9 A 之後怎麼接配對、單選
 
-配對、單選的寫法在[討論稿](<../Claude Codex Discussion/2026-11-25-matching-single-choice.md>)談定後另寫任務說明。單選的代號與名稱避開 `choice`、`Choice`、`readChoice`、`choiceStem`（多音字照 PR #53 留著這些名稱）。接法：`KindId` 多值、`QuestionType` 視需要多值，§1-4 表裡用 `switch` 的每一處補一列，A1 的漏接檢查就是清單。
+配對、單選的寫法在[討論稿](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-25-matching-single-choice.md>)談定後另寫任務說明。單選的代號與名稱避開 `choice`、`Choice`、`readChoice`、`choiceStem`（多音字照 PR #53 留著這些名稱）。接法：`KindId` 多值、`QuestionType` 視需要多值，§1-4 表裡用 `switch` 的每一處補一列，A1 的漏接檢查就是清單。
 
 ## §2 第 B 步：好幾題的排序各科都能點
 
@@ -217,7 +217,7 @@ A1 合併時在這一節附一張「舊寫法 → 新寫法」的表（`target.g
 1. 名稱寫 `全詩 排序` 的，各科都是全詩的樣子（和現在一樣）。
 2. 其他的 `排序`，**好幾題、每一題都讀得成句子**的，各科都是句子的樣子（非英文的卡組現在照翻面，這是唯一會變的）。
 3. 只有一題時照現在：英文是句子的樣子，別科是全詩的樣子（舊卡組裡沒寫 `全詩` 的詩多半是一題）。
-4. 讀不成句子時照現在：英文照翻面；別科照全詩的樣子讀，全詩也讀不成才照翻面。讀不成句子的原因逐條照 `readSentence`：有一題只有一格或是問答、詞塊不是純文字（粗體以外的連結、公式、程式碼、字元參照、`~`、`<`、`>`、沒成對的底線，或沒有字母和數字：`℃`、`→`、`＋`、表情符號這類符號也算）、名稱讀得出比較組（`question-types.ts` 的 `readEarlier`）。例子見[格式查核](<../Claude Codex Discussion/2026-11-30-question-type-modules-format-review.md#f4-有一題讀不成句子時整個目標退回翻面要不要提示>) F4 的表，寫進 syntax。
+4. 讀不成句子時照現在：英文照翻面；別科照全詩的樣子讀，全詩也讀不成才照翻面。讀不成句子的原因逐條照 `readSentence`：有一題只有一格或是問答、詞塊不是純文字（粗體以外的連結、公式、程式碼、字元參照、`~`、`<`、`>`、沒成對的底線，或沒有字母和數字：`℃`、`→`、`＋`、表情符號這類符號也算）、名稱讀得出比較組（`question-types.ts` 的 `readEarlier`）。例子見[格式查核](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-30-question-type-modules-format-review.md#f4-有一題讀不成句子時整個目標退回翻面要不要提示>) F4 的表，寫進 syntax。
 5. **另一種排法**（格式查核 F1，使用者 2026-11-30 在決定卡選甲「先不認，照現在」）：非英文的句子排序不認 `另一種排法：`，照背面補充顯示、`order-alt-invalid` 的提示照舊（D-238、D-240 的範圍不動）。
 
 所以第 B 步之後，認法仍有一處看科目（只有一題、或讀不成句子時），照實寫，不說成「各科同一條」。題型都是排序，選項都是打散的每一格。
@@ -267,7 +267,7 @@ B 合併前，用 A1 加了卡型摘要的 `compare-versions`（樣子也在摘�
 
 ### 2-5 開工前的格式查核與平台事實表
 
-- **格式查核**：B 改的是 `排序` 的認法（syntax §2-3），照 [quality.md〈開工前的格式查核〉](../../../../docs/agents/quality.md)另寫 `question-type-modules-format-review.md`，照 quality.md 用 `node tools/codex.ts format` 請 Codex 查，§2 等查核通過才開工（Fable G8）。2026-11-30 由 Fable 5.2 high 代查（使用者選，Codex 預設的模型不能用），[回報](<../Claude Codex Discussion/2026-11-30-question-type-modules-format-review.md>)：認法、指紋、紀錄、混版、`KIND_NEEDS` 都沒問題；處理見 2-6。使用者指定 Fable 5.2 xhigh 的是規劃的審查（「規劃好也是先給 fable 5.2 xhigh 看過再動手」），格式查核照 quality.md。
+- **格式查核**：B 改的是 `排序` 的認法（syntax §2-3），照 [quality.md〈開工前的格式查核〉](../../../../docs/agents/quality.md)另寫 `question-type-modules-format-review.md`，照 quality.md 用 `node tools/codex.ts format` 請 Codex 查，§2 等查核通過才開工（Fable G8）。2026-11-30 由 Fable 5.2 high 代查（使用者選，Codex 預設的模型不能用），[回報](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-30-question-type-modules-format-review.md>)：認法、指紋、紀錄、混版、`KIND_NEEDS` 都沒問題；處理見 2-6。使用者指定 Fable 5.2 xhigh 的是規劃的審查（「規劃好也是先給 fable 5.2 xhigh 看過再動手」），格式查核照 quality.md。
 - **平台事實表**：
 
 | 假設 | 怎麼驗 | 環境 | 結果 |
@@ -361,7 +361,7 @@ Claude 2026-11-30 核對（syntax 的行號、`parse.ts` 的提示、`KIND_NEEDS
 
 ### 3-5 驗收
 
-- 新增 `tests/visible.test.ts`：`visible.ts` 開頭的規格表（行是 Markdown 與 HTML 的寫法：粗體、斜體、螢光筆、刪除線、行內程式碼、公式、連結、嵌入、HTML 標籤、`%%` 註解、跳脫、字元參照、看不見的格式字元、全形符號；欄是四個函式，每一格寫「留字」「拿掉」「隔開」或「不收」）每一格至少一個例子，預期值是字面值；多音字 L2 報告（分支 `claude/project-thread-0mpbnw` 的 `apps/Cards/docs/Claude Codex Discussion/2026-11-25-polyphone-pick-l2.md`（3f626bb4），PR #53 合併後改成連結）四輪的反例、[英文打字與排序 L2](<../Claude Codex Discussion/2026-11-15-english-typed-order-review.md>) R6 的例子全部放進去，當回歸例子。
+- 新增 `tests/visible.test.ts`：`visible.ts` 開頭的規格表（行是 Markdown 與 HTML 的寫法：粗體、斜體、螢光筆、刪除線、行內程式碼、公式、連結、嵌入、HTML 標籤、`%%` 註解、跳脫、字元參照、看不見的格式字元、全形符號；欄是四個函式，每一格寫「留字」「拿掉」「隔開」或「不收」）每一格至少一個例子，預期值是字面值；多音字 L2 報告（分支 `claude/project-thread-0mpbnw` 的 `apps/Cards/docs/Claude Codex Discussion/2026-11-25-polyphone-pick-l2.md`（3f626bb4），PR #53 合併後改成連結）四輪的反例、[英文打字與排序 L2](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-15-english-typed-order-review.md>) R6 的例子全部放進去，當回歸例子。
 - §3-3 的差分通過；現有測試除了 `boundaries.test.ts` 的匯出清單，一字不改通過。匯出清單的增減逐項寫進〈結果〉：多 `visible.ts` 的四個函式，`compareKey` 取代 `pickKey`、`choiceStem` 時拿掉的也列出（Fable G14）。
 - 拿掉 Markdown 記號的 regex 只在 `visible.ts`：寫成測試（掃 `src/`，允許清單寫在測試裡，例如 `bolds`、`fingerprint`、`maskInline`），不靠一次 grep（code-quality 原則 1）。
 - C 合併前對兩個 vault 的備份跑一次 `compare-versions`（Remote Control）：零差異，或只有 §3-3「可以不一樣」列出的例外。
@@ -842,7 +842,7 @@ Fable 5.2 xhigh，2026-11-25，只核對第 3 版（`fca61ca7`）有沒有把 G1
 
 ### L2 第一輪的修正
 
-第一輪沒有 P1；五項的判斷與修法在[報告的〈Claude 核對（第一輪）〉](<../Claude Codex Discussion/2026-11-25-question-type-modules-l2.md#claude-核對第一輪>)。
+第一輪沒有 P1；五項的判斷與修法在[報告的〈Claude 核對（第一輪）〉](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-25-question-type-modules-l2.md#claude-核對第一輪>)。
 
 - **R1**（`e9f9937a`）：比較工具原本一次只給 `nextCard` 一個目標，比較卡併不到同組的目標，兩個 vault 的比較會漏掉併卡的差異。改成同一個佇列、同一篇的目標一起出卡，多記那張卡上的目標 `lts`。
 - **R2**（`4357e4d6`）：今天已經答對、這次沒有卡的目標，報告不再寫成「那一版沒有這一欄」。
@@ -852,7 +852,7 @@ Fable 5.2 xhigh，2026-11-25，只核對第 3 版（`fca61ca7`）有沒有把 G1
 
 ### L2 第二輪的修正
 
-第二輪沒有 P1；五項的判斷與修法在[報告的〈Claude 核對（第二輪）〉](<../Claude Codex Discussion/2026-11-25-question-type-modules-l2.md#claude-核對第二輪>)。都只改比較工具與文字，產品程式沒改。
+第二輪沒有 P1；五項的判斷與修法在[報告的〈Claude 核對（第二輪）〉](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-25-question-type-modules-l2.md#claude-核對第二輪>)。都只改比較工具與文字，產品程式沒改。
 
 - **F1**（`f77372b9`）：再複習一些照它自己的入口（`{ more: true }`）取卡，英文另一個方向今天答過的不出。
 - **F2**（`d852596b`）：`lts` 換成 `blanks`，記每一格對哪個目標、哪一題，比較卡多放的那一句換了也比得出來。
@@ -862,7 +862,7 @@ Fable 5.2 xhigh，2026-11-25，只核對第 3 版（`fca61ca7`）有沒有把 G1
 
 ### L2 第三輪的修正
 
-第三輪只有三項 P3，都是報告的限制文字或合併前要多記的數字；修完不送第四輪（[〈Claude 核對（第三輪）〉](<../Claude Codex Discussion/2026-11-25-question-type-modules-l2.md#claude-核對第三輪>)）。
+第三輪只有三項 P3，都是報告的限制文字或合併前要多記的數字；修完不送第四輪（[〈Claude 核對（第三輪）〉](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-25-question-type-modules-l2.md#claude-核對第三輪>)）。
 
 - **G1**（`84cc86ca`）、**G2**（`d8bb8e52`）：報告的「限制」寫明今天的份的順序不是出卡順序、排序卡每一格同一個指紋，這兩種由有作答的流程驗。
 - **G3**（`c193f371`）：兩個正式 vault 比較時多記再複習一些的筆數與秒數（§1-7）。
@@ -919,14 +919,14 @@ Fable 5.2 xhigh，2026-11-25，只核對第 3 版（`fca61ca7`）有沒有把 G1
 
 ### 第 C 步的 L2
 
-Fable 5.2 high 一輪（[請求與回報](<../Claude Codex Discussion/2026-11-30-visible-text-l2.md>)，審 `16fc7fba`）：自己寫的差分 1,232,826 個字串、99,179 份卡組，新舊沒有不同；沒有一定修、沒有 P1。F1（改一行測試照過的 11 個邊界）補了字面的例子；記成限制的兩項：
+Fable 5.2 high 一輪（[請求與回報](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-30-visible-text-l2.md>)，審 `16fc7fba`）：自己寫的差分 1,232,826 個字串、99,179 份卡組，新舊沒有不同；沒有一定修、沒有 P1。F1（改一行測試照過的 11 個邊界）補了字面的例子；記成限制的兩項：
 
 - **掃描測試看得到的寫法有限**（F2）：只認 `.replace`、`.replaceAll` 第一個參數是 regex 常值、字串常值或同一檔的 regex 常數；字元類別（`[*_]`）、量詞（`={2}`）、單一底線的成對、單一字元的字串、樣板字串、`split().join()`、`new RegExp`、物件裡或別檔匯入的 regex 看不到；允許清單照檔名加 pattern 的一段字比。句首另外在 `kinds/order.ts` 的 `sentenceCells` 拿掉第一格前面結尾的 `*`、`_`（基準就有，沒動）。
 - **`plainOr(…, 'extras')` 的回傳值只用來判斷**（F3）：連格式裡的字一起拿掉；唯一的呼叫端只看是不是 `null`。有第二個呼叫端要用回傳的字時，拆成只回傳是或不是的函式。
 
 ### 第 B 步的 L2
 
-Fable 5.2 high 一輪（[請求與回報](<../Claude Codex Discussion/2026-11-30-sentence-order-any-subject-l2.md>)，審 `d3f36dee`）：自己產生 60,000 份卡組比解析結果，會變的 9,466 份全部是「沒有卡型 → 句子排序、`lang: 'zh-Hant'`」，科目是英文的 0 份，指紋逐字相同；舊版相容 228 次比較（`v0.6.0`、`v0.5.0`、`v0.4.0`）到期、30 天、今天出哪一題都相同。沒有 P1，產品程式不用改。Claude 2026-11-30 核對後：
+Fable 5.2 high 一輪（[請求與回報](<../../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-30-sentence-order-any-subject-l2.md>)，審 `d3f36dee`）：自己產生 60,000 份卡組比解析結果，會變的 9,466 份全部是「沒有卡型 → 句子排序、`lang: 'zh-Hant'`」，科目是英文的 0 份，指紋逐字相同；舊版相容 228 次比較（`v0.6.0`、`v0.5.0`、`v0.4.0`）到期、30 天、今天出哪一題都相同。沒有 P1，產品程式不用改。Claude 2026-11-30 核對後：
 
 | 編號 | 分類 | 處理 |
 |---|---|---|

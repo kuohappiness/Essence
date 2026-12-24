@@ -148,7 +148,7 @@ R8 剩下三項的現況（2026-11-21）：「只刪自己建的」入口還在 
 
 只寫使用者明確同意的。
 
-- ✅ R6：回看評分的按鈕不修，技術債的觸發點改成「真實遇到」（使用者 2026-11-11，`ff4914c`，[上線前清單](../tasks/release-0.4.0.md)第一項）。
+- ✅ R6：回看評分的按鈕不修，技術債的觸發點改成「真實遇到」（使用者 2026-11-11，`ff4914c`，[上線前清單](../../../../history/apps/Cards/docs/tasks/release-0.4.0.md)第一項）。
 - ✅ R9：照 Claude 的建議改寫 D-197 第 1 點後搬進 `review.md`：同一個待驗問題連兩輪沒驗就先讀宿主程式或升級；整類修過仍同類失守就換前提（使用者 2026-11-12 選定，[D-200](../../../../docs/decisions.md#d-200-l2-的發現鏈待驗問題連兩輪沒驗先讀宿主程式整類修過仍失守就換前提)）。
 - ✅ R5 的後半：commit 的作者信箱改用 GitHub 的 noreply（使用者 2026-11-12）。設在這個 repo 的 `.git/config`（各 worktree 共用，不動全域設定）；只對之後的 commit 有效，舊的 commit 不改寫（專案不 force push）。GitHub 的 Settings → Emails 勾「Keep my email addresses private」由使用者自己做，2026-11-12 做完。
 
@@ -160,7 +160,7 @@ R1～R5、R7 與 R8 的 ESLint 由使用者開的兩個 session 做完、合併�
 |---|---|---|
 | R1 | 文件檢查認得「已合併進」，「無」要是整個值；補正三份任務、系統資料夾的兩項記成補測 | `165cc7c` |
 | R2 | `.githooks/pre-merge-commit` 查要合併的 commit 的 Check；session 開始的 CI 提醒只看 Check | `061ab0b` |
-| R3 | [上線前清單](../tasks/release-0.4.0.md)，0.4.0 照它升版 | `bdd4e77` |
+| R3 | [上線前清單](../../../../history/apps/Cards/docs/tasks/release-0.4.0.md)，0.4.0 照它升版 | `bdd4e77` |
 | R4 | pre-commit 每次掃暫存檔的金鑰（`tools/secretlint.mjs --staged`） | `f15884d` |
 | R5 | 本機路徑換成佔位字，`tools/check-local-paths.ts` 擋帳號名、iCloud 雲碟、vault 名稱；作者信箱見上一節 | `b100085` |
 | R7 | code-quality〈寫規格〉加逾時的結局與平台事實表，`review.md` 加第 2 代整類測試 | `56d483b` |
