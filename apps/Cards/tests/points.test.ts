@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { occupiedIds, parseDeck, withoutTargets } from '../src/core/deck/index.ts';
+import { occupiedIds, parseDeck, withoutPoints } from '../src/core/deck/index.ts';
 import type { Deck, Point, Target } from '../src/core/deck/index.ts';
 import { appendLine, encodeEntry, findDuplicateIds, mergeHistory, planToday, pointOf, stoppedBy } from '../src/core/study/index.ts';
 import type { DeckEntry, NewEntry } from '../src/core/study/index.ts';
@@ -42,12 +42,13 @@ void test('舊格式：一個目標一個知識點，不出題的（寫錯、暫
   assert.deepEqual(occupiedIds(deck), ['aaaaaa', 'bbbbbb', 'cccccc']);
 });
 
-void test('withoutTargets：points 與 targets 一起裁；一筆只裁掉一份時留著其他份，全部裁掉就不留，本來就沒有題目的照留', () => {
+void test('withoutPoints：points 與 targets 一起裁，整筆的每一份都拿掉；沒有要拿的回傳同一個物件', () => {
   const { deck } = entryOf('a.md', ['aaaaaa', '.read', '.spell'], ['bbbbbb', ''], ['cccccc']);
-  const cut = withoutTargets(deck, target => target.id === 'aaaaaa.read' || target.id === 'bbbbbb');
+  const cut = withoutPoints(deck, point => point.id === 'aaaaaa');
   paired(cut);
-  assert.deepEqual(cut.points.map(point => [point.id, point.faces.map(face => face.id)]), [['aaaaaa', ['aaaaaa.spell']], ['cccccc', []]]);
+  assert.deepEqual(cut.points.map(point => [point.id, point.faces.map(face => face.id)]), [['bbbbbb', ['bbbbbb']], ['cccccc', []]]);
   assert.deepEqual(deck.targets.map(target => target.id), ['aaaaaa.read', 'aaaaaa.spell', 'bbbbbb'], '原本的不動');
+  assert.equal(withoutPoints(deck, () => false), deck);
 });
 
 void test('重複看那一筆的 ID：兩篇各有同一筆時，每一份都不出；沒有題目、只占用 ID 的也算', () => {

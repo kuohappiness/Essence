@@ -1,7 +1,7 @@
 import type { Files } from '../core/files.ts';
-import { codeKey, isDeckPath, isOutside, needsNewer, occupiedIds, parseDeck, setDeckStatus as setStatusLine, withoutTargets } from '../core/deck/index.ts';
-import type { Deck, Target } from '../core/deck/index.ts';
-import { buildIndex, deckInScope, editScope, SNAPSHOT_FOLDER, newScopeText, paintCatalog, parseScope, scopeCheck, scopeDate, scopeDay, scopePeriod, scopeUnitKeys, targetsInScope, unitInScope } from '../core/catalog/index.ts';
+import { codeKey, isDeckPath, isOutside, needsNewer, occupiedIds, parseDeck, relate, setDeckStatus as setStatusLine, withoutPoints } from '../core/deck/index.ts';
+import type { Deck } from '../core/deck/index.ts';
+import { buildIndex, compareCode, compareTerm, deckInScope, editScope, SNAPSHOT_FOLDER, newScopeText, paintCatalog, parseScope, scopeCheck, scopeDate, scopeDay, scopePeriod, scopeUnitKeys, targetsInScope, unitInScope } from '../core/catalog/index.ts';
 import type { Catalog, CatalogIndex, QuizInput, QuizResolved, QuizRow, ScopeCheck, ScopeFile, ScopePeriod, ScopeUnit, UnitNode } from '../core/catalog/index.ts';
 export type { Catalog, QuizInput, QuizProblem, QuizRef, QuizResolved, QuizRow, ScopeCheck, ScopeFile, ScopePeriod, ScopeUnit, TermView, UnitProblem, UnitView } from '../core/catalog/index.ts';
 export type { DuplicateId, DuplicateTarget } from '../core/study/index.ts';
@@ -404,6 +404,8 @@ export interface State {
 const EXAM_WAIT = 2000;
 const EMPTY_HISTORY: History = { reviews: [], changes: [], problems: [], cancelled: [], seen: [], held: [], split: [], incomplete: false };
 const byPath = (a: DeckEntry, b: DeckEntry): number => a.path < b.path ? -1 : a.path > b.path ? 1 : 0;
+/** 兩篇單元的先後，和目錄同一個順序（年級學期、編號）；不用目錄的索引，它是照併好「沿用」之後的卡組建的。 */
+const compareDecks = ({ props: a }: Deck, { props: b }: Deck): number => compareTerm(a.term ?? '', b.term ?? '') || compareCode(a.unit?.code ?? '', b.unit?.code ?? '');
 
 export function createState(options: StateOptions): State {
   const { device } = options;
@@ -607,6 +609,8 @@ export function createState(options: StateOptions): State {
   /** 需要新版的卡組（路徑照字串排序）與它們的 ID（候選也算）。 */
   let gated: string[] = [];
   let gatedIds = new Set<string>();
+  /** 要看整個 vault 才知道的問題（「沿用」的原來那一筆找不到這類），照路徑。 */
+  let relatedProblems: ReturnType<typeof relate>['problems'] = new Map();
   function rebuild(): void {
     const all = [...deckMap].map(([path, deck]) => ({ path, deck })).sort(byPath);
     const newer = new Set(all.filter(entry => needsUpdate(entry.deck)));
@@ -614,10 +618,15 @@ export function createState(options: StateOptions): State {
     gated = [...newer].map(entry => entry.path);
     gatedIds = new Set([...newer].flatMap(entry => occupiedIds(entry.deck)));
     // 讀得懂的卡組裡和需要新版的卡組同一個 ID 的目標也不出：舊版分不出那個 ID 現在屬於哪一篇、是什麼意思。
-    planList = deckList.map(entry => {
+    const cut = deckList.map(entry => {
       const skip = tracker.lines(entry.path);
-      const drop = (t: Target): boolean => skip.has(t.line) || (t.id !== null && gatedIds.has(pointOf(t.id)));
-      return entry.deck.targets.some(drop) ? { path: entry.path, deck: withoutTargets(entry.deck, drop), whole: entry.deck.targets } : entry;
+      return { path: entry.path, deck: withoutPoints(entry.deck, point => skip.has(point.line) || (point.id !== null && gatedIds.has(point.id))) };
+    });
+    // 併好「沿用」之後，搬到別篇的目標行號就換了：上面的都要先做完。
+    ({ decks: planList, problems: relatedProblems } = relate<DeckEntry>(cut, compareDecks));
+    planList = planList.map((entry, at) => {
+      const { points } = deckList[at].deck, left = new Set(cut[at].deck.points);
+      return left.size === points.length ? entry : { ...entry, whole: [...entry.deck.targets, ...points.filter(point => !left.has(point)).flatMap(point => point.faces)].sort((a, b) => a.line - b.line) };
     });
   }
   // 讀不懂的紀錄行停掉哪些：一個一個問的地方很多，照 history 物件的身分快取一個。
@@ -779,7 +788,7 @@ export function createState(options: StateOptions): State {
     const index = catalogIndex();
     if (scoped?.file !== chosen.file || scoped.index !== index) {
       const ids = targetsInScope(chosen.file, index);
-      scoped = { file: chosen.file, index, scope: { contains: (_entry, target) => target.id !== null && ids.has(target.id), hasPeriod: scopePeriod(chosen.file).kind === 'ok', outside: (entry, target) => isOutside(target.fields.sources, entry.deck.props) } };
+      scoped = { file: chosen.file, index, scope: { contains: (_entry, target) => target.id !== null && ids.has(target.id), hasPeriod: scopePeriod(chosen.file).kind === 'ok', outside: (entry, target) => !target.homes?.length && isOutside(target.fields.sources, entry.deck.props) } };
     }
     return scoped.scope;
   }
@@ -1292,7 +1301,7 @@ export function createState(options: StateOptions): State {
     deckStatus(path) {
       if (!life.loaded) return { missing: 0, issues: [], malformed: [] };
       if (gated.includes(path)) return { missing: 0, issues: [], malformed: [], needsUpdate: true };
-      const status = tracker.status(path);
+      const status = tracker.status(path, relatedProblems.get(path));
       // 手機不寫卡組（D-134），不用算。
       const mark = options.fillIds ? markOf(tracker.text(path), version) : null;
       return mark ? { ...status, mark } : status;

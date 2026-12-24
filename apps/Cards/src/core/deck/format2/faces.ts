@@ -1,5 +1,5 @@
 import { coupletLines, leadWordOf, pairWordOf, poemOf, sentenceOf } from '../question-types.ts';
-import type { Fields, Kind, Problem, Prompt, Target } from '../types.ts';
+import type { Fields, Kind, Place, Problem, Prompt, Target } from '../types.ts';
 import type { PartWord } from './lines.ts';
 
 // 一筆展開成幾份進度（syntax.md §12-3、tasks/format-2-reader.md §5 PR 2）：照現有題型的樣子填，排程、組卡與畫面直接能用。
@@ -18,13 +18,13 @@ export type Style =
   | { id: 'couplet'; index: 1 | 2 };
 
 /** 讀好的一題：part 是鍵在 ID 後面的那一段（`.spell`、`:測`；一般的是空的），word 是字詞的開頭詞（看英文想意思是 null）。 */
-export interface ReadQuestion { part: string; word: PartWord | null; line: number; prompt: Prompt; style: Style }
+export interface ReadQuestion { part: string; word: PartWord | null; prompt: Prompt; style: Style }
 
-/** 整筆共用的：shared 是整筆的說明；left 是英文單字那一行 `｜` 的左邊（卡組沒寫科目也一樣），不是那種名稱時是整個名稱。 */
-export interface EntryInfo { id: string | null; name: string; line: number; implicit: boolean; section: string | null; sectionIndex: number | null; fields: Fields; shared: string[]; left: string; english: boolean }
+/** 整筆共用的：shared 是整筆的說明；selfPaced 是這一篇寫了 `新卡: 自己背`；homes 是沿用它的每一處（relate.ts 填）；left 是英文單字那一行 `｜` 的左邊（卡組沒寫科目也一樣），不是那種名稱時是整個名稱。 */
+export interface EntryInfo { id: string | null; name: string; line: number; implicit: boolean; section: string | null; sectionIndex: number | null; fields: Fields; shared: string[]; left: string; english: boolean; chinese: boolean; selfPaced: boolean; homes?: readonly Place[] }
 
 /** 同一種題型才放在一起：單選看是不是同一組選項，全詩一題一種。 */
-const styleKey = ({ style, line }: ReadQuestion): string => style.id === 'single' ? 'single' + style.choices.group : style.id === 'poem' ? 'poem' + String(line) : style.id;
+const styleKey = ({ style, prompt }: ReadQuestion): string => style.id === 'single' ? 'single' + style.choices.group : style.id === 'poem' ? 'poem' + prompt.fingerprint : style.id;
 
 /** 照題目在筆記上第一次出現的先後，一段一份。note 收展開時才看得出的提示（句子排序的另一種排法）。 */
 export function facesOf(entry: EntryInfo, questions: readonly ReadQuestion[], note: (problem: Pick<Problem, 'line' | 'level' | 'code' | 'message'>) => void): Target[] {
@@ -42,7 +42,7 @@ export function facesOf(entry: EntryInfo, questions: readonly ReadQuestion[], no
     }
     const variants = [...styles.values()].map((same): Target => {
       const kind = kindOf(entry, same, note);
-      return { ...base, prompts: same.map(({ prompt }) => prompt), ...(kind ? { kind } : {}) };
+      return { ...base, prompts: same.map(({ prompt }) => prompt), ...(kind ? { kind } : {}), ...comparedWord(entry, same[0].style) };
     });
     return variants.length === 1 ? variants[0] : { ...base, prompts: list.map(({ prompt }) => prompt), variants };
   });
@@ -54,10 +54,21 @@ function baseOf(entry: EntryInfo, part: string, word: PartWord | null, order: nu
   const direction = part === '.read' ? 'en-zh' : part === '.spell' ? 'zh-en' : null;
   const pairKey = direction === null ? null : left;
   const lead = pairKey !== null ? pairWordOf(pairKey) : part === '.form' || part === '.sound' || part === '.mean' ? leadWordOf(name.split('｜')[0]) : null;
+  const inflected = word !== null && direction === null && lead === null;
   return {
     id: id === null ? null : id + part, name, line, order, implicit, section, ...(sectionIndex === null ? {} : { sectionIndex }), fields, shared, direction, pairKey, ok: true,
-    ...(lead ? { word: lead } : {}), ...(word !== null && direction === null && lead === null ? { kind: inflectionOf(left) } : {}),
+    ...(lead ? { word: lead } : {}), ...(inflected ? { kind: inflectionOf(left) } : {}),
+    // 比較組與五種變化不自己背：等字會了才開始（§12-1、D-273）。
+    ...(entry.selfPaced && !inflected && !part.startsWith(':') ? { self: true as const } : {}),
+    ...(entry.homes?.length ? { homes: entry.homes } : {}),
   };
+}
+
+/** 國語的比較組：這個字，和整組的字。同一篇有要自己背的字時，等那些字會了才開始（D-273，core/study/self.ts）。 */
+function comparedWord({ chinese }: EntryInfo, style: Style): Pick<Target, 'word'> {
+  if (style.id !== 'group' || !chinese) return {};
+  const words = style.choices.texts.map(text => leadWordOf(text));
+  return { word: { ...words[style.at], group: words.map(({ base }) => base) } };
 }
 
 /** 五種變化：第 2 步提示原形，配到同一個字（D-193 第 5 點）。 */
@@ -80,7 +91,7 @@ function kindOf(entry: EntryInfo, questions: readonly ReadQuestion[], note: Para
     case 'group': {
       const { texts, values, group } = style.choices;
       // 同一篇可以有兩筆比較同一組字，各記各的：組的身分加上是哪一筆，不會併成一張。
-      return { id: 'group', group: { word: texts[style.at], members: texts, key: group + '@' + String(entry.line), title: entry.name, wordKey: values[style.at], memberKeys: values } };
+      return { id: 'group', group: { word: texts[style.at], members: texts, key: group + '@' + String(entry.line), title: entry.name, wordKey: values[style.at], memberKeys: values, ...(texts.length === 2 ? { twice: true as const } : {}) } };
     }
     case 'sentence': {
       const { sentence, problems } = sentenceOf(entry.name, questions.map(each => each.prompt), entry.english);

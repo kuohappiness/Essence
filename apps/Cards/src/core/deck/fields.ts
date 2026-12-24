@@ -158,7 +158,7 @@ export function createFieldReader(fields: Fields, report: ReportProblem, options
     const values = node.children.filter(child => !rules.starts(child.text));
     if (!values.length) return null;
     const written = /^\s*([^：:]+?)\s*[：:]/.exec(node.text)?.[1] ?? '';
-    const key = rules.bold ? boldLabel(written, '').key : written;
+    const key = rules.bold ? boldLabel(withoutUnseen(written), '').key : written;
     const destination = key === '出處' ? fields.sources : key === '備註' ? fields.remarks : key === '錯題補強' ? fields.mistakes : null;
     if (joined || !destination) {
       report(values[0], 'field-children', joined ? '同一行有「｜」的資料，底下的子項目已忽略' : '「' + key + '」底下的子項目已忽略；這個欄位寫在同一行');

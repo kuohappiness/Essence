@@ -2,7 +2,8 @@ export { frontmatterLines, parseDeck, readProperties } from './parse.ts';
 export { fieldStart } from './fields.ts';
 export { blanksIn, choiceProblems, movingTails, needsOf, otherSentences, pickWord, shownTails } from './question-types.ts';
 export { markNeed, needsNewer } from './need.ts';
-export { withoutTargets } from './points.ts';
+export { withoutPoints } from './points.ts';
+export { relate } from './format2/relate.ts';
 export { subjectLabel, subjectLabels } from './subject-label.ts';
 export { answerItems, GROUP_DERIVED_KEYS, readOptionLines } from './kinds/single.ts';
 export { compareKey, plainOr, stripEmphasis, visibleText, withoutComments } from './visible.ts';
@@ -18,6 +19,6 @@ export { folderIssues, folderLabel, guardedMoves, mergeable, misplacedFolders, p
 export type { FolderIssue } from './folders.ts';
 export { chapterAlias, codeKey, headingKey, hasOutside, isOutside, SOURCE_PROBLEM_ORDER, SOURCE_PROBLEM_TEXT, outsideSource, readSourceParts, readTerm, sourceLabel, sourceLinks, splitSource, splitSourceItems, splitUnit, termKey, termRank, tidy } from './sources.ts';
 export type { SourceItem, SourceLink, SourceOwner, SourcePart, SourceProblem, SourceScope } from './sources.ts';
-export type { Choice, Couplet, Deck, DeckProps, Kind, PickGroup, PoemOrder, Point, PropertyIssue, SentenceAlt, SentenceCells, SentenceOrder, Single, Typing, Target, Fields, Prompt, Problem, ProblemCode, AssignOptions, AssignResult, FieldColon, FieldName, SourceFieldLayout, Span, TargetLayout } from './types.ts';
+export type { Carry, Choice, Couplet, Deck, DeckProps, Kind, PickGroup, Place, PoemOrder, Point, PropertyIssue, SentenceAlt, SentenceCells, SentenceOrder, Single, Typing, Target, Fields, Prompt, Problem, ProblemCode, AssignOptions, AssignResult, FieldColon, FieldName, SourceFieldLayout, Span, TargetLayout } from './types.ts';
 export { NEEDS_NEWER, canEditSource, editSource, fieldFixes, fixField, fixQuestion, verifySourceEdit } from './source-edit.ts';
 export type { FieldFix, FieldFixAction, SourceEditAction, SourceEditInput, SourceEditPlan, SourceEditResult, TextChange } from './source-edit.ts';

@@ -58,11 +58,12 @@ export interface Harness extends MemoryFiles {
   open: (pick: StudyPick) => Promise<Session>;
 }
 const timed = new WeakSet<TestContext>();
-export async function setup(t: TestContext, texts: Record<string, string> = { [DECK]: CHARS }): Promise<Harness> {
+/** build 是這台的版本：格式 2 要給讀得懂的（core/version 的 FORMAT2_NEEDS）。 */
+export async function setup(t: TestContext, texts: Record<string, string> = { [DECK]: CHARS }, build?: string): Promise<Harness> {
   if (!timed.has(t)) { t.mock.timers.enable({ apis: ['setTimeout'] }); timed.add(t); }
   const memory = createMemoryFiles(texts);
   const clock = { now: START };
-  const state = createState({ files: memory.files, device: 'PC-test', delay: DELAY, fillIds: false, now: () => clock.now, offset: () => 480 });
+  const state = createState({ files: memory.files, device: 'PC-test', delay: DELAY, fillIds: false, now: () => clock.now, offset: () => 480, ...(build ? { build } : {}) });
   t.after(() => state.close());
   await state.ready();
   const sessions: Session[] = [];
