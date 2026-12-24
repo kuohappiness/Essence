@@ -17,6 +17,6 @@ export function frontOf({ left, shared }: Pick<EntryInfo, 'left' | 'shared'>): {
   if (!/[A-Za-z]/.test(english)) return { text: word, example: false };
   // 例句裡的粗體就是要標的字；沒有就找一樣的字，不分大小寫、整個字。
   if (/\*\*[^*]+\*\*/.test(english)) return { text: english, example: true };
-  const same = new RegExp(`(?<![\\p{L}\\p{N}])${word.split(/\s+/).map(escaped).join('\\s+')}(?![\\p{L}\\p{N}])`, 'giu');
-  return { text: english.replace(same, '**$&**'), example: true };
+  const same = new RegExp(`(^|[^\\p{L}\\p{N}])(${word.split(/\s+/).map(escaped).join('\\s+')})(?![\\p{L}\\p{N}])`, 'giu');
+  return { text: english.replace(same, '$1**$2**'), example: true };
 }

@@ -16,7 +16,7 @@ interface Placed { entry: Entry; carry: Carry; questions: readonly ReadQuestion[
 
 const compareText = (a: string, b: string): number => a < b ? -1 : a > b ? 1 : 0;
 
-/** order 是兩篇單元的先後（年級學期、編號），平手比路徑、行。problems 照路徑分，行號是寫錯的那一篇的。 */
+/** order 是兩篇單元的先後（年級學期、編號），平手比路徑、行。problems 照路徑分，行號是寫錯的那一篇的；回傳的卡組也加上了。 */
 export function relate<T extends Entry>(decks: T[], order: (a: Deck, b: Deck) => number): { decks: T[]; problems: ReadonlyMap<string, readonly Problem[]> } {
   const problems = new Map<string, Problem[]>();
   if (!decks.some(({ deck }) => deck.props.format === 2)) return { decks, problems };
@@ -84,7 +84,8 @@ export function relate<T extends Entry>(decks: T[], order: (a: Deck, b: Deck) =>
 
   return {
     problems,
-    decks: decks.map((entry): T => {
+    decks: decks.map((given): T => {
+      const found = problems.get(given.path), entry = found ? { ...given, deck: { ...given.deck, problems: [...given.deck.problems, ...found] } } : given;
       const { points, props } = entry.deck, extra = arrived.get(entry.path) ?? [];
       if (!extra.length && !points.some(point => changed.has(point) || moved.has(point))) return entry;
       const kept = points.filter(point => !moved.has(point)).map(point => changed.get(point) ?? point);
@@ -95,6 +96,17 @@ export function relate<T extends Entry>(decks: T[], order: (a: Deck, b: Deck) =>
       return { ...entry, deck: { ...entry.deck, points: next, targets } };
     }),
   };
+}
+
+/**
+ * 預覽要的這一篇（tasks/format-2-reader.md §5 PR 5）：`沿用` 底下的題目也要看得到，別篇的題目不要。做法是只當這一篇在啟用（草稿也看得到）、
+ * 別篇都暫停：原來那一筆就只剩這裡寫的題目，搬到這一篇。decks 是讀得懂的卡組。
+ */
+export function previewDeck<T extends Entry>(path: string, deck: Deck, decks: readonly T[], order: (a: Deck, b: Deck) => number): Deck {
+  if (deck.props.format !== 2) return deck;
+  const as = (each: Deck, status: 'active' | 'paused'): Deck => ({ ...each, props: { ...each.props, status } });
+  const others = decks.filter(each => each.path !== path).map((each): Entry => ({ path: each.path, deck: each.deck.props.status === 'active' ? as(each.deck, 'paused') : each.deck }));
+  return { ...relate([{ path, deck: as(deck, 'active') }, ...others], order).decks[0].deck, props: deck.props };
 }
 
 const copyOf = (target: Target): Target => ({ ...target, ...(target.variants ? { variants: target.variants.map(copyOf) } : {}) });

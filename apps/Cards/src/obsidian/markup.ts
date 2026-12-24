@@ -2,8 +2,8 @@ import { MapMode, StateEffect, StateField } from '@codemirror/state';
 import type { EditorState, Extension, Range, Text, Transaction } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view';
 import type { DecorationSet, ViewUpdate } from '@codemirror/view';
-import { fieldFixes, parseDeck } from '../core/deck/index.ts';
-import type { Deck, FieldFix, Problem, Span, TargetLayout } from '../core/deck/index.ts';
+import { fieldFixes, parseDeck, sourceHolders } from '../core/deck/index.ts';
+import type { Deck, FieldFix, Problem, SourceHolder, Span, TargetLayout } from '../core/deck/index.ts';
 
 // 編輯畫面標示卡組結構（D-047、D-089 第 10、11 條，tasks/edit-markup.md §1）：學習目標那一行左邊一條細線、題目的 `::` 變淡紫、
 // 問題畫波浪線（紅色這題不會出、橘色照常出）。只在電腦版的編輯器、只在卡組筆記；判斷全部來自 parseDeck，不另寫一份規則。
@@ -23,9 +23,12 @@ const TRAILING_ID = /[ \t]+\^[A-Za-z0-9-]+[ \t]*$/;
 /** 不標的問題：ID 不在行尾（存檔時自動移回，家長不用做事）；屬性區的問題（targetLine 是 null）標不上，存檔按鈕已經提示（§1-1）。 */
 const skipped = (problem: Problem): boolean => problem.code === 'misplaced-id' || problem.targetLine === null;
 
-/** 題目那一行的 `::`：要和 parseDeck 讀到的題目一致（開頭到它去掉空白就是題目），寫在接續行的不標。 */
-function separatorAt(body: string, question: string): number {
-  for (let at = body.indexOf('::'); at >= 0; at = body.indexOf('::', at + 1)) if (body.slice(0, at).trim() === question) return at;
+/** 題目那一行的 `::`：要和 parseDeck 讀到的題目一致（開頭到它去掉空白就是題目；格式 2 的題目前面可以有開頭詞），寫在接續行的不標。 */
+function separatorAt(body: string, question: string, opening: boolean): number {
+  for (let at = body.indexOf('::'); at >= 0; at = body.indexOf('::', at + 1)) {
+    const head = body.slice(0, at).trim();
+    if (head === question || (opening && question && head.endsWith(question))) return at;
+  }
   return -1;
 }
 
@@ -33,17 +36,18 @@ function separatorAt(body: string, question: string): number {
 function marksOf(doc: Text, deck: Deck): Mark[] {
   const marks: Mark[] = [];
   const line = (index: number) => index + 1 <= doc.lines ? doc.line(index + 1) : null;
-  for (const target of deck.targets) {
-    const head = line(target.line);
+  // 一項一條線：格式 2 的一項可以有好幾份進度，`沿用` 也是一項。
+  for (const holder of sourceHolders(deck)) {
+    const head = line(holder.line);
     if (head) marks.push({ kind: 'target', from: head.from, to: head.from });
-    for (const prompt of target.prompts) {
-      if (prompt.kind !== 'qa') continue;
-      const at = line(prompt.line);
-      if (!at) continue;
-      const offset = MARKER.exec(at.text)?.[0].length ?? 0;
-      const colon = separatorAt(at.text.slice(offset), prompt.question);
-      if (colon >= 0) marks.push({ kind: 'separator', from: at.from + offset + colon, to: at.from + offset + colon + 2 });
-    }
+  }
+  const questions = [...deck.targets.flatMap(target => target.prompts.flatMap(prompt => prompt.kind === 'qa' ? [prompt] : [])), ...(deck.carries ?? []).flatMap(carry => carry.rows.filter(row => row.colon >= 0))];
+  for (const { line: index, question } of questions) {
+    const at = line(index);
+    if (!at) continue;
+    const offset = MARKER.exec(at.text)?.[0].length ?? 0;
+    const colon = separatorAt(at.text.slice(offset), question, deck.props.format === 2);
+    if (colon >= 0) marks.push({ kind: 'separator', from: at.from + offset + colon, to: at.from + offset + colon + 2 });
   }
   // 同一段有好幾個問題時畫一條：有 error 就是紅的，說明一行一句。
   const problems = new Map<string, Mark>();
@@ -175,15 +179,15 @@ class AddWidget extends WidgetType {
  * 游標所在的目標（§2 第 3 點）：目標那一行到它的最後一行，範圍和解析把題目歸給這個目標的相同（L2 第一輪 R4：延續行之後的題目也算）；
  * line 從 1 算。
  */
-export function targetAt(deck: LaidOut, line: number): Deck['targets'][number] | null {
-  return deck.targets.find(each => each.line <= line - 1 && line - 1 < (deck.layout.get(each.line)?.end ?? each.line + 1)) ?? null;
+export function targetAt(deck: LaidOut, line: number): SourceHolder | null {
+  return sourceHolders(deck).find(each => each.line <= line - 1 && line - 1 < (deck.layout.get(each.line)?.end ?? each.line + 1)) ?? null;
 }
 /**
  * 點「填出處」圖示時（§2 第 2 點）：line（從 1 算）現在是哪個目標的出處欄位那一行；不是就是 null。圖示是停止打字 250 ms 後算的，
  * 之間刪掉那一欄時，平移後的圖示會落在別的行（L2 第二輪 R11），所以點的時候用現在的全文再核對一次。
  */
-export function sourceFieldTarget(deck: LaidOut, line: number): Deck['targets'][number] | null {
-  return deck.targets.find(each => deck.layout.get(each.line)?.fields.some(field => field.line === line - 1)) ?? null;
+export function sourceFieldTarget(deck: LaidOut, line: number): SourceHolder | null {
+  return sourceHolders(deck).find(each => deck.layout.get(each.line)?.fields.some(field => field.line === line - 1)) ?? null;
 }
 
 /**

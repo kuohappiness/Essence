@@ -1,3 +1,4 @@
+import { brokenLines } from '../core/deck/index.ts';
 import type { Deck, Target } from '../core/deck/index.ts';
 import { cardOf, choicePreviewCards, pickPreviewCards, singleCardKey, singlePreviewCards } from '../core/study/index.ts';
 import type { Card } from '../core/study/index.ts';
@@ -60,7 +61,7 @@ export function createPreview(options: PreviewOptions): Session | null {
   const cards = cardsOf(path, deck.targets);
   const first = cards.at(0);
   if (!first) return null;
-  const skipped = deck.targets.filter(target => !target.ok).length;
+  const skipped = brokenLines(deck).length;
   const crumbText = crumb(deck.props, path);
   const listeners = new Set<() => void>();
   let index = 0;
@@ -85,7 +86,7 @@ export function createPreview(options: PreviewOptions): Session | null {
 
   function compute(): View {
     // 開頭寫跳過了幾個，之後只留「預覽，不記錄」。
-    const center = index === 0 && skipped ? `${LABEL}（跳過 ${String(skipped)} 個寫法有問題的目標）` : LABEL;
+    const center = index === 0 && skipped ? `${LABEL}（${deck.props.format === 2 ? `${String(skipped)} 筆有寫法有問題或還不能出的題目，先跳過` : `跳過 ${String(skipped)} 個寫法有問題的目標`}）` : LABEL;
     const top = { center, fraction: Math.min(1, (index + 1) / cards.length), canBack: index > 0, viewing: false, canForward: index < cards.length, pinned: true };
     const card = cards.at(index);
     if (!card) {

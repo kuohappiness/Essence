@@ -2,7 +2,7 @@ import { mkdtemp, mkdir, writeFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { parseDeck } from '../src/core/deck/index.ts';
+import { parseDeck, relate } from '../src/core/deck/index.ts';
 import { cliPath } from './cli-path.ts';
 import { encodeEntry, formatTime, logPath, mergeHistory, nextCard, planToday, progress, readHistory, replay } from '../src/core/study/index.ts';
 import type { Card, DeckEntry, Pick, Rating, TodayInput } from '../src/core/study/index.ts';
@@ -127,6 +127,33 @@ function benchToday(sources: { path: string; text: string }[]): boolean {
   return median(plans) <= 300 && median(steps) <= 20;
 }
 
+/** 同樣的 1,500 個英文單字（各兩份進度）寫成兩種格式，分成 30 篇（tasks/format-2-reader.md §6）：格式 2 比舊格式慢超過三成就查原因。 */
+function benchFormats(): void {
+  const id = (n: number): string => 'w' + String(n).padStart(5, '0');
+  const old = (n: number): string => `- word${String(n)} 英翻中 ^${id(n)}a\n    - word${String(n)} :: 意思${String(n)}\n        - 例句：I like **word${String(n)}**. 我喜歡它。\n- word${String(n)} 中翻英 ^${id(n)}b\n    - 意思${String(n)} :: word${String(n)}\n        - 例句：I like **word${String(n)}**. 我喜歡它。\n`;
+  const next = (n: number): string => `- word${String(n)}｜n. 意思${String(n)} ^${id(n)}\n    - 例句：I like **word${String(n)}**. 我喜歡它。\n    - 拼字：I like ==word${String(n)}==.\n`;
+  const texts = (head: string, line: (n: number) => string): { path: string; text: string }[] => Array.from({ length: 30 }, (_, d) => ({
+    path: `Essence Cards/${String(d)}.md`, text: `---\n科目: 英文\n${head}---\n` + Array.from({ length: 50 }, (_, i) => line(d * 50 + i)).join(''),
+  }));
+  const history = mergeHistory([]), now = Date.parse('2026-10-02T19:00:00.000+08:00');
+  const measure = (sources: { path: string; text: string }[]): { read: number; plan: number; targets: number } => {
+    const reads: number[] = [], plans: number[] = [];
+    let targets = 0;
+    for (let run = 0; run < 11; run++) {
+      const start = performance.now();
+      const { decks } = relate(sources.map(({ path, text }) => ({ path, deck: parseDeck(text) })), () => 0);
+      const read = performance.now();
+      planToday({ decks, history, settings: { capMinutes: 30, retention: 0.8, filter: [] }, exam: null, now, offset: 480 });
+      reads.push(read - start);
+      plans.push(performance.now() - read);
+      targets = decks.reduce((sum, { deck }) => sum + deck.targets.length, 0);
+    }
+    return { read: median(reads), plan: median(plans), targets };
+  };
+  const a = measure(texts('', old)), b = measure(texts('格式: 2\n', next));
+  console.log(`1,500 words, format 1 (${String(a.targets)} targets) → format 2 (${String(b.targets)}): read ${a.read.toFixed(1)} → ${b.read.toFixed(1)} ms, planToday ${a.plan.toFixed(1)} → ${b.plan.toFixed(1)} ms`);
+}
+
 async function benchStudy(vault: string | undefined): Promise<void> {
   const { sources, lines } = threeYears();
   console.log(lines + ' lines / ' + sources.length + ' files / 2000 targets');
@@ -140,6 +167,7 @@ async function benchStudy(vault: string | undefined): Promise<void> {
   }
   console.log('mergeHistory + replay median: ' + median(times).toFixed(2) + ' ms (budget 500 ms)');
   const today = benchToday(sources);
+  benchFormats();
 
   const root = await mkdtemp(join(tmpdir(), 'essence-study-bench-'));
   let answer: boolean;

@@ -1,12 +1,12 @@
 import { hasOutside, markNeed, needsOf, parseDeck } from '../core/deck/index.ts';
-import { canRead, laterRelease, OUTSIDE_NEEDS, PICK_NEEDS } from '../core/version/index.ts';
+import { canRead, FORMAT2_NEEDS, laterRelease, OUTSIDE_NEEDS, PICK_NEEDS } from '../core/version/index.ts';
 import type { Prepared } from './ids.ts';
 
-// 寫入端的 `需要版本`（syntax §0-1）：比較卡（tasks/question-type-seam.md §3、D-191）與出處的 `課外：`（D-209）。舊裝置讀到標記整篇擋住、提示更新。
+// 寫入端的 `需要版本`（syntax §0-1）：比較卡（tasks/question-type-seam.md §3、D-191）、出處的 `課外：`（D-209）與格式 2（§12-1）。舊裝置讀到標記整篇擋住、提示更新。
 
 /**
  * 這份文字寫入時要長什麼樣子：有比較卡或 pick-answer-invalid 的目標（後者舊版會當翻面卡出）要 PICK_NEEDS，正式目標的出處有 `課外：` 要
- * OUTSIDE_NEEDS，兩者都有取較新的。只算這台讀得懂的那幾種：版本不明、這台還讀不懂的建置不寫（不擋自己）。已有不低於要求的值不動，
+ * OUTSIDE_NEEDS，`格式: 2` 要 FORMAT2_NEEDS，有好幾種時取最新的。只算這台讀得懂的那幾種：版本不明、這台還讀不懂的建置不寫（不擋自己）。已有不低於要求的值不動，
  * 看不懂或比這台新的值走不到這裡（整篇本來就被擋）。加不上回 null。
  */
 function marked(text: string, version: string | null): { text: string; need: string | null } | null {
@@ -16,6 +16,7 @@ function marked(text: string, version: string | null): { text: string; need: str
   const wants: string[] = [];
   // 卡型要的版本（題型模組任務說明 §1-5）：只算這台讀得懂的。
   wants.push(...needsOf(deck).filter(need => canRead(need, version)));
+  if (deck.props.format === 2 && canRead(FORMAT2_NEEDS, version)) wants.push(FORMAT2_NEEDS);
   if (outsideOn && deck.targets.some(target => hasOutside(target.fields.sources, deck.props))) wants.push(OUTSIDE_NEEDS);
   if (!wants.length) return { text, need: null };
   const need = wants.reduce(laterRelease);

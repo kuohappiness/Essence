@@ -42,6 +42,11 @@ const KINDS = new Map<string, NonNullable<Opening['kind']>>([
 /** 有沒有中文字：分英文單字那一行的兩邊、例句的英文與中文。 */
 export const hasHan = (text: string): boolean => /\p{Script=Han}/u.test(text);
 
+/** 詞性縮寫，連著好幾個的一起算（`n. / v.`）；前面是開頭、空白或標點才是。 */
+const POS = /(^|[\s（(；;，,、/&])(?:(?:v|vt|vi|n|adj|adv|prep|conj|pron|aux|art|det|num|int|interj|phr|pl|abbr)\.\s*(?:[/&,、]\s*)?)+/gi;
+/** 英文單字那一行右邊的意思，去掉詞性（§12-4）：接在沒有中文的句子後面，看得出要寫哪個字。 */
+export const meaningOf = (right: string): string => right.replace(POS, '$1').trim();
+
 /** 冒號：全形，或後面不是冒號的半形（`複數 :: plural` 是問答，不是開頭詞）。 */
 export const COLON = '(?:：|:(?!:))';
 const WORD = [...KINDS.keys()].join('|');

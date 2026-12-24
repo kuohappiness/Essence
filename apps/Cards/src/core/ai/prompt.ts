@@ -91,10 +91,10 @@ export function titlePrefix(form: Pick<CardForm, 'term' | 'unit'>, subject: Pick
 /**
  * 會一起送出的已有學習目標（§2）：同一科、年級學期在這一篇之前或相同（認不得的年級學期只算完全相同的）、啟用與暫停的卡組裡讀得懂、有 ID 的目標；
  * 草稿、轉錄稿不算，需要新版的卡組呼叫的一方不傳進來。skip 是不能用的 ID（重複的，D-157）。照年級學期、單元、筆記順序排。
- * 一般知識（subject 是 null）：不是學業卡組的卡組裡的目標。
+ * 一般知識（subject 是 null）：不是學業卡組的卡組裡的目標。格式 2 的卡組不列：題目還加不進去（tasks/format-2-reader.md §9）。
  */
 export function existingTargets(decks: readonly { path: string; deck: Deck }[], subject: string | null, term: string, skip: ReadonlySet<string> = new Set()): ExistingTarget[] {
-  return existingDecks(decks, subject, term).flatMap(({ path, deck: { props, targets } }) => usable(targets, skip).map(t => {
+  return existingDecks(decks, subject, term).filter(({ deck }) => deck.props.format !== 2).flatMap(({ path, deck: { props, targets } }) => usable(targets, skip).map(t => {
     const unit = [props.term, props.unit?.code].filter(Boolean).join(' ');
     const where = [unit, t.fields.sources.join('、')].filter(Boolean).join(' ');
     const first = t.prompts.at(0), options = optionsOf(t);
@@ -119,7 +119,7 @@ function existingDecks<T extends { path: string; deck: Deck }>(decks: readonly T
 const usable = (targets: readonly Target[], skip: ReadonlySet<string>): Target[] => targets.filter(t => t.id !== null && t.ok && !skip.has(t.id));
 
 /**
- * 孩子已有的英文單字（D-193 第 10 點、D-210 第 4 點、tasks/ai-cards-materials.md §1）：和 existingTargets 同一批目標，取 learnedWord；
+ * 孩子已有的英文單字（D-193 第 10 點、D-210 第 4 點、tasks/ai-cards-materials.md §1）：和 existingTargets 同一批目標（格式 2 的也算，只列字、不列 ID），取 learnedWord；
  * 同一個字（compareKey：大小寫、全半形、連續空白不分）只列一次，照第一次出現的寫法與位置。
  */
 export function learnedWords(decks: readonly { path: string; deck: Deck }[], subject: string, term: string, skip: ReadonlySet<string> = new Set()): string[] {

@@ -313,7 +313,7 @@ void test('2-2 需要新版的卡組：按鈕說明需要更新，存檔被擋�
   const { wireSave } = stub.load<{ wireSave: (host: unknown) => { refresh(): void; save(view: unknown): Promise<void> } }>(code);
   const notified: string[] = [];
   const state = {
-    decks: () => [], deckStatus: () => ({ missing: 0, issues: [], malformed: [], needsUpdate: true }), onChange: () => () => {}, ...loadedState,
+    decks: () => [], deckStatus: (): object => ({ missing: 0, issues: [], malformed: [], needsUpdate: true }), onChange: () => () => {}, ...loadedState,
     save: () => Promise.resolve({ kind: 'blocked', reason: 'needs-update' }),
   };
   const saver = wireSave({ plugin, state: () => state, notify(message: string) { notified.push(message); }, onError(error: unknown) { throw error; } });
@@ -327,6 +327,13 @@ void test('2-2 需要新版的卡組：按鈕說明需要更新，存檔被擋�
   assert.equal(button.label, tip);
   await saver.save(leaf.view);
   assert.deepEqual([notified, stub.modals.length], [[tip], 0]);
+  // 屬性區壞到讀不出格式或需要版本：整篇一樣先停，但更新外掛沒有用，要說改屬性區。
+  state.deckStatus = () => ({ missing: 0, issues: [], malformed: [], needsUpdate: true, broken: true });
+  saver.refresh();
+  const broken = '這篇筆記的屬性區寫法有問題，讀不出來；筆記已自動儲存，改好屬性區之前不會加入複習';
+  assert.equal(button.label, broken);
+  await saver.save(leaf.view);
+  assert.equal(notified.at(-1), broken);
 });
 
 // S27（tasks/state-writes.md §7）：存檔交給 state 的 EditorHandle 照按下時的那一篇；按鈕連按只排一份。
@@ -481,6 +488,20 @@ void test('D-157 小視窗：真的 state 從存檔到選：只換選的那一�
   assert.equal(modal.isOpen, false);
   assert.deepEqual(h.notices, []);
   assert.equal(h.tip(), DONE);
+});
+
+void test('以前分開記的（格式 2）：小視窗說明要看哪幾行，只能選當成新的，沒有還原', async () => {
+  const stub = createObsidianStub();
+  const { plugin } = pluginOf(stub);
+  const { wireSave } = stub.load<{ wireSave: (host: unknown) => { save(view: unknown): Promise<void> } }>(code);
+  const state = {
+    decks: () => [], deckStatus: () => ({ missing: 0, issues: [{ path: DECK, line: 5, name: '上車', kind: 'split' }], malformed: [] }), onChange: () => () => {}, ...loadedState,
+    save: () => Promise.resolve({ kind: 'unchanged' }),
+  };
+  await wireSave({ plugin, state: () => state, notify() {}, onError(error: unknown) { throw error; } }).save(stub.leaf(DECK).view);
+  const [note, ...more] = stub.modals[0].contentEl.querySelectorAll('p').map(item => item.text);
+  assert.match(note, /^第 6 行〈上車〉以前分開記過好幾份.*現在讀成一份，先不出題。先看底下的「拼字：」這類開頭詞、「比較：」那一行有沒有打錯或刪掉，改回來就接著算/);
+  assert.deepEqual([more, stub.modals[0].contentEl.querySelectorAll('button').map(button => button.text)], [[], ['當成新的學習目標，從頭複習']]);
 });
 
 void test('D-157 小視窗：同時有別種問題時，那些排在前面，duplicate 的說明只寫一次、在它們後面', async () => {

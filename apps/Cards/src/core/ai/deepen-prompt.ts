@@ -38,11 +38,11 @@ export function deepenTargets(deck: Deck, mastery: ReadonlyMap<string, Mastery>)
   });
 }
 
-/** 同單元的其他篇（D-190 第 4 點）：同科目、同年級學期、同單元編號、不是這一篇、不是轉錄稿的目標。一般知識沒有單元，沒有其他篇。 */
+/** 同單元的其他篇（D-190 第 4 點）：同科目、同年級學期、同單元編號、不是這一篇、不是轉錄稿、不是格式 2 的目標。一般知識沒有單元，沒有其他篇。 */
 export function unitSiblings(decks: readonly { path: string; deck: Deck }[], path: string, deck: Deck): { id: string; name: string }[] {
   const { subject, term, unit } = deck.props;
   if (subject === null || term === null || unit === null) return [];
-  return decks.filter(each => each.path !== path && !each.deck.props.isTranscript && each.deck.props.subject === subject && each.deck.props.term !== null
+  return decks.filter(each => each.path !== path && !each.deck.props.isTranscript && each.deck.props.format !== 2 && each.deck.props.subject === subject && each.deck.props.term !== null
     && termKey(each.deck.props.term) === termKey(term) && each.deck.props.unit !== null && codeKey(each.deck.props.unit.code) === codeKey(unit.code))
     .flatMap(each => each.deck.targets.flatMap(t => t.id !== null && t.ok ? [{ id: t.id, name: t.name }] : []));
 }

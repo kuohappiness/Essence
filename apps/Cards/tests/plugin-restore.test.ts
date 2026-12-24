@@ -65,9 +65,9 @@ interface Harness extends MemoryFiles {
   reader: ReturnType<typeof filesReader>;
   failures: string[];
 }
-async function setup(t: TestContext, texts: Record<string, string>, data: string | null = null): Promise<Harness> {
+async function setup(t: TestContext, texts: Record<string, string>, data: string | null = null, build?: string): Promise<Harness> {
   const memory = createMemoryFiles(texts);
-  const state = createState({ files: memory.files, device: 'PC-test', delay: 1, fillIds: true, stuckAfter: 20, random: () => 0, now: () => NOW, offset: () => 480, onError() {} });
+  const state = createState({ files: memory.files, device: 'PC-test', ...build === undefined ? {} : { build }, delay: 1, fillIds: true, stuckAfter: 20, random: () => 0, now: () => NOW, offset: () => 480, onError() {} });
   t.after(() => state.close());
   await state.ready();
   const box = { bytes: data === null ? null : encode(data) };
@@ -220,6 +220,27 @@ void test('演練：備份 → 新作答、撤銷、搬目標、改字、掉行 
   const again = await planNow(h, backup.opened, new Set());
   assert.deepEqual(again.files.filter(file => file.action !== 'keep').map(file => file.path), []);
   assert.deepEqual(again.logs, []);
+});
+
+void test('格式 2：卡組與紀錄還原之後和備份時逐位元組相同，補回的作答每一份都接得上', async t => {
+  const deck = '---\r\n科目: 國語\r\n格式: 2\r\n需要版本: 0.8.0\r\n狀態: 啟用\r\n---\r\n- 測、側 ^aaaaaa\r\n    - 為什麼：看部首。\r\n    - 比較：測;;側\r\n    - 用尺==測==量。\r\n    - 從右==側==出去。\r\n- 上車 ^bbbbbb\r\n    - 選項：on;;in\r\n    - 上公車用？ :: on\r\n\r\n## 以後再做\r\n\r\n- 海風 ^cccccc\r\n';
+  const one = review(T, 'aaaaaa:測'), two = review(T2, 'aaaaaa:側', 'miss') + '\n' + review('2026-11-03T10:00:00.000+08:00', 'bbbbbb');
+  const h = await setup(t, { [A]: deck, [LOG]: one + '\n' + two + '\n' }, null, '0.8.0+1a2b3c4');
+  const before = JSON.stringify([h.state.history().reviews, h.state.today().share.map(each => each.lt)]);
+  const backup = await snapshot(h);
+  h.write(A, deck.replace('- 測、側 ^aaaaaa', '- 測、側').replace('比較：', '選項：'));
+  h.write(LOG, two + '\n');
+  await settled(h);
+  assert.deepEqual(outcomes(await restore(h, backup, [A])), [[A, '已還原']]);
+  assert.deepEqual([h.texts.get(A), h.texts.get(LOG), h.texts.get(restoredLog('2026-11 iPhone-7f3a'))], [deck, two + '\n', one + '\n']);
+  assert.equal(JSON.stringify([h.state.history().reviews, h.state.today().share.map(each => each.lt)]), before);
+  assert.deepEqual(issues(h, A), []);
+  // 紀錄檔整個不見的補回來也一個位元組不差。
+  h.remove(LOG);
+  h.remove(restoredLog('2026-11 iPhone-7f3a'));
+  await settled(h);
+  await restore(h, backup, []);
+  assert.deepEqual([h.texts.get(LOG), h.texts.get(restoredLog('2026-11 iPhone-7f3a'))], [undefined, one + '\n' + two + '\n']);
 });
 
 void test('冪等：同一份備份連做兩次，第二次沒有要寫的、沒有多的還原檔', async t => {

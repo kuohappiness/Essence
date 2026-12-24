@@ -165,6 +165,7 @@ export function createDeepen(deps: DeepenDeps) {
     if (!entry) return { ok: false, why: '這篇筆記不是卡組，或還沒讀到' };
     const { props } = entry.deck;
     if (props.isTranscript) return { ok: false, why: '轉錄稿不能加深，請打開卡組' };
+    if (props.format === 2) return { ok: false, why: '新格式（格式: 2）的卡組還不能加深' };
     if (props.status === 'draft') return { ok: false, why: '草稿還沒審完，直接改草稿就好；啟用之後才加深' };
     if (props.statusRead === 'invalid') return { ok: false, why: '這一篇的屬性區讀不懂，先修好屬性區' };
     if (state.deckStatus(path).needsUpdate) return { ok: false, why: '這一篇需要新版的外掛才讀得懂' };
@@ -266,7 +267,7 @@ export function createDeepen(deps: DeepenDeps) {
     const found: DeepenRow[] = [];
     for (const entry of state.decks()) {
       const { props } = entry.deck;
-      if (props.isTranscript || props.status !== 'active' || !isDeckPath(entry.path) || state.deckStatus(entry.path).needsUpdate) continue;
+      if (props.isTranscript || props.format === 2 || props.status !== 'active' || !isDeckPath(entry.path) || state.deckStatus(entry.path).needsUpdate) continue;
       const name = fileName(entry.path);
       const job = jobs.find(each => each.deck === entry.path);
       const waiting = job !== undefined;

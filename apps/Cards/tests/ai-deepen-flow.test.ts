@@ -41,7 +41,7 @@ function machine() {
     },
   };
 }
-async function load(t: TestContext, memory: ReturnType<typeof createMemoryFiles>, box: ReturnType<typeof machine>, at = NOW, extra: { readWait?: number; hang?: Set<string> } = {}) {
+async function load(t: TestContext, memory: ReturnType<typeof createMemoryFiles>, box: ReturnType<typeof machine>, at = NOW, extra: { readWait?: number; hang?: Set<string>; build?: string } = {}) {
   const clipboard: string[] = [];
   const errors: unknown[] = [];
   /** 只有加深的 read 讀不到的篇（state 照常讀得到）。 */
@@ -62,7 +62,7 @@ async function load(t: TestContext, memory: ReturnType<typeof createMemoryFiles>
     now: () => ({ ms: at, offset: 480 }),
     onError: error => { errors.push(error); },
   });
-  state = createState({ files: memory.files, device: 'PC-test', delay: 1, fillIds: true, random: Math.random, reserved: () => deepen.reserved(), now: () => at, offset: () => 480, onError() {} });
+  state = createState({ files: memory.files, device: 'PC-test', ...extra.build ? { build: extra.build } : {}, delay: 1, fillIds: true, random: Math.random, reserved: () => deepen.reserved(), now: () => at, offset: () => 480, onError() {} });
   t.after(() => state.close());
   await state.ready();
   return { deepen, state, clipboard, errors, broken };
@@ -219,6 +219,17 @@ function stableLog(text: string, ids: readonly string[]): string {
     encodeEntry(`2026-11-02T10:0${String(i)}:00.000+08:00`, { lt: id, r: 'good', v: fp(id) }),
   ]).join('\n') + '\n';
 }
+
+void test('格式 2 的卡組還不能加深：不提醒，手動也擋下；同樣的舊格式照常', async t => {
+  const next = THREE_TEXT.replace('狀態: 啟用\n', '狀態: 啟用\n格式: 2\n需要版本: 0.8.0\n');
+  for (const [text, kinds, why] of [[THREE_TEXT, ['ready'], null], [next, [], '新格式（格式: 2）的卡組還不能加深']] as const) {
+    const memory = createMemoryFiles({ [THREE]: text, [LOG]: stableLog(text, ['aaa234', 'bbb234', 'ccc234']) });
+    const { deepen, state } = await load(t, memory, machine(), NOW, { build: '0.8.0+1a2b3c4' });
+    await deepen.refresh();
+    const ready = deepen.ready(THREE);
+    assert.deepEqual([state.decks().length, deepen.rows().map(row => row.kind), ready.ok ? null : ready.why], [1, kinds, why]);
+  }
+});
 
 void test('L2 R4 紀錄讀不到：不出可以按的列、手動加深也先擋；讀回來後照常', async t => {
   const memory = createMemoryFiles({ [THREE]: THREE_TEXT, [LOG]: stableLog(THREE_TEXT, ['aaa234', 'bbb234', 'ccc234']) });

@@ -1,7 +1,6 @@
 import test from 'node:test';
 import type { TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { planRestore } from '../src/core/backup/index.ts';
 import { assignIds, canEditSource, editSource, fixField, needsNewer, occupiedIds, parseDeck, setTargetId } from '../src/core/deck/index.ts';
 import { FORMAT2_NEEDS } from '../src/core/version/index.ts';
@@ -105,7 +104,8 @@ for (const [name, text] of BLOCKED) {
     assert.deepEqual(inside, isFormat2(text) ? ['aaaaaa'] : ['aaaaaa', 'aaaaab']);
     const h = await setup(t, { [NEW]: text, [P]: goal('aaaaaa') + goal('bbbbbb') + '- 新目標\n    - Q :: A\n' });
     assert.deepEqual([h.share(), h.state.blocked().decks, h.state.decks().map(deck => deck.path)], [['bbbbbb'], [NEW], [P]]);
-    assert.deepEqual(h.state.deckStatus(NEW), { missing: 0, issues: [], malformed: [], needsUpdate: true });
+    // 屬性區寫壞的，更新外掛沒有用：按鈕要說改屬性區（save-wiring.test.ts）；值讀得出來、只是這一版不認得的不算。
+    assert.deepEqual(h.state.deckStatus(NEW), { missing: 0, issues: [], malformed: [], needsUpdate: true, .../寫壞|兩行|沒有結束/.test(name) ? { broken: true } : {} });
     const editor = createMemoryEditor(h, NEW, text);
     assert.deepEqual(await h.state.save(editor), { kind: 'blocked', reason: 'needs-update' });
     assert.deepEqual(await h.state.setDeckStatus(NEW, '暫停', editor), { kind: 'blocked', reason: 'needs-update' });
@@ -217,13 +217,6 @@ void test('屬性區讀不出來的提示：有「格式」「需要版本」的
   assert.deepEqual(hint('---\n格式: 2\n' + BODY), ['屬性區塊沒有結束，Obsidian 把它當成一般文字；這一篇先不出題、不改它，請改好屬性區']);
   assert.deepEqual(hint(properties('單元: [', '需要版本: 0.7.0') + BODY), ['屬性區塊寫法有問題，這一篇先不出題、不改它，請改好屬性區'], '只有「需要版本」也是整篇停');
   assert.deepEqual(hint(properties('單元: [')), ['屬性區塊寫法有問題，先使用預設值']);
-});
-
-void test('格式 2 的讀法還沒全部合併：三個檔的版號都比打開的那一版小（PR 5 升版時拿掉這一條）', () => {
-  for (const file of ['package.json', 'package-lock.json', 'manifest.json']) {
-    const { version } = JSON.parse(readFileSync(new URL('../' + file, import.meta.url), 'utf8')) as { version: string };
-    assert.equal(needsNewer(parseDeck(properties('格式: 2')).props, version), true, file);
-  }
 });
 
 void test('還原：備份那份或現在那份是這一版不讀的格式，都不寫', () => {

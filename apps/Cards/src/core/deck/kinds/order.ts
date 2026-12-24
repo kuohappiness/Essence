@@ -126,16 +126,22 @@ export function readSentence(target: Target, english: boolean): { sentence: Sent
   if (target.implicit || target.direction !== null || readGroup(name) || endingOf(name) !== '排序' || /(^|\s)全詩\s*排序$/.test(name) || !prompts.length) return { sentence: null, problems: [] };
   return sentenceOf(name.replace(/\s*排序$/, '').trim(), prompts, english);
 }
-/** 這幾題讀成句子排序（§4-1）；有一題讀不成就是 null。格式 2 直接用（syntax.md §12-4）。 */
-export function sentenceOf(title: string, prompts: readonly Prompt[], english: boolean): { sentence: SentenceOrder | null; problems: KindProblem[] } {
+/**
+ * 這幾題讀成句子排序（§4-1）；有一題讀不成就是 null。格式 2 直接用（syntax.md §12-4），也只有它給 looseCase：另一種排法的詞塊可以只差大小寫，
+ * 句首的大小寫看每一行一起決定；第一格前面的字結尾是開頭的引號或括號、又寫了另一種排法的，這一題讀不成（problems 是原因）。
+ */
+export function sentenceOf(title: string, prompts: readonly Prompt[], english: boolean, looseCase = false): { sentence: SentenceOrder | null; problems: KindProblem[] } {
   const cells: SentenceCells[] = [], problems: KindProblem[] = [];
   for (const prompt of prompts) {
     const each = sentenceCells(prompt, english);
     if (!each) return { sentence: null, problems: [] };
     if (!english) { cells.push(each); continue; }
-    const read = readOthers(prompt.line, prompt.extras, each);
+    if (looseCase && prompt.extras.some(source => ALT_LIKE.test(source)) && opensFirstBlock(each.head)) {
+      return { sentence: null, problems: [{ line: prompt.line, level: 'error', code: 'order-alt-invalid', message: '第一個空格前面是開頭的引號或括號，每一種排法都會在句首帶著它，不能寫「另一種排法」；換一句，或拿掉引號、括號' }] };
+    }
+    const read = readOthers(prompt.line, prompt.extras, each, looseCase);
     problems.push(...read.problems);
-    cells.push(read.others.length ? { ...each, others: read.others } : each);
+    cells.push(read.others.length ? { ...read.cells, others: read.others } : each);
   }
   return { sentence: { title, ...(english ? {} : { lang: 'zh-Hant' as const }), prompts: cells }, problems };
 }
@@ -193,23 +199,39 @@ function opensFirstBlock(head: string): boolean {
 }
 
 /** 一題底下的另一種排法（§1 第 1～7 點）：認得的照寫的順序放進 others；認不得的提示，照背面補充顯示（prompt.extras 不動）。 */
-function readOthers(line: number, extras: readonly string[], cells: SentenceCells): { others: SentenceAlt[]; problems: KindProblem[] } {
-  const others: SentenceAlt[] = [], problems: KindProblem[] = [];
+function readOthers(line: number, extras: readonly string[], cells: SentenceCells, looseCase: boolean): { cells: SentenceCells; others: SentenceAlt[]; problems: KindProblem[] } {
+  const others: SentenceAlt[] = [], written: string[][] = [], problems: KindProblem[] = [];
   const opening = opensFirstBlock(cells.head);
   for (const source of extras) {
     if (!ALT_LIKE.test(source)) continue;
-    const read = readOther(source, cells, others, opening);
+    const read = readOther(source, cells, others, opening, looseCase);
     if (typeof read === 'string') problems.push({ line, level: 'hint', code: 'order-alt-invalid', message: `這一行另一種排法不認，照背面補充顯示：${read}` });
-    else others.push(read);
+    else { others.push(read.other); written.push(read.written); }
   }
   if (others.length && arrangements(cells.words) - 1 - others.length < 2) {
     problems.push({ line, level: 'hint', code: 'order-alt-all-right', message: '詞塊的排法扣掉列出的對的順序，排錯的剩不到兩種，很容易猜對；換一句，或多挖一塊' });
   }
-  return { others, problems };
+  return { ...looseCase && others.length ? settleCase(cells, others, written) : { cells, others }, problems };
 }
 
-/** 一行另一種排法：認得的回傳詞塊與格後面的字，認不得的回傳原因（給家長看的一句）。 */
-function readOther(source: string, cells: SentenceCells, before: readonly SentenceAlt[], opening: boolean): SentenceAlt | string {
+/**
+ * 字鍵的大小寫看每一行一起決定（syntax.md §12-4，只有格式 2）：同一塊有一行寫小寫的，大寫是因為放在句首，用小寫的寫法；
+ * 每一行都大寫、其中有一行不在句首的是名字，照留（lower 是 false，markLowerHeads 不再判斷）；其餘的照 §2-3，由 markLowerHeads 決定。
+ */
+function settleCase(cells: SentenceCells, others: readonly SentenceAlt[], written: readonly (readonly string[])[]): { cells: SentenceCells; others: SentenceAlt[] } {
+  const rows = [{ words: cells.words, as: cells.words }, ...others.map((other, i) => ({ words: other.words, as: written[i] }))];
+  const small = new Map<string, string>();
+  rows.forEach(row => { row.words.forEach((word, at) => { if (isCapital(word) && !isCapital(row.as[at])) small.set(word, row.as[at]); }); });
+  const settled = (words: readonly string[]): string[] => words.map(word => small.get(word) ?? word);
+  const [first] = settled(cells.words);
+  const named = isCapital(first) && rows.some(row => row.words.some((word, at) => word === first && !(at === 0 && cells.starts[0])));
+  return { cells: { ...cells, words: settled(cells.words), ...named ? { lower: false } : {} }, others: others.map(other => ({ ...other, words: settled(other.words) })) };
+}
+/** 詞塊的第一個字母是大寫嗎（前面可以有引號）。 */
+const isCapital = (block: string): boolean => /^[^\p{L}]*\p{Lu}/u.test(block);
+
+/** 一行另一種排法：認得的回傳詞塊與格後面的字，認不得的回傳原因（給家長看的一句）。written 是這一行自己寫的詞塊，只有 looseCase 時會和題目那一行差大小寫。 */
+function readOther(source: string, cells: SentenceCells, before: readonly SentenceAlt[], opening: boolean, looseCase: boolean): { other: SentenceAlt; written: string[] } | string {
   if (source.includes('\n')) return '另一種排法寫在同一行，底下不放子項目、程式碼或其他內容';
   if (!source.startsWith(ALT_LABEL)) return '開頭寫成「另一種排法：」（全形冒號，前面不空格）';
   if (opening) return '題目第一格前面的字結尾是開頭的引號或括號，每一種排法都會在句首帶著它；這一題只照題目那一行判';
@@ -217,7 +239,8 @@ function readOther(source: string, cells: SentenceCells, before: readonly Senten
   const { blanks } = questionSyntax(text);
   const blocks = readBlocks(text, blanks);
   if (!blocks) return '要和題目一樣是兩格以上的填空，每一格是純文字的詞塊（不放連結、程式碼、底線，不能只有標點）';
-  const { words, tails } = blocks;
+  const { tails } = blocks;
+  const words = looseCase ? pairedBlocks(blocks.words, cells.words) : blocks.words;
   if (words.length !== cells.words.length) return `詞塊有 ${String(words.length)} 塊，題目那一行是 ${String(cells.words.length)} 塊；每一種排法用同樣的詞塊，只換順序`;
   const extra = without(words, cells.words), missing = without(cells.words, words);
   if (extra.length) return `詞塊和題目那一行不一樣（這一行有「${extra.join('」「')}」，題目那一行是「${missing.join('」「')}」）；每一種排法用同樣的詞塊，只換順序，句首那塊也寫小寫`;
@@ -230,7 +253,21 @@ function readOther(source: string, cells: SentenceCells, before: readonly Senten
   const same = (other: readonly string[]): boolean => other.every((word, i) => word === words[i]);
   if (same(cells.words)) return '和題目那一行的順序相同';
   if (before.some(other => same(other.words))) return '和前面另一行的順序相同';
-  return { words, tails, source };
+  return { other: { words, tails, source }, written: blocks.words };
+}
+
+/** 這一行的每一塊換成題目那一行的寫法：先配一字不差的，剩下的不分大小寫，配得到唯一的一種才換；配不到的照原文（上面會說哪一塊不一樣）。 */
+function pairedBlocks(words: readonly string[], base: readonly string[]): string[] {
+  const left = without(base, words), rest = without(words, base);
+  const found = new Map<string, string[]>();
+  for (const word of new Set(rest)) found.set(word, [...new Set(left.filter(each => each.toLowerCase() === word.toLowerCase()))]);
+  const used = [...base];
+  return words.map(word => {
+    const at = used.indexOf(word);
+    if (at >= 0) { used.splice(at, 1); return word; }
+    const same = found.get(word) ?? [];
+    return same.length === 1 ? same[0] : word;
+  });
 }
 
 /**
@@ -317,9 +354,13 @@ export function markLowerHeads(targets: readonly Target[]): void {
     const kind = target.kind;
     if (kind?.id !== 'order' || kind.order.style !== 'sentence' || kind.order.lang !== undefined) continue;
     const order = kind.order;
-    if (!order.prompts.some(cells => cells.starts[0] && /^\p{Lu}/u.test(cells.words[0]))) continue;
+    if (!order.prompts.some(cells => cells.lower !== false && cells.starts[0] && /^\p{Lu}/u.test(cells.words[0]))) continue;
     names ??= capitalNames(targets);
     const seen = names;
-    target.kind = { id: 'order', order: { ...order, prompts: order.prompts.map(({ lower: _, ...cells }) => cells.starts[0] && lowersHead(cells.words[0], seen) ? { ...cells, lower: true as const } : cells) } };
+    target.kind = { id: 'order', order: { ...order, prompts: order.prompts.map(cells => {
+      if (cells.lower === false) return cells;
+      const { lower: _, ...fresh } = cells;
+      return cells.starts[0] && lowersHead(cells.words[0], seen) ? { ...fresh, lower: true as const } : fresh;
+    }) } };
   }
 }

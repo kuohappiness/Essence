@@ -2,7 +2,7 @@ import { createFieldReader, defaultFields } from '../fields.ts';
 import { stripId } from '../markdown.ts';
 import type { Item, Line } from '../markdown.ts';
 import { hasOutside } from '../sources.ts';
-import type { Carry, DeckProps, Problem } from '../types.ts';
+import type { Carry, DeckProps, Problem, TargetLayout } from '../types.ts';
 import { COLON, noteLine, shownLead } from './lines.ts';
 import { collectRows, FIELDS, linkedId } from './rows.ts';
 import type { Report } from './rows.ts';
@@ -13,12 +13,13 @@ import type { Report } from './rows.ts';
 const CARRY = new RegExp(`^\\s*(?:\\*\\*\\s*沿用\\s*(?:\\*\\*\\s*${COLON}|${COLON}\\s*\\*\\*)|沿用\\s*${COLON})\\s*`);
 export const isCarry = (root: Item): boolean => CARRY.test(shownLead(root.text));
 
-export function readCarry(lines: readonly Line[], root: Item, props: DeckProps, problems: Problem[]): Carry {
+export function readCarry(lines: readonly Line[], root: Item, props: DeckProps, { problems, layouts }: { problems: Problem[]; layouts: Map<number, TargetLayout> | null }): Carry {
   let ok = true;
   const report: Report = (at, code, message, level = 'hint') => { problems.push({ line: at.line, targetLine: root.line, level, code, message }); };
   const stop = (at: { line: number }, message: string): void => { ok = false; report(at, 'entry-invalid', message, 'error'); };
   const fields = defaultFields(), reader = createFieldReader(fields, report, { rules: FIELDS });
   for (const child of root.children) reader.read(child);
+  layouts?.set(root.line, reader.layout(props, root.end));
   const { rows, choices, links, notes } = collectRows(lines, root, false, { report, stop });
 
   if (fields.paused || fields.statusInvalid) report(root, 'row-note', '「沿用」底下的「狀態」不採用：要停就停原來那一筆，或這一篇');

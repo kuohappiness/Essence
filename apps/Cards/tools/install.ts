@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hashBytes, isPlainPath, readBuild } from '../src/core/backup/index.ts';
-import { needsNewer, readDecks } from '../src/core/deck/index.ts';
+import { EXAM_FOLDER, isExamPath, parseExamFile } from '../src/core/catalog/index.ts';
+import { codeKey, isTopicKey, needsNewer, readDecks } from '../src/core/deck/index.ts';
 import { readHistory } from '../src/core/study/index.ts';
 import { canRead, FORMAT2_NEEDS } from '../src/core/version/index.ts';
 import { buildPlugin } from './build.mjs';
@@ -140,7 +141,8 @@ async function loadRelease(local: string, version: string): Promise<{ folder: st
 
 /**
  * 退回前的檢查（D-149 第 4 點、任務說明 1-4）：vault 裡那一版讀不懂的「需要版本」、「格式」與 need（比它新或寫法不對），
- * 照外掛讀的規則找（syntax.md §0-1、§2-1、§5-2、§12-1）。讀不到的檔案讓整個檢查失敗，不當成沒有。
+ * 照外掛讀的規則找（syntax.md §0-1、§2-1、§5-2、§12-1）；考試範圍檔沒有地方寫版本，選了 `主題：` 的舊版會當成別的單元，也擋（§12-10）。
+ * 讀不到的檔案讓整個檢查失敗，不當成沒有。
  */
 async function newerData(vault: string, version: string): Promise<string[]> {
   const files = createNodeFiles(vault);
@@ -150,6 +152,13 @@ async function newerData(vault: string, version: string): Promise<string[]> {
     if (!needsNewer(props, version)) continue;
     if (need !== null && !canRead(need, version)) found.push(`${path}：需要版本${need === false ? '的寫法讀不懂' : ' ' + need}`);
     else found.push(`${path}：格式${format === 2 ? ` 2 需要版本 ${FORMAT2_NEEDS}` : '的寫法讀不懂'}`);
+  }
+  if (!canRead(FORMAT2_NEEDS, version)) {
+    for (const path of (await files.list(EXAM_FOLDER)).filter(isExamPath)) {
+      const text = await files.read(path);
+      if (text === null) throw Error(`讀不到 ${path}，請再試一次`);
+      if (parseExamFile(text)?.lines.some(line => line.kind === 'unit' && isTopicKey(codeKey(line.code)))) found.push(`${path}：選了「主題：」的單元，需要版本 ${FORMAT2_NEEDS}`);
+    }
   }
   const history = await readHistory(files, version);
   if (history.incomplete) found.push('複習紀錄：有讀不懂的行，辨認不出影響哪些學習目標');

@@ -13,7 +13,7 @@ import { createMemoryFiles } from './helpers/memory-files.ts';
 const P = 'Essence Cards/P.md', LOG = 'Essence Cards/紀錄/2026-10 iPhone-7f3a.jsonl';
 const NOW = '2026-10-24T19:00:00.000+08:00';
 const T = (n: number) => `2026-10-20T19:00:0${n}.000+08:00`;
-const HEAD = '---\n科目: 英文\n格式: 2\n---\n';
+const HEAD = '---\n科目: 英文\n格式: 2\n需要版本: 0.8.0\n---\n';
 const row = (n: number, entry: NewEntry) => encodeEntry(T(n), entry) + '\n';
 const print = (text: string, key: string, at = 0) => parseDeck(text).targets.find(face => face.id === key)!.prompts[at].fingerprint;
 
@@ -38,7 +38,7 @@ void test('以前分開記的先停：別台的紀錄晚到，卡組沒變也馬
   const h = await setup(t, { [P]: HEAD + GENERAL + OTHER });
   assert.deepEqual([h.share(), h.issues()], [['aaaaaa', 'bbbbbb'], []]);
   await h.write(LOG, row(1, { lt: 'aaaaaa:on', r: 'good', v: '12345678' }));
-  assert.deepEqual([h.share(), h.issues(), h.state.canAnswer('aaaaaa')], [['bbbbbb'], [['split', 4, '上車']], false]);
+  assert.deepEqual([h.share(), h.issues(), h.state.canAnswer('aaaaaa')], [['bbbbbb'], [['split', 5, '上車']], false]);
   assert.equal(h.state.answer({ lt: 'aaaaaa', r: 'good', v: '12345678' }), null);
   assert.equal(h.state.permits({ set: 'status', lt: 'aaaaaa', val: '暫停' }), true);
   assert.ok(h.state.answer({ undo: T(1) }));
@@ -52,7 +52,7 @@ void test('以前分開記的先停：比較改成選項、比較那一行刪掉
   assert.deepEqual(before.filter(lt => lt.startsWith('aaaaaa')), ['aaaaaa:on', 'aaaaaa:in']);
   for (const text of [HEAD + GENERAL + word, deck.replace('    - 比較：on;;in\n', '')]) {
     await h.write(P, text);
-    assert.deepEqual([h.share().filter(lt => lt.startsWith('aaaaaa')), h.issues()], [[], [['split', 4, '上車']]], text);
+    assert.deepEqual([h.share().filter(lt => lt.startsWith('aaaaaa')), h.issues()], [[], [['split', 5, '上車']]], text);
   }
   await h.write(P, deck.replace('metro｜n. 捷運', '捷運').replace('拼字：', '打字：'));
   assert.deepEqual([h.share().filter(lt => lt.startsWith('cccccc')), h.issues().map(([kind]) => kind)], [[], ['split']]);
@@ -86,7 +86,7 @@ void test('少縮了一層：以前在同一篇的別一筆底下答過的題目
   const h = await setup(t, { [P]: deck, [LOG]: row(1, { lt: 'aaaaaa', r: 'miss', v: print(deck, 'aaaaaa', 1) }) });
   const outdented = HEAD + '- 甲 ^aaaaaa\n    - 題一？ :: 答一\n- 題二？ :: 答二\n';
   assert.equal(await h.save(outdented), outdented);
-  assert.deepEqual(h.state.deckStatus(P), { missing: 0, issues: [], malformed: [{ line: 6, at: 6, name: '題二？', code: 'entry-invalid', reason: NESTED }] });
+  assert.deepEqual(h.state.deckStatus(P), { missing: 0, issues: [], malformed: [{ line: 7, at: 7, name: '題二？', code: 'entry-invalid', reason: NESTED }] });
   const named = outdented.replace('- 題二', '- 乙\n    - 題二');
   assert.equal(await h.save(named), named.replace('- 乙\n', '- 乙 ^aaaaab\n'));
   assert.deepEqual([h.state.deckStatus(P).malformed, h.share()], [[], ['aaaaaa', 'aaaaab']]);
@@ -97,7 +97,7 @@ void test('少縮了一層：「為什麼」退了一層、把答過的題目帶
   const outdented = HEAD + '- 甲 ^aaaaaa\n- 為什麼：道理\n    - 題一？ :: 答一\n';
   const h = await setup(t, { [P]: deck, [LOG]: row(1, { lt: 'aaaaaa', r: 'miss', v: '12345678', pick: null, also: [{ v: print(deck, 'aaaaaa'), r: 'good', pick: 'x' }] }) });
   assert.equal(await h.save(outdented), outdented);
-  assert.deepEqual(h.state.deckStatus(P).malformed.map(({ line, reason }) => [line, reason]), [[5, NESTED]]);
+  assert.deepEqual(h.state.deckStatus(P).malformed.map(({ line, reason }) => [line, reason]), [[6, NESTED]]);
   const fresh = outdented.replace('題一', '沒答過的題');
   assert.equal(await h.save(fresh), fresh.replace('- 為什麼：道理\n', '- 為什麼：道理 ^aaaaab\n'));
 });
@@ -109,7 +109,7 @@ void test('少縮了一層：紀錄晚到也馬上算；還有讀不到的紀錄
   h.memory.failing.delete(LOG);
   await h.write(LOG, row(1, { lt: 'aaaaaa', r: 'good', v: parseDeck(deck).points[1].prints[0] }));
   const status = h.state.deckStatus(P);
-  assert.deepEqual([status.missing, status.malformed.map(each => each.line)], [1, [6]]);
+  assert.deepEqual([status.missing, status.malformed.map(each => each.line)], [1, [7]]);
 });
 
 void test('存檔的提示：「以後再做」底下沒有題目的補 ID，不算加入複習', async t => {
