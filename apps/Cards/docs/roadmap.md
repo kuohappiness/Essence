@@ -14,7 +14,7 @@ v1 開發中（2026-10-20 開始寫程式）。開工只讀這一節；還沒開
 | 入口與目錄 | 討論中 | 決定第三批（管理模式）要不要進 v1 | 使用者 | [四批](plans/entry-and-catalog.md) |
 | 英文的學習地圖與預設 | 待實機 | 下一次 iPhone 實機測試看換行、句首大寫與朗讀；外掛的英文製作改送三層的 [english-v1.md](card-rules/english-v1.md)，這一份只給英文的加深 | 實機 | [英文預設](card-rules/english.md) |
 | 製卡規則與學習閉環優化（一串監督，分八步） | 實作中 | 第 3 步（新格式的程式）寫第一個 PR，第 1 步補目錄的「背不熟的」，進度看〈十八〉 | Claude | [計畫](../../../docs/plans/card-rules-and-learning-optimization.md) |
-| 背單字、學字詞：新的字由孩子自己背，會過一次才排進每天的複習 | 實作中 | 第二個 PR 做目錄的「背不熟的」（§2-5），發版等使用者說要發（使用者 2026-12-24 選「先合併，發版再等等」） | Claude | [任務說明](tasks/self-study-words.md) |
+| 背單字、學字詞：新的字由孩子自己背，會過一次才排進每天的複習 | 待實機 | 說要發版時照 [release.md](release.md) 發 0.7.2（使用者 2026-12-24 選「先合併，發版再等等」），裝好後看 iPhone 畫面、選兩個孩子各先背哪一課 | 使用者 | [任務說明](tasks/self-study-words.md) |
 | 讀得懂新筆記格式（格式 2）的程式 | 實作中 | 寫 PR 1（知識點的骨架） | Claude | [任務說明](tasks/format-2-reader.md) |
 | 自家孩子的提早試用 | 實作中 | 用 AI 製卡做 Unit 4～6 的卡組；12 月 2 日起開始算數字 | 使用者、Claude | [計畫](plans/early-trial.md) |
 | 家長的手機也能製卡與啟用 | 實作中 | 第一步（手機製卡、存成草稿）L2 四輪審完（[報告](<Claude Codex Discussion/2026-11-24-phone-cards-l2.md>)），使用者同意第四輪的 P1 記成限制並合併；開關文字使用者 2026-11-25 同意（「在這台裝置製卡」）；iPhone 實機測試在提早試用之後；第二步（手機啟用）另開；格式查核已做（[回報](<Claude Codex Discussion/2026-11-24-phone-cards-format-review.md>)，第二步開工前再查一次 §3） | 使用者 | [任務說明](tasks/phone-cards.md) |
