@@ -6,6 +6,8 @@
 
 → [製卡規則與學習閉環優化計畫](card-rules-and-learning-optimization.md)（2026-12-23）
 
+→ [D-274](../decisions.md#d-274-roadmap-手動維護文件檢查只查連結)（2026-12-24）
+
 來自：使用者 2026-12-22 請 Gemini（neon xhigh）針對全專案寫的〈Essence 專案架構升級與精簡改造建議書〉，目標是「讓整個專案在各方面都能大幅度的優化，而不是補丁式的修補問題」。Claude 逐項查核 repo 後和 Gemini 來回三輪，再用 Phase 0A 實測核心假設。建議書原文、雙方每一輪的回覆與停損報告在專案資料夾，不進 repo；實驗的設計與數字在 [Phase 0A 討論稿](<../../apps/Cards/docs/Claude Codex Discussion/2026-12-22-gemini-architecture-phase0a.md>)。
 
 使用者 2026-12-22 定下的最高原則：「只要方向正確，過去的decision可以修正，產品的方向正確永遠是最重要的！」所以這一份不拿舊 D-ID 當否決理由，每一項只看三件事：對學生是不是明顯更好、有什麼證據、代價能不能解決（[D-177](../decisions.md#d-177-先問會不會明顯更好優勢明顯代價解決得了就該做)）。
