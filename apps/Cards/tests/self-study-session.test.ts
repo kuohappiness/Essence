@@ -233,6 +233,35 @@ void test('背到一半把字改成一般題，或把字詞篇改名成課文篇
   assert.deepEqual([h.state.scope(pick)?.total, h.state.next(pick).kind, h.state.selfBatch(pick)], [0, 'done', null]);
 });
 
+// 數會了幾個和首頁還剩幾個看同一份筆記（L2 第三輪）。
+void test('背到一半或背完之後改了第一個字：完成畫面數的字數照現在的筆記', async t => {
+  const pause = (id: string) => (text: string): string => text.replace(` ^${id}\n`, ` ^${id}\n    - 狀態：暫停\n`);
+  const cases: [string, (text: string) => string, number][] = [
+    ['沒改', text => text, 2],
+    ['中翻英改成一般題：只要認得', text => text.replace('worda 中翻英', '能拼出 worda'), 2],
+    ['英翻中改成一般題', text => text.replace('worda 英翻中', '能認得 worda'), 2],
+    ['兩張都改成一般題', text => text.replace('worda 英翻中', '能認得 worda').replace('worda 中翻英', '能拼出 worda'), 1],
+    ['中翻英暫停', pause('z0'), 2],
+    ['英翻中暫停', pause('e0'), 2],
+    ['兩張都暫停', text => pause('z0')(pause('e0')(text)), 1],
+    ['名稱改寫', text => text.replace('worda 英翻中', 'wordx 英翻中').replace('worda 中翻英', 'wordx 中翻英'), 2],
+  ];
+  for (const [name, change, count] of cases) {
+    for (const [when, expected] of [['背到一半改', count], ['背完才改', 2]] as const) {
+      await t.test(`${name}（${when}）`, async t => {
+        const h = await setup(t, { [DECK]: words(2) });
+        const s = await h.open();
+        if (when === '背完才改') h.finish(s);
+        h.write(DECK, change(words(2)));
+        await h.settle();
+        if (when === '背到一半改') h.finish(s);
+        assert.equal(done(s.view()).title, `這 ${String(expected)} 個都會了`);
+        assert.deepEqual(h.state.selfRows(), []);
+      });
+    }
+  }
+});
+
 void test('剩下的字拼字那一份的紀錄讀不懂、停掉了：認得之後沒得練了，不說都會了', async t => {
   const h = await setup(t, { [DECK]: words(1), [PHONE]: `${JSON.stringify({ t: '2026-10-23T19:00:00.000+08:00', lt: 'z0', r: 'easy', v: 'x', need: '99.0.0' })}\n` });
   const s = await h.open();

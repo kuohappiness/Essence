@@ -26,7 +26,7 @@ import { createSnapshots } from './snapshots.ts';
 import type { SnapshotPlan } from './snapshots.ts';
 import type { Observation } from './observe.ts';
 export type { IdIssue, IdIssueKind, Malformed } from './ids.ts';
-import { appendLine, BATCH, createLogWriter, dayOf, dayStart, formatTime, isLogPath, LOG_FOLDER, memoryColors, mergeHistory, nextCard, parseTime, passedIds, planToday, progress, scopeCount, selfIds, selfLeft, selfRound, todayLeft } from '../core/study/index.ts';
+import { appendLine, BATCH, createLogWriter, dayOf, dayStart, formatTime, isLogPath, LOG_FOLDER, memoryColors, mergeHistory, nextCard, parseTime, planToday, progress, scopeCount, selfIds, selfLearned, selfLeft, selfRound, todayLeft } from '../core/study/index.ts';
 import type { DeckEntry, DuplicateId, ExamScope, History, NewEntry, Next, Pick, Progress, QueuedLine, ScopeCount, Settings, Today, TodayInput } from '../core/study/index.ts';
 import { DEFAULT_SETTINGS, semesterOn } from '../core/settings/index.ts';
 import type { SemesterPick, SettingsValue } from '../core/settings/index.ts';
@@ -743,8 +743,8 @@ export function createState(options: StateOptions): State {
     if (!unit || !('self' in pick)) return null;
     const value = input(), paths = unitPaths(unit.key);
     const rows = selfLeft(value).filter(row => paths.includes(row.path));
-    const left = rows.reduce((sum, row) => sum + row.left, 0), passed = passedIds(value.history.reviews);
-    const chosen = batchOf(unit.key, pick.since).words, words = chosen.filter(ids => ids.every(id => passed.has(id))).length;
+    const left = rows.reduce((sum, row) => sum + row.left, 0);
+    const chosen = batchOf(unit.key, pick.since).words, words = selfLearned(value, chosen);
     // 整課暫停、改掉了，或這一批一個都還沒會就沒得練了：不說都會了（L2 R5）。一按下去就沒有字要背的照說。
     if (!rows.length || (chosen.length && !words)) return null;
     return { name: selfName(unit, rows.some(row => row.english)), words, left, next: Math.min(BATCH, left) };

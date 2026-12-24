@@ -53,7 +53,7 @@ function selfWords(items: readonly Eligible[]): SelfWord[] {
 
 /** 會過一次（§2-1）：有過一次記住了或太簡單。錯題匯入、考前抽測的不算。 */
 const passes = (entry: ReviewEntry): boolean => (entry.r === 'good' || entry.r === 'easy') && entry.src !== 'mistake' && entry.src !== 'check';
-export function passedIds(reviews: readonly ReviewEntry[]): Set<string> {
+function passedIds(reviews: readonly ReviewEntry[]): Set<string> {
   const passed = new Set<string>();
   for (const entry of reviews) if (passes(entry)) passed.add(entry.lt);
   return passed;
@@ -175,9 +175,9 @@ export function selfLeft(input: TodayInput): SelfLeft[] {
 
 /**
  * 背單字的一批（§2-3）：paths 這幾篇裡還沒會過的前 10 個字，照 since（按下去）以前的紀錄選。一批只選一次，之後同步進來的不重選（state 留著）。
- * targets 是這一輪要出的：還沒會過的，加上認得過、現在又到期或答錯的英翻中（先想起意思再拼）；words 是每個字要會過的那幾份，做完時數會了幾個。
+ * targets 是這一輪要出的：還沒會過的，加上認得過、現在又到期或答錯的英翻中（先想起意思再拼）；words 是選到的字，做完時用 selfLearned 數會了幾個。
  */
-export function selfRound(input: TodayInput, paths: readonly string[], since: number): { targets: string[]; words: string[][] } {
+export function selfRound(input: TodayInput, paths: readonly string[], since: number): { targets: string[]; words: SelfWord[] } {
   const { reviews } = input.history;
   const wanted = new Set(paths);
   const past = reviews.slice(0, firstAtOrAfter(reviews, since)), passed = passedIds(past);
@@ -188,5 +188,12 @@ export function selfRound(input: TodayInput, paths: readonly string[], since: nu
     const item = known.get(id), memory = memories.get(id);
     return !!item && !!memory && (memory.last.r === 'miss' || memory.last.r === 'near' || dueAt(memory, retentionOf(input, item.entry, item.target)) <= since);
   };
-  return { targets: words.flatMap(word => word.parts).filter(part => !part.stopped && (!passed.has(part.id) || again(part.id))).map(part => part.id), words: words.map(word => deciding(word).map(part => part.id)) };
+  return { targets: words.flatMap(word => word.parts).filter(part => !part.stopped && (!passed.has(part.id) || again(part.id))).map(part => part.id), words };
+}
+
+/** 一批裡會了幾個字：照現在的筆記看（和首頁還剩幾個同一條規則），已經不用自己背、暫停的照選這一批時看（L2 第三輪）。 */
+export function selfLearned(input: TodayInput, batch: readonly SelfWord[]): number {
+  const passed = passedIds(input.history.reviews);
+  const now = new Map(selfWords(eligibleTargets(input).items).flatMap(word => word.parts.map(part => [part.id, word])));
+  return batch.filter(word => wordPassed(word.parts.map(part => now.get(part.id)).find(found => found !== undefined) ?? word, passed)).length;
 }
