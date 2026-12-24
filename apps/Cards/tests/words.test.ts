@@ -80,7 +80,7 @@ void test('擋下：同一句用兩次、答案在題目裡、答案就是括號
 });
 
 void test('不擋：連介系詞一起拼的、片語、大小寫、答案只是別的字的一部分、兩種說法', () => {
-  assert.deepEqual(problems('listen｜v.｜聽\n例句：Listen! 聽！\n拼字：我喜歡聽音樂。I like to ==listen to== music.\n\nlend｜v.｜借出\n例句：Lend me one. 借我一個。\n拼字：Put it in the blender and ==lend== me a cup.\n\nget up｜phr.｜起床\n例句：Get up! 起床！\n拼字：我六點起床。I ==got up | woke up== at six.\n\nMonday｜n.｜星期一\n例句：Today is Monday. 今天星期一。\n拼字：See you next ==Monday==.\n'), []);
+  assert.deepEqual(problems('listen｜v.｜聽\n例句：Listen! 聽！\n拼字：我喜歡聽音樂。I like to ==listen to== music.\n\nlend｜v.｜借出\n例句：Lend me one. 借我一個。\n拼字：Put it in the blender and ==lend== me a cup.\n\nget up｜phr.｜起床\n例句：Get up! 起床！\n拼字：我六點起床。I ==got up | woke up== at six.\n\nMonday｜n.｜星期一\n例句：Today is Monday. 今天星期一。\n拼字：See you next ==Monday==.\n\ncolor｜n.｜顏色\n例句：I like this color. 我喜歡這個顏色。\n拼字：Red is a ==color | colour==.\n'), []);
 });
 
 void test('和另外抄的那一份比：少字、多字、拼法不同、意思不同', () => {
@@ -96,8 +96,10 @@ void test('動詞變化：不規則查表、規則照拼法；拿不準的不顯
   const shown: Record<string, string | null> = {
     break: 'break - broke - broken', get: 'get - got - got/gotten', Quit: 'quit - quit - quit', understand: 'understand - understood - understood',
     play: 'play - played - played', like: 'like - liked - liked', study: 'study - studied - studied', stop: 'stop - stopped - stopped', rain: 'rain - rained - rained', fix: 'fix - fixed - fixed', show: 'show - showed - shown', agree: 'agree - agreed - agreed', want: 'want - wanted - wanted', welcome: 'welcome - welcomed - welcomed', belong: 'belong - belonged - belonged', behave: 'behave - behaved - behaved',
-    visit: null, prefer: null, rewrite: null, undo: null, lie: null, can: null,
+    visit: null, prefer: null, rewrite: null, undo: null, lie: null, can: null, need: 'need - needed - needed', focus: null, pass: 'pass - passed - passed',
   };
   for (const [word, forms] of Object.entries(shown)) assert.equal(verbForms(word, 'v.'), forms, word);
   assert.deepEqual([verbForms('play', 'n.'), verbForms('look after', 'phr.'), verbForms('adverb', 'adv.'), verbForms('play', 'n./v.'), verbForms('fly', 'vi.')], [null, null, null, 'play - played - played', 'fly - flew - flown']);
+  // 課本單字表會直接列變化後的字：不照規則再變一次。
+  for (const word of 'am is are was were has does did went ate eaten bought took made got gotten running tried goes'.split(' ')) assert.equal(verbForms(word, 'v.'), null, word);
 });

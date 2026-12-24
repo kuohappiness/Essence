@@ -31,9 +31,9 @@ export function checkWords(words: readonly Word[]): WordIssue[] {
       // 括號裡給的原形也在題目裡：規則沒變的（cut、put）不出。
       const shown = read.answers.find(answer => shows(read.question, english(answer)));
       if (shown !== undefined) wrong(`「${label}」的題目裡看得到答案「${shown}」`);
-      // 連介系詞一起拼的，開頭是那個字；片語的時態、受詞會變，不比。
-      const own = english(word.word), other = read.answers.find(answer => !` ${english(answer)} `.startsWith(` ${own} `));
-      if (label === '拼字' && /^[a-z'-]+$/i.test(word.word) && other !== undefined) wrong(`「拼字」要打的是「${other}」，不是「${word.word}」的原形`);
+      // 連介系詞一起拼的，開頭是那個字；片語的時態、受詞會變，不比。同一個說法的別種寫法（color | colour）有一個是就好。
+      const own = english(word.word);
+      if (label === '拼字' && /^[a-z'-]+$/i.test(word.word) && !read.answers.some(answer => ` ${english(answer)} `.startsWith(` ${own} `))) wrong(`「拼字」要打的是「${read.answers[0]}」，不是「${word.word}」的原形`);
     }
   }
   return issues;

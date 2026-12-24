@@ -49,7 +49,7 @@ void test('AI 寫的屬性區與 ID 拿掉，記進程式改動', () => {
 void test('名稱換成 ID：這次新寫的、以前的、代號加名稱、單字用｜左邊比；全形半形與大小寫不分', () => {
   const draft = plan([
     { title: '單字', body: '- lend｜v. 借出\n    - 容易搞混：Borrow\n', selfPaced: true },
-    grammar('- 甲（A）\n    - 要先會：過去的事用過去式\n    - 同一個道理：b7k4mc quit\n    - 容易搞混：lend\n        - 問？ :: 答\n    - 甲？ :: 乙\n\n- 丙\n    - **同一個道理：** 甲(a)\n    - 丙？ :: 丁\n    - 要先會：[[隨便寫的檔名#^r4j7bw|隨便]]\n'),
+    grammar('- 甲（A）\n    - 要先會：過去的事用過去式\n    - 同一個道理：b7k4mc quit\n    - 容易搞混：lend\n        - 問？ :: 答\n    - 甲？ :: 乙\n\n- 丙\n    - **同一個道理：** 甲(a)\n    - 丙？ :: 丁\n    - 要先會：[[隨便寫的檔名#^r4j7bw|過去的事用過去式]]\n'),
   ]);
   assert.match(bodyOf(draft), /容易搞混：\[\[國二上英文 U1 單字#\^cccccc\|borrow｜v\. 借入\]\]/);
   assert.equal(bodyOf(draft, 1), '- 甲（A） ^n22221\n    - 要先會：[[國二上英文 U1 文法#^r4j7bw|過去的事用過去式]]\n    - 同一個道理：[[國二上英文 U1 單字#^b7k4mc|quit（停止）｜v. 停止]]\n    - 容易搞混：[[國二上英文 U9 單字#^n22220|lend｜v. 借出]]\n        - 問？ :: 答\n    - 甲？ :: 乙\n\n- 丙 ^n22222\n    - **同一個道理：** [[國二上英文 U9 文法#^n22221|甲（A）]]\n    - 丙？ :: 丁\n    - 要先會：[[國二上英文 U1 文法#^r4j7bw|過去的事用過去式]]\n');
@@ -65,6 +65,11 @@ void test('對不到、兩筆同名、連到自己的照原文留著，標待確
     [1, '找不到「沒有這一筆」這一筆'], [2, '「名稱一樣」有 2 筆同名的，不知道是哪一筆'], [3, '「甲」連到自己'], [4, '找不到「zzzzzz 過去式」這一筆'],
     [7, '找不到「甲」這一筆'], [10, '找不到「[[檔#^zzzzzz|戊]]」這一筆'], [13, '代號 r4j7bw 是「過去的事用過去式」，AI 寫的是「現在完成式」'],
   ]);
+  // 換好的連結看不出來，所以存進程式改動，接著存、重開都還在；AI 自己寫成連結的一樣核對。
+  assert.deepEqual(draft.edits, ['文法 第 14 行 代號 r4j7bw 是「過去的事用過去式」，AI 寫的是「現在完成式」']);
+  const linked = plan([grammar('- 沿用：[[單字#^cccccc|quit]]\n    - 拼字：He ==quit== it.\n\n- 沿用：[[單字#^cccccc|borrow]]\n    - 拼字：May I ==borrow== it?\n\n- 沿用：[[單字#^cccccc]]\n    - 拼字：I ==borrow== it.\n')]);
+  assert.deepEqual(linked.edits, ['文法 第 1 行 代號 cccccc 是「borrow｜v. 借入」，AI 寫的是「quit」']);
+  assert.equal(linked.waiting.length, 1);
 });
 
 void test('長得像代號的英文字：先比名稱', () => {

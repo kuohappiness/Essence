@@ -36,7 +36,8 @@ function resolve(ref: Ref, self: string | null, drafted: readonly KnownPoint[], 
   const named = written === null ? [...ref.carry ? [] : drafted, ...known].filter(each => same(ref.body, each.name) || (each.word !== null && same(ref.body, each.word))) : [];
   if (named.length > 1) return { found: null, note: `「${ref.body}」有 ${String(named.length)} 筆同名的，不知道是哪一筆` };
   if (named.length === 1) return named[0].id === self ? { found: null, note: `「${ref.body}」連到自己` } : { found: named[0], note: null };
-  const [, first, rest] = written === null ? /^\^?([a-z0-9]{6})(?:[ \t　]+(.*))?$/.exec(ref.body) ?? [] : [null, written, ''];
+  // AI 自己寫成連結的，`|` 後面的名稱一樣要核對。
+  const [, first, rest] = written === null ? /^\^?([a-z0-9]{6})(?:[ \t　]+(.*))?$/.exec(ref.body) ?? [] : [null, written, /\|([^\]]*)\]\]/.exec(ref.body)?.[1]];
   const found = first ? byId(first) : undefined;
   if (!found) return { found: null, note: `找不到「${ref.body}」這一筆` };
   const agrees = !rest || same(rest, found.name) || (found.word !== null && (same(rest, found.word) || same(rest, withoutMeaning(found.word))));
@@ -72,16 +73,18 @@ export function planNotes(pieces: readonly NotesPiece[], form: CardForm, subject
     // 沒寫名稱、直接寫題目的，由一般的存檔補名稱與 ID（和舊格式的草稿一樣）；少縮了一層的不補。
     const points = parseDeck(lines.join('\n')).points.filter(point => !point.implicit && !point.noId);
     const ids = points.map(({ line }) => { const id = next(); lines[line] = `${lines[line].trimEnd()} ^${id}`; return id; });
-    return { title, base, path, selfPaced, lines, ids };
+    return { title, base, path, selfPaced, start, lines, ids };
   });
   const parsed = drafts.map(({ path, lines }) => knownOf(path, parseDeck(lines.join('\n')).points)), drafted = parsed.flat();
 
-  const decks = drafts.map(({ title, base, path, selfPaced, lines, ids }, at) => {
+  const decks = drafts.map(({ title, base, path, selfPaced, start, lines, ids }, at) => {
     const before = parseDeck(lines.join('\n'));
     for (const ref of refsOf(lines.join('\n'))) {
       const self = before.points.find(point => point.line === ref.root)?.id ?? null;
       const { found, note } = resolve(ref, self, drafted, known);
       if (note !== null) waiting.push({ path, line: ref.line, message: note });
+      // 換好的連結看不出 AI 原本寫的是別的名稱，所以也記進會存下來的程式改動；沒換的重新讀就看得出來。
+      if (found && note !== null) edits.push(`${title} 第 ${String(ref.line - start + 1)} 行 ${note}`);
       if (found) lines[ref.line] = lines[ref.line].slice(0, ref.from) + linkOf(found.id, found) + lines[ref.line].slice(ref.to);
     }
     const text = lines.join('\n'), { props, points } = parseDeck(text);
