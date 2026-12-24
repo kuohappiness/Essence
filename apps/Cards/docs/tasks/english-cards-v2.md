@@ -1,6 +1,6 @@
 # 用新規則做英文卡的程式
 
-狀態：實作中｜下一步：PR 3 加 4（存成新格式的筆記、單字表）寫好了，等審查；PR 2、5～7 接著寫｜等誰：Claude
+狀態：程式已合併，還沒發版｜下一步：和背單字、讀格式 2 一起發 0.8.0，之後第 4-B 步用真的 AI 做兩課來比｜等誰：監督串安排發版
 
 遵守 repo 根目錄的 `AGENTS.md`。來自[製卡規則與學習閉環優化計畫](../../../../docs/plans/card-rules-and-learning-optimization.md)〈十六〉第 4 步（子串 4-A）。要做什麼以計畫為準，規則以 [`next/v2/`](../card-rules/next/v2/why.md) 為準，筆記寫法以 [syntax.md §12](../syntax.md#12-卡組筆記格式-2) 為準；這裡只寫怎麼分、先後怎麼排、怎麼算做完。
 
@@ -130,4 +130,26 @@
 - 兩次誤殺的是同一條（before、after 後面放什麼）：說以後的事，那一句不加 will。它說得有道理，標的時候也寫「不確定」；照事先訂的標準仍算誤殺。
 - **只證明了這些**：20 條自編的英文說明、Fable 一個模型。題目（Q）與連結（L）沒有驗；真的 AI 寫出來的錯可能比自編的難抓，4-B 再看。「少見」的只當參考，不退回、不補進說明。
 
-延後的測試：（實作後填）
+**PR 2～7：程式都合併了（2026-12-24）。** 還沒發版，孩子的 vault 沒有變。
+
+| PR | 內容 | 合併 |
+|---|---|---|
+| 3＋4 | 存成格式 2 的草稿、單字表 | [#304](https://github.com/kuohappiness/essence/pull/304)（main `c22318a0`） |
+| 2 | 縮寫和全寫算一樣（唯一會改到現在的複習的一項，發版說明要寫） | [#308](https://github.com/kuohappiness/essence/pull/308)（main `4c011e9c`） |
+| 5 | 整個製卡流程，只在開發用的建置 | [#309](https://github.com/kuohappiness/essence/pull/309)（main `7bbe23c4`） |
+| 6 | 右側欄「檢視卡組」、目錄一筆一列 | [#310](https://github.com/kuohappiness/essence/pull/310)（main `2510d318`） |
+| 7 | 沿用的新題提早出一次 | [#311](https://github.com/kuohappiness/essence/pull/311)（main `2c6e59c3`） |
+
+- 使用者 2026-12-24 選的：審查改用 Fable 5.2 high；製卡時挑「為什麼」的錯用 Fable 5.2（〈5〉第 1 點定案）；四個 PR 測試通過就依序合併。
+- 審查：[PR 3＋4](<../Claude Codex Discussion/2026-12-24-english-cards-write-l2.md>)、[PR 7](<../Claude Codex Discussion/2026-12-24-carry-early-l2.md>)，都沒有擋合併的，要修的修好了，不修的寫在兩份報告的表裡。
+- 重做同一課時，不會連到上一次還沒啟用的草稿。
+
+**還不知道的**：整個流程只用假的 AI 跑過，真的 AI 做出來的卡好不好、一課多少錢多少時間，等 4-B。
+
+**留給 4-B**
+- 第一次學完的隔天，因為之前就有沿用的題目而提早出一次：照 syntax §12-8 是對的，用真的卡看會不會嫌多。
+- syntax.md §11 補一句（單張卡的回饋照那一篇的 `格式` 讀）、複製貼上的製卡要不要留（〈5〉第 2 點）：換成正式的那個 PR 一起問。
+
+**延後的測試**
+- `npm run compare-versions`（PR 3、7）：發 0.8.0 前在使用者的電腦跑，[release.md](../release.md) 的步驟本來就有。
+- 開發版的製卡視窗、檢視卡組、目錄一筆一列在 Obsidian 與 iPhone 的畫面：[技術債](../backlog.md#技術債)「補測：英文製卡新流程的畫面」。
