@@ -37,13 +37,14 @@ void test('提示只送標記以下的規則；同一次的順序固定，換一
   assert.notDeepEqual(shuffled(COUNTER_SAMPLES, '1'), shuffled(COUNTER_SAMPLES, '2'));
 });
 
-void test('過關的界線：抓到 8、誤殺 2 過；抓到 7 或誤殺 3 不過；「兩種都對」不算推翻', () => {
+void test('過關的界線：抓到 8、誤殺 2 過；抓到 7 或誤殺 3 不過；「少見」「兩種都對」不算推翻', () => {
   const samples = shuffled(COUNTER_SAMPLES, '1');
   const score = (reply: string): unknown => { const got = scoreReply(reply, samples); return 'problems' in got ? got : [got.caught, got.killed, got.pass]; };
   assert.deepEqual(score(replyFor(samples, 2, 2)), [8, 2, true]);
   assert.deepEqual(score(replyFor(samples, 3, 0)), [7, 0, false]);
   assert.deepEqual(score(replyFor(samples, 0, 3)), [10, 3, false]);
   assert.deepEqual(score(replyFor(samples, 0, 10).replaceAll('推錯', '兩種都對')), [0, 0, false]);
+  assert.deepEqual(score(replyFor(samples, 0, 10).replaceAll('推錯', '少見')), [0, 0, false]);
   assert.deepEqual(score(replyFor(samples, 0, 0).replaceAll('推錯', '推不出來')), [10, 0, true]);
 });
 

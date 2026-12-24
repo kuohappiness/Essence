@@ -12,9 +12,9 @@ const MODEL = 'gpt-6.2-sol', EFFORT = 'high';
 /** 過關（計畫〈十六〉第 4 步）：10 條寫錯的抓到 8 條以上，10 條正確的誤殺 2 條以下；每一次都要。 */
 const PASS = { caught: 8, killed: 2 };
 
-const VERDICTS = ['找不到', '推錯', '推不出來', '兩種都對'] as const;
+const VERDICTS = ['找不到', '推錯', '少見', '推不出來', '兩種都對'] as const;
 type Verdict = typeof VERDICTS[number];
-/** 要退回去改的兩種；「兩種都對」只是提醒，不算推翻。 */
+/** 要退回去改的兩種；「少見」與「兩種都對」只是提醒，不算推翻。 */
 const overturned = (verdict: Verdict): boolean => verdict === '推錯' || verdict === '推不出來';
 
 /** 打散的順序由 seed 決定，同一個 seed 每次一樣；代號 W1 起照打散後的順序。 */
