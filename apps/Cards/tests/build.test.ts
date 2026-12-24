@@ -146,7 +146,7 @@ void test('W5 W6 開發命令只在 --dev 建置：正式的 main.js 不含 URI�
   // 規則文字用 english.md 第一個標題當記號：漢字會跳脫，兩邊用同一種寫法比。
   const LESSON_MARK = escaped(/^## (.+)$/m.exec((await readFile(join(root, RULES_FROM_ROOT, LESSON_RULES[1]), 'utf8')).split('<!-- 以下送給 AI -->')[1])![1]);
   const marks = ['"essence-cards-dev"', 'cases.json', 'export-compare', '"dev-"', '"C14"', 'Essence W5',
-    '"review-script"', '"open-times"', '"w6-save"', 'Essence W6', 'setBackgroundThrottling', 'capturePage', '"cloud-read"', '"essence-cards-dev-lesson"', LESSON_MARK];
+    '"review-script"', '"open-times"', '"w6-save"', 'Essence W6', 'setBackgroundThrottling', 'capturePage', '"cloud-read"', '"essence-cards-dev-lesson"', '"essence-cards-dev-deepen"', LESSON_MARK];
   await run(process.execPath, ['tools/build.mjs', '--dev'], { cwd: dir });
   const dev = await readFile(join(dir, 'main.js'), 'utf8');
   for (const mark of marks) assert.ok(dev.includes(mark), '開發版缺 ' + mark);
@@ -173,14 +173,14 @@ void test('W5 正式建置不含 src/dev/ 與開發命令的任何程式（包�
   const production = await included(false);
   assert.deepEqual(production.filter(devOnly), []);
   // 用新規則製卡（tasks/english-cards-v2.md）只在開發版：正式版沒有入口。
-  assert.ok(!production.includes('src/obsidian/lesson.ts'));
+  assert.ok(!production.includes('src/obsidian/lesson.ts') && !production.includes('src/obsidian/deepen-notes.ts'));
   // I9：CodeMirror 由 Obsidian 提供，沒有另一份被打包進來；編輯器的鎖定在正式版裡。
   for (const dev of [false, true]) {
     const inputs = await included(dev);
     assert.deepEqual(inputs.filter(path => path.includes('node_modules/@codemirror/')), []);
     assert.ok(inputs.includes('src/obsidian/lock.ts') && inputs.includes('src/obsidian/save.ts'));
   }
-  assert.deepEqual((await included(true)).filter(devOnly).sort(), ['src/dev/cleanup.ts', 'src/dev/compare.ts', 'src/dev/files-contract.ts', 'src/dev/marks.ts', 'src/dev/move.ts', 'src/dev/wrap-files.ts', 'src/obsidian/dev-ai-probe.ts', 'src/obsidian/dev-ai.ts', 'src/obsidian/dev-backup.ts', 'src/obsidian/dev-cloud.ts', 'src/obsidian/dev-duplicates.ts', 'src/obsidian/dev-entry.ts', 'src/obsidian/dev-errors.ts', 'src/obsidian/dev-events.ts', 'src/obsidian/dev-exam-files.ts', 'src/obsidian/dev-exam.ts', 'src/obsidian/dev-format2.ts', 'src/obsidian/dev-ids.ts', 'src/obsidian/dev-intro-add.ts', 'src/obsidian/dev-intro.ts', 'src/obsidian/dev-lesson.ts', 'src/obsidian/dev-markdown.ts', 'src/obsidian/dev-markup.ts', 'src/obsidian/dev-practice.ts', 'src/obsidian/dev-quiz.ts', 'src/obsidian/dev-restore.ts', 'src/obsidian/dev-review.ts', 'src/obsidian/dev-self.ts', 'src/obsidian/dev-temp.ts', 'src/obsidian/dev-version.ts', 'src/obsidian/dev.ts']);
+  assert.deepEqual((await included(true)).filter(devOnly).sort(), ['src/dev/cleanup.ts', 'src/dev/compare.ts', 'src/dev/files-contract.ts', 'src/dev/marks.ts', 'src/dev/move.ts', 'src/dev/wrap-files.ts', 'src/obsidian/dev-ai-probe.ts', 'src/obsidian/dev-ai.ts', 'src/obsidian/dev-backup.ts', 'src/obsidian/dev-cloud.ts', 'src/obsidian/dev-deepen.ts', 'src/obsidian/dev-duplicates.ts', 'src/obsidian/dev-entry.ts', 'src/obsidian/dev-errors.ts', 'src/obsidian/dev-events.ts', 'src/obsidian/dev-exam-files.ts', 'src/obsidian/dev-exam.ts', 'src/obsidian/dev-format2.ts', 'src/obsidian/dev-ids.ts', 'src/obsidian/dev-intro-add.ts', 'src/obsidian/dev-intro.ts', 'src/obsidian/dev-lesson.ts', 'src/obsidian/dev-markdown.ts', 'src/obsidian/dev-markup.ts', 'src/obsidian/dev-practice.ts', 'src/obsidian/dev-quiz.ts', 'src/obsidian/dev-restore.ts', 'src/obsidian/dev-review.ts', 'src/obsidian/dev-self.ts', 'src/obsidian/dev-temp.ts', 'src/obsidian/dev-version.ts', 'src/obsidian/dev.ts']);
 });
 
 void test('W6 R14 真的建置：styles.css 第一段是 src/ui/tokens.css，畫面與 ID 標記的 CSS 都在裡面', async t => {

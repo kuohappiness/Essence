@@ -3,6 +3,7 @@ import { examDev } from './dev-exam.ts';
 import { practiceDev } from './dev-practice.ts';
 import { selfDev } from './dev-self.ts';
 import { format2Dev } from './dev-format2.ts';
+import { openDeepenNotes } from './dev-deepen.ts';
 import { openLesson, type LessonHost } from './dev-lesson.ts';
 import { aiCardsDev } from './dev-ai.ts';
 import { aiProbe } from './dev-ai-probe.ts';
@@ -109,6 +110,8 @@ const commands: Record<string, DevCommand> = {
   'format-2': { name: 'Essence 開發：新筆記格式（截圖）', run: host => format2Dev(hostFor(host), `${W6_ROOT}/結果/格式二 ${stampOf(new Date())}`), desktop: true, root: W6_ROOT },
   // 用新規則製一課英文卡（tasks/english-cards-v2.md PR 5）：換成正式的之前只有這裡打得開；會真的送出、真的計費。
   lesson: { name: 'Essence 開發：用新規則製英文卡', run: (_host, _ids, _params, load) => Promise.resolve(openLesson(load.lesson())), desktop: true, root: W6_ROOT },
+  // 加深新格式的一篇（tasks/deepen-format-2.md）：一樣只有這裡打得開，會真的送出、真的計費。
+  'deepen-notes': { name: 'Essence 開發：加深這一篇（新格式）', run: (_host, _ids, _params, load) => Promise.resolve(openDeepenNotes(load.lesson())), desktop: true, root: W6_ROOT },
   // 背單字、學字詞（tasks/self-study-words.md §2-3、§2-4）：背到一半離開、再進來、背完一批、答錯就離開、明天的份、目錄的按鈕。
   'self-words': { name: 'Essence 開發：背單字、學字詞（截圖）', run: host => selfDev(hostFor(host), `${W6_ROOT}/結果/背單字 ${stampOf(new Date())}`, host.device), desktop: true, root: W6_ROOT },
   // 小考標記（tasks/quiz-mark.md §6）：目錄設小考、入口那一列、日期過了、取消、段考同時生效、連結。

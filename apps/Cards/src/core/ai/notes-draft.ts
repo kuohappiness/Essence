@@ -29,7 +29,7 @@ const same = (a: string, b: string): boolean => { const value = compareValue(a);
 const withoutMeaning = (word: string): string => word.replace(/\s*[（(][^（）()]*[）)]\s*$/, '');
 
 /** 這一行指的是哪一筆；note 是要家長確認的事。先比整個名稱，比不到才看第一個詞是不是已有的 ID。 */
-function resolve(ref: Ref, self: string | null, drafted: readonly KnownPoint[], known: readonly KnownPoint[]): { found: KnownPoint | null; note: string | null } {
+export function resolve(ref: Ref, self: string | null, drafted: readonly KnownPoint[], known: readonly KnownPoint[]): { found: KnownPoint | null; note: string | null } {
   const byId = (id: string): KnownPoint | undefined => known.find(each => each.id === id);
   const written = ref.id || null;
   // `沿用` 是以前那一筆，不會是這次新寫的。

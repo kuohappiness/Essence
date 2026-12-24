@@ -54,7 +54,7 @@ class NotesPanel extends ItemView {
       for (const row of rows) {
         const button = line(el, row.line, `essence-cards-notes-row${row.issues ? ' is-hint' : ''}`);
         button.createEl('span', { text: row.name });
-        const more = rowText(row, later);
+        const more = rowText(row, later && !row.questions);
         if (more) button.createEl('small', { text: more });
       }
     }

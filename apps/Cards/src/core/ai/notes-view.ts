@@ -7,13 +7,13 @@ import type { NoteIssue } from './notes-check.ts';
 
 /** 一筆：questions 是會出幾題，parts 是分開記的那幾份（認字、拼字…），只有一份的是空的；scope 沒寫是必學；issues 是這一筆底下有幾個問題。 */
 export interface NoteRow { line: number; name: string; questions: number; parts: string[]; scope: '必學' | '標準' | '完整'; carried: boolean; issues: number }
-/** later：「以後再做」那一段，本來就沒有題目。 */
+/** later：「以後再做」那一段，沒有題目是正常的。 */
 interface NoteGroup { title: string | null; later: boolean; rows: NoteRow[] }
 export interface NotesView {
   /** 有東西不出題的在前面，其他照行號。 */
   issues: NoteIssue[];
   groups: NoteGroup[];
-  /** 不算「以後再做」的。 */
+  /** 「以後再做」底下還沒有題目的不算（加深之後就有題目）。 */
   total: { entries: number; questions: number };
 }
 
@@ -39,7 +39,7 @@ export function notesView(text: string, deck: Deck, known: ReadonlySet<string>):
     if (title !== undefined) open(title);
     for (; rows[next]?.line === i; next++) groups.at(-1)!.rows.push(rows[next]);
   }
-  const shown = groups.filter(group => group.rows.length > 0), counted = shown.filter(({ later }) => !later).flatMap(group => group.rows);
+  const shown = groups.filter(group => group.rows.length > 0), counted = shown.flatMap(({ later, rows: all }) => later ? all.filter(({ questions }) => questions > 0) : all);
   return {
     issues: [...issues.filter(({ wrong }) => wrong), ...issues.filter(({ wrong }) => !wrong)], groups: shown,
     total: { entries: counted.length, questions: counted.reduce((sum, row) => sum + row.questions, 0) },
