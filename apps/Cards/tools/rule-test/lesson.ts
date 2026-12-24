@@ -56,10 +56,12 @@ export async function runLesson({ folder, version, form, pdf, adapter = claudeAd
       record: (stdout, stderr) => { raw = stdout; writeFileSync(join(run, LOGS, `${step}-${String(now())}.jsonl`), stdout + (stderr ? `\n--- stderr ---\n${stderr}` : ''), 'utf8'); },
     });
     if (result.kind !== 'ok') throw Error(`${step} 沒有跑完（${result.kind}）：${result.message}；再跑同一個指令從這一步接`);
+    // 接著原來的對話時，CLI 報的費用是整段對話的累計，扣掉前一步的。
+    const before = resume === null ? 0 : uses.filter(use => use.step === resume).at(-1)?.costUsd ?? 0;
     const usage = result.usage ?? {}, week = parseStream(raw).rateLimit;
     const use: StepUse = {
       step, model, ms: result.ms, input: num(usage.input_tokens) + num(usage.cache_creation_input_tokens) + num(usage.cache_read_input_tokens), output: num(usage.output_tokens),
-      costUsd: result.costUsd ?? null, week: week?.type === 'seven_day' ? week.utilization ?? null : null,
+      costUsd: result.costUsd === undefined || result.costUsd === null ? null : result.costUsd - before, week: week?.type === 'seven_day' ? week.utilization ?? null : null,
     };
     uses.push(use);
     writeFileSync(usesFile, JSON.stringify(uses, null, 2) + '\n', 'utf8');

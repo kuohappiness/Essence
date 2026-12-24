@@ -20,7 +20,7 @@ function setup(t: TestContext, replies: string[]) {
     const reply = replies.shift();
     return Promise.resolve(reply === undefined
       ? { kind: 'quota', message: '額度用完' }
-      : { kind: 'ok', reply, session: `s${String(sent.length)}`, warnings: [], ms: 1000, models: [request.model], costUsd: 0.1, usage: { input_tokens: 10, cache_read_input_tokens: 5, output_tokens: 7 } });
+      : { kind: 'ok', reply, session: `s${String(sent.length)}`, warnings: [], ms: 1000, models: [request.model], costUsd: request.resume === null ? 0.1 : 0.4, usage: { input_tokens: 10, cache_read_input_tokens: 5, output_tokens: 7 } });
   };
   const run = (version: 'new' | 'old', unit = 'U9 Time'): Promise<string[]> => runLesson({ folder, version, form: { ...SAMPLE_FORM, unit, pick: true }, pdf, adapter, log() {}, now: () => NOW });
   return { folder, sent, replies, run, read: (path: string): string => readFileSync(join(folder, path), 'utf8') };
@@ -40,8 +40,10 @@ void test('新版：停在哪一步就從哪一步接、不重送；退回的接
   assert.ok(again.length > 0 && again.every(({ pdf, text }) => pdf === null && text.startsWith('有幾個地方要再看一次教材')));
   assert.equal(made.sent.filter(({ text }) => text.includes('把附件的教材抄成兩份清單')).length, 1);
   for (const path of decks) assert.match(made.read(join('new', 'vault', path)), /^狀態: 啟用$[\s\S]*^格式: 2$/m);
-  const result = JSON.parse(made.read('new/U9/結果.json')) as { 用量: { input: number; output: number }[]; 卡組: { 進度: number; 題目: number }[] };
+  const result = JSON.parse(made.read('new/U9/結果.json')) as { 用量: { step: string; input: number; output: number; costUsd: number }[]; 卡組: { 進度: number; 題目: number }[] };
   assert.deepEqual([result.用量[0].input, result.用量[0].output], [15, 7]);
+  // 接著原來對話的那一步，CLI 報的是累計：只記這一步的。
+  for (const { step, costUsd } of result.用量) assert.equal(costUsd.toFixed(2), /^(why|words)-again$/.test(step) ? '0.30' : '0.10');
   assert.ok(result.卡組.every(each => each.進度 > 0 && each.題目 >= each.進度));
   await assert.rejects(made.run('new'), /已經做好了/);
   made.replies.splice(0, made.replies.length, REPLIES.copy);
