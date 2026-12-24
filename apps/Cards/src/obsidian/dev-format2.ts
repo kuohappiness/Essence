@@ -104,6 +104,14 @@ export async function format2Dev(host: EntryDevHost, folder: string): Promise<un
       await sleep(500);
       check('摺疊全部之後看得到的行', lines());
       await capture('摺疊全部');
+      // `##` 也一起摺起來：把每個標題攤開，看底下的每一筆是不是還收成一行。
+      for (const [at, line] of view.editor.getValue().split('\n').entries()) if (line.startsWith('## ')) {
+        view.editor.setCursor({ line: at, ch: 0 });
+        commands.executeCommandById('editor:toggle-fold');
+        await sleep(300);
+      }
+      check('攤開標題之後看得到的行', lines());
+      await capture('摺疊全部 攤開標題');
       commands.executeCommandById('editor:unfold-all');
     }
     leaf.detach();
@@ -117,7 +125,7 @@ export async function format2Dev(host: EntryDevHost, folder: string): Promise<un
     const shown = text(inReview('.ec-card')[0]), input = inReview('input.ec-input')[0] as HTMLInputElement | undefined;
     seen.push(shown);
     if (inReview('.ec-pick').length) {
-      if (inReview('.ec-pick.is-order').length) {
+      if (inReview('.ec-pick.is-order, .ec-pick.is-sentence').length) {
         for (const word of ORDERS.find(words => words.every(each => key(each))) ?? []) { key(word)?.click(); await sleep(450); }
       } else for (const at of inReview('.ec-pick-row').keys()) {
         const row = inReview('.ec-pick-row')[at];
@@ -132,7 +140,10 @@ export async function format2Dev(host: EntryDevHost, folder: string): Promise<un
       await until(() => enabled('.ec-confirm') !== undefined);
       enabled('.ec-confirm')?.click();
     } else enabled('.ec-show')?.click();
-    await until(() => (enabled('.ec-rate[data-k="good"]') ?? (inReview('.ec-pick').length ? enabled('.ec-show') : undefined)) !== undefined);
+    if (!await until(() => (enabled('.ec-rate[data-k="good"]') ?? (inReview('.ec-pick').length ? enabled('.ec-show') : undefined)) !== undefined)) {
+      await capture('答不下去');
+      throw Error('這張答了沒有反應：' + shown);
+    }
     await sleep(350);
     const back = text(inReview('.ec-card')[0]);
     seen.push(back);
@@ -178,7 +189,8 @@ export async function format2Dev(host: EntryDevHost, folder: string): Promise<un
 
     // ── 以前分開記的先停，改回來恢復 ──
     await change(WORDS, '比較：at;;on;;in', '選項：at;;on;;in');
-    check('比較改成選項：整筆先停', await until(() => state.deckStatus(WORDS).issues.some(issue => issue.kind === 'split')) && !state.canAnswer(time) && !state.canAnswer(time + ':at'));
+    // 三份的鍵照舊寫得進去：改之前就開著的卡，答案記在它自己那一份（§12-3）。
+    check('比較改成選項：整筆先停', await until(() => state.deckStatus(WORDS).issues.some(issue => issue.kind === 'split')) && !state.canAnswer(time) && !state.deckTargets(WORDS).some(lt => lt.startsWith(time)));
     await change(WORDS, '選項：at;;on;;in', '比較：at;;on;;in');
     check('改回來：照原來的三份接上', await until(() => !state.deckStatus(WORDS).issues.length) && [':at', ':on', ':in'].every(part => state.canAnswer(time + part)));
     return { checks, shots, failed: Object.entries(checks).filter(([, value]) => value === false).map(([name]) => name) };
