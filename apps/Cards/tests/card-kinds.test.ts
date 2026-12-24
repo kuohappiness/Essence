@@ -4,6 +4,7 @@ import { parseDeck } from '../src/core/deck/index.ts';
 import type { Target } from '../src/core/deck/index.ts';
 import { cardOf, questionType } from '../src/core/study/index.ts';
 import type { QuestionType } from '../src/core/study/index.ts';
+import { learned } from './helpers/learned.ts';
 import { setup, view } from './helpers/pick-session.ts';
 
 // 卡型分類表（題型模組討論稿 §5 第 0 段，apps/Cards/docs/Claude Codex Discussion/2026-11-25-question-type-modules.md）：
@@ -174,7 +175,7 @@ const KIND_SAMPLES: readonly { kind: string; type: string; subject: string; text
 
 for (const { kind, type, subject, text } of KIND_SAMPLES) {
   void test(`卡型範例：${kind} 從筆記到今天的份，出來是 ${type}`, async t => {
-    const h = await setup(t, { [`Essence Cards/${subject}/範例.md`]: `---\n科目: ${subject}\n---\n${text}` });
+    const h = await setup(t, learned({ [`Essence Cards/${subject}/範例.md`]: `---\n科目: ${subject}\n---\n${text}` }));
     const s = await h.open({ subject });
     const card = view(s).card;
     assert.equal(kindOf(card.target), kind);
@@ -187,7 +188,7 @@ for (const { kind, type, subject, text } of KIND_SAMPLES) {
 const TYPE_OF: Record<NonNullable<Target['kind']>['id'], QuestionType | null> = { group: 'pick', polyphone: 'pick', order: 'order', typing: null, couplet: null, single: 'pick' };
 void test('題型對得上：卡型範例的每一張卡，questionType 和卡型一致', async t => {
   for (const { kind, subject, text } of KIND_SAMPLES) {
-    const h = await setup(t, { [`Essence Cards/${subject}/範例.md`]: `---\n科目: ${subject}\n---\n${text}` });
+    const h = await setup(t, learned({ [`Essence Cards/${subject}/範例.md`]: `---\n科目: ${subject}\n---\n${text}` }));
     const card = view(await h.open({ subject })).card;
     const own = card.target.kind;
     assert.equal(questionType(card), (own && TYPE_OF[own.id]) ?? (card.typed ? 'typed' : 'flip'), kind);

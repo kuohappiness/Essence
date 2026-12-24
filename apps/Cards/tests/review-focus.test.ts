@@ -9,6 +9,7 @@ import type { Session } from '../src/review/index.ts';
 import { createState } from '../src/state/index.ts';
 import type { ReviewProps } from '../src/ui/Review.tsx';
 import { installDom, loadUi } from './helpers/dom.ts';
+import { learned } from './helpers/learned.ts';
 import { createMemoryFiles } from './helpers/memory-files.ts';
 
 // 換題型時焦點不能掉（題型接點第一步的 Codex 查核 F1）：用方向鍵在翻面卡與打字卡之間換，已聚焦的評分按鈕要留在原處，
@@ -71,7 +72,7 @@ void test('預覽：用方向鍵在展開的翻面卡與打字卡之間換，聚
 });
 
 void test('回看：用方向鍵在做過的翻面卡與打字卡之間換，聚焦的評分按鈕留在原處', async t => {
-  const memory = createMemoryFiles({ [PATH]: text });
+  const memory = createMemoryFiles(learned({ [PATH]: text }));
   const clock = { now: Date.parse('2026-10-24T19:00:00.000+08:00') };
   const state = createState({ files: memory.files, device: 'PC-test', delay: 1, fillIds: false, now: () => clock.now, offset: () => 480 });
   t.after(() => state.close());

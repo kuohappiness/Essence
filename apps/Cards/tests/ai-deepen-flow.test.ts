@@ -359,3 +359,19 @@ void test('L2 R9 寫入中按取消：取消不了、工作照常寫完；列是
   assert.equal(done.kind, 'done');
   assert.match(memory.texts.get(DECK)!, /加深的學習目標/);
 });
+
+void test('退場的英翻中看接手的中翻英：拼字記穩了，就不讓不再出的英翻中擋住加深（D-273）', async t => {
+  const path = 'Essence Cards/學業/國二上/英文/L5 單字.md';
+  const word = (name: string, id: string): string => `- ${name} 英翻中 ^${id}e234\n    - ${name} :: 意思\n- ${name} 中翻英 ^${id}z234\n    - 意思 ＿＿ :: ${name}\n`;
+  const line = (date: string, lt: string): string => encodeEntry(date + 'T10:00:00.000+08:00', { lt, r: 'good', v: 'x' });
+  const memory = createMemoryFiles({
+    [path]: '---\n年級學期: 國二上\n科目: 英文\n單元: L5\n---\n' + word('go', 'ab') + word('eat', 'cd'),
+    // go 拼得很穩；eat 只認得，還沒拼對過。
+    'Essence Cards/紀錄/2026-10 PC-old.jsonl': [line('2026-10-01', 'abe234'), line('2026-10-01', 'cde234'), line('2026-10-02', 'abz234'), line('2026-10-12', 'abz234'), line('2026-10-30', 'abz234')].join('\n') + '\n',
+  });
+  const { deepen } = await load(t, memory, machine());
+  const ready = deepen.ready(path);
+  assert.ok(ready.ok);
+  assert.deepEqual(Object.fromEntries(ready.mastery), { abe234: 'stable', abz234: 'stable', cde234: 'unstable', cdz234: 'unstable' });
+  assert.deepEqual(ready.counts, { stable: 2, weak: 0, unstable: 2 });
+});

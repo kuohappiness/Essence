@@ -462,3 +462,88 @@ void test('§5 寫不進去：照受阻的提示，畫面不變', async t => {
   assert.equal(s.texts.get(WORDS), L3[WORDS]);
   assert.deepEqual(rows(s), ['L3 其他全部卡 1暫停', 'L3 單字全部卡 3暫停']);
 });
+
+// ── 還沒背的字（D-273、tasks/self-study-words.md §2-4、§2-5）──
+
+/** 一篇英文單字：每個字一對，ID 是 `<前綴><第幾個>e`、`z`。 */
+const vocabulary = (unit: string, prefix: string, count: number, term = '國二上'): string => head(term, '英文', unit) + Array.from({ length: count }, (_, i) => {
+  const word = `${prefix}${'abcdefghijklmnop'[i]}`;
+  return `- ${word} 英翻中 ^${prefix}${String(i)}e\n    - ${word} :: 意思\n- ${word} 中翻英 ^${prefix}${String(i)}z\n    - 意思 ＿＿ :: ${word}\n`;
+}).join('');
+const phrases = (unit: string, prefix: string, count: number): string => head('小五上', '國語', unit) + Array.from({ length: count }, (_, i) => `- ${'銳利果園樹木花草'[i]} 字義 ^${prefix}${String(i)}\n    - 題目 :: 答\n`).join('');
+const old = (lt: string, r: 'good' | 'miss', date = '2026-10-20T19:00:00.000'): string => encodeEntry(date + '+08:00', { lt, r, v: 'x' }) + '\n';
+const shut = (s: Screen): Promise<void> => act(async () => { s.handle.close(); await Promise.resolve(); });
+const wordRows = (s: Screen): (string | null)[] => s.all('.ec-sw-text').map(each => each.textContent);
+
+void test('D-273 首頁：今天沒有要複習的科目，還有字沒背照樣列；排在還沒做完的後面、做完的前面；按背單字開始那一課', async t => {
+  const s = await open(t, {
+    'Essence Cards/自然 2-1.md': head('國二上', '自然', '2-1') + targets('a'),
+    'Essence Cards/英文 L1.md': vocabulary('L1', 'go', 2),
+    'Essence Cards/社會 1-1.md': head('國二上', '社會', '1-1') + targets('b'),
+    'Essence Cards/L10 字詞.md': phrases('L10', 'w', 3), 'Essence Cards/L10 成語.md': phrases('L10', 'i', 2),
+  });
+  assert.match(s.text(), /今日複習0\/2/, '沒背的字不算進今天的份');
+  s.state.answer({ lt: 'a', r: 'good', v: 'x' });
+  s.handle.refresh();
+  await s.settle();
+  assert.deepEqual(s.all('.ec-sb .ec-en-name').map(each => each.textContent), ['國中社會', '國小國語', '國中英文', '國中自然']);
+  assert.deepEqual(wordRows(s), ['L10 字詞：還有 5 個沒學', 'L1 單字：還有 2 個沒背'], '字詞和成語合起來一列；數的是字，不是兩個方向');
+  assert.deepEqual(s.all('.ec-sb-idle').map(each => each.textContent), ['今天沒有要複習的', '今天沒有要複習的']);
+  assert.equal(s.all('.ec-sb')[1].querySelector('button'), null, '沒有開始的按鈕');
+  await s.click(s.button('背單字：L1 單字'));
+  assert.deepEqual(s.starts.map(each => 'self' in each ? [each.self, typeof each.since] : each), [['["國二上","英文","l1"]', 'number']]);
+});
+
+void test('D-273 首頁：今天做完的科目，那一列還在；全部會過就消失，什麼都沒有才寫今天沒有要複習的卡', async t => {
+  const DECK = 'Essence Cards/英文 L1.md';
+  const s = await open(t, { [DECK]: vocabulary('L1', 'go', 2), [PHONE]: old('go0z', 'good', '2026-10-08T19:00:00.000') });
+  assert.deepEqual([s.all('.ec-sb .ec-en-n').map(each => each.textContent), wordRows(s)], [['0/1'], ['L1 單字：還有 1 個沒背']]);
+  s.state.answer({ lt: 'go0z', r: 'good', v: 'x' });
+  s.handle.refresh();
+  await s.settle();
+  assert.equal(s.button('完成').disabled, true);
+  assert.deepEqual(wordRows(s), ['L1 單字：還有 1 個沒背']);
+  for (const lt of ['go1e', 'go1z']) { s.clock.now += 1000; s.state.answer({ lt, r: 'good', v: 'x' }); }
+  s.handle.refresh();
+  await s.settle();
+  assert.deepEqual([wordRows(s), s.all('.ec-sb').length], [[], 1]);
+  await shut(s);
+  const none = await open(t, { [DECK]: vocabulary('L1', 'go', 1), [PHONE]: old('go0z', 'good', '2026-10-24T09:00:00.000') });
+  assert.match(none.text(), /今天沒有要複習的卡/);
+});
+
+void test('D-273 首頁：一科只露出一課，都沒背過照目錄的順序，考試範圍內的先，背過的最先；其他收起來，點了展開', async t => {
+  const decks = { 'Essence Cards/L1.md': vocabulary('L1', 'aa', 2), 'Essence Cards/L2.md': vocabulary('L2', 'bb', 3), 'Essence Cards/L3.md': vocabulary('L3', 'cc', 4) };
+  const s = await open(t, decks);
+  assert.deepEqual([wordRows(s), s.all('.ec-sw-more').map(each => each.textContent)], [['L1 單字：還有 2 個沒背'], ['其他 2 課還有 7 個']]);
+  await s.click(s.button('其他 2 課還有 7 個'));
+  assert.deepEqual(wordRows(s), ['L1 單字：還有 2 個沒背', 'L2 單字：還有 3 個沒背', 'L3 單字：還有 4 個沒背']);
+  await s.click(s.button('背單字：L3 單字'));
+  assert.equal(s.starts.length, 1);
+  const exam = { 'Essence Cards/考試範圍/段考.md': '---\n識別碼: s1\n考試開始: 2026-11-02\n考試結束: 2026-11-03\n---\n- [x] 國二上 英文 L2\n' };
+  await shut(s);
+  const scoped = await open(t, { ...decks, ...exam });
+  assert.deepEqual(wordRows(scoped), ['L2 單字：還有 3 個沒背']);
+  await shut(scoped);
+  assert.deepEqual(wordRows(await open(t, { ...decks, ...exam, [PHONE]: old('cc0e', 'miss') + old('bb0e', 'miss', '2026-10-19T19:00:00.000') })), ['L3 單字：還有 4 個沒背']);
+});
+
+void test('D-273 首頁：同一科兩個學期有同一個編號，名稱前面加學期；沒有寫單元的用篇名', async t => {
+  const s = await open(t, { 'Essence Cards/a.md': vocabulary('L1', 'aa', 1, '國一下'), 'Essence Cards/b.md': vocabulary('L1', 'bb', 1), 'Essence Cards/不規則動詞.md': '---\n科目: 英文\n---\n' + vocabulary('L1', 'cc', 1).split('---\n')[2] });
+  await s.click(s.button('其他 2 課還有 2 個'));
+  assert.deepEqual(wordRows(s), ['國一下 L1 單字：還有 1 個沒背', '國二上 L1 單字：還有 1 個沒背', '不規則動詞：還有 1 個沒背']);
+});
+
+void test('D-273 目錄：展開一課多一個背單字，數字和首頁一樣；沒有剩的課不出現', async t => {
+  const s = await open(t, { 'Essence Cards/L1.md': vocabulary('L1', 'aa', 2), 'Essence Cards/L2.md': vocabulary('L2', 'bb', 1), [PHONE]: old('bb0z', 'good'), 'Essence Cards/L10 字詞.md': phrases('L10', 'w', 3) }, { screen: 'catalog', storage: {} });
+  const buttons = async (name: string): Promise<(string | null)[]> => {
+    const row = s.all('.ec-tr-u').find(each => each.querySelector('.ec-tr-name')?.textContent === name);
+    assert.ok(row, name);
+    await s.click(row.querySelector('.ec-tr-name')!);
+    return Array.from(row.querySelectorAll('.ec-tr-ub .ec-u-btn')).map(each => each.textContent);
+  };
+  assert.deepEqual((await buttons('L1')).slice(0, 3), ['當日卡 0', '全部卡 4', '背單字 2']);
+  assert.deepEqual((await buttons('L2')).filter(each => each?.startsWith('背單字')), []);
+  await s.click(s.button('背單字 2'));
+  assert.deepEqual(s.starts.map(each => 'self' in each ? each.self : each), ['["國二上","英文","l1"]']);
+});

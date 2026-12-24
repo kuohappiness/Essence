@@ -5,6 +5,7 @@ import { encodeEntry, planToday } from '../src/core/study/index.ts';
 import { createState } from '../src/state/index.ts';
 import type { IdIssue, State, StateOptions } from '../src/state/index.ts';
 import { createMemoryFiles, type MemoryFiles } from './helpers/memory-files.ts';
+import { studyBatch } from './helpers/learned.ts';
 import { createMemoryEditor, fillText, resolveText } from './helpers/editor.ts';
 
 // W5 §8-5、§8-7 I3～I6：補 ID、弄丟的偵測與家長的選擇。「外部改檔」是記憶體 Files 的 write／remove／rename（技術債 A9），
@@ -533,9 +534,10 @@ void test('S8 對照：紀錄一開始就讀得到時不產生問題；讀不到
 const TYPED_REASON = '中翻英的答案只能是單行英文單字或片語，好幾個答案用 | 分開；不能有換行、連結、程式碼或公式';
 const NO_ANSWER = '這一題 :: 的底下沒有答案';
 
-void test('D1 中翻英的答案寫了中文：deckStatus 列出它；存檔照樣配 ID，但新增的數不算它、今天的份沒有它；改好之後就不列', async t => {
+void test('D1 中翻英的答案寫了中文：deckStatus 列出它；存檔照樣配 ID，但新增的數不算它、可以練的沒有它；改好之後就不列', async t => {
   const typed = '- borrow 中翻英\n    - 借入 :: 借入\n- lend 中翻英\n    - 借出 :: lend\n';
-  const h = await setup(t, { [P]: typed });
+  const clock = { now: Date.parse('2026-10-24T19:00:00.000+08:00') };
+  const h = await setup(t, { [P]: typed }, { now: () => clock.now });
   const wrong = [{ line: 0, at: 1, name: 'borrow 中翻英', code: 'typed-answer-invalid', reason: TYPED_REASON }];
   assert.deepEqual(h.state.deckStatus(P), { missing: 2, issues: [], malformed: wrong });
   const editor = createMemoryEditor(h, P, typed);
@@ -543,9 +545,15 @@ void test('D1 中翻英的答案寫了中文：deckStatus 列出它；存檔照�
   const filled = '- borrow 中翻英 ^aaaaaa\n    - 借入 :: 借入\n- lend 中翻英 ^aaaaab\n    - 借出 :: lend\n';
   assert.equal(editor.value, filled);
   assert.deepEqual(h.state.deckStatus(P), { missing: 0, issues: [], malformed: wrong });
-  assert.deepEqual(share(h.state), ['aaaaab']);
+  assert.deepEqual(h.state.deckTargets(P), ['aaaaab'], '寫錯的不能練');
+  assert.equal(h.state.selfRows()[0].left, 1);
   await h.edit(P, filled.replace('借入 :: 借入', '借入 :: borrow'));
   assert.deepEqual(h.state.deckStatus(P), { missing: 0, issues: [], malformed: [] });
+  assert.deepEqual(h.state.deckTargets(P), ['aaaaaa', 'aaaaab']);
+  // 改好的從背單字進去，會過了才排進每天的複習（D-273）。
+  assert.deepEqual(share(h.state), []);
+  assert.deepEqual(studyBatch(h.state, clock), ['aaaaaa', 'aaaaab']);
+  clock.now += 60 * 86_400_000;
   assert.deepEqual(share(h.state).sort(), ['aaaaaa', 'aaaaab']);
 });
 

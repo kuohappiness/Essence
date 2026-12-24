@@ -3,7 +3,7 @@ import { scopeAfter, scopeCountdown, scopeDates, scopeHasSubject, scopeLabels, s
 import { folderLabel, mergeable, subjectLabels } from '../core/deck/index.ts';
 import type { FolderIssue } from '../core/deck/index.ts';
 import type { Pick } from '../core/study/index.ts';
-import type { Catalog, State } from '../state/index.ts';
+import type { Catalog, SelfRow, State } from '../state/index.ts';
 
 // 入口畫面的資料（D-095、D-133、任務說明 §2、§8）：純程式，順序已在 progress() 排好，畫面不重排。
 
@@ -14,14 +14,20 @@ interface EntryRow {
   /** 這一科還要花的分鐘數；做完是 0。 */
   minutes: number;
   finished: boolean;
+  /** 今天沒有要複習的，只是還有字沒背才列出來（D-273）：total 是 0，沒有開始的按鈕。 */
+  idle: boolean;
   pick: Pick;
   /** 科目名稱底下的倒數（D-095）：幾天或今天；這份範圍沒寫到這一科、日期未定或有問題是 null。 */
   countdown: number | 'today' | null;
+  /** 還有字沒背的課（tasks/self-study-words.md §2-4）：露出來的一課與收起來的；沒有是 null。 */
+  words: { shown: SelfRowView; others: SelfRowView[]; more: string } | null;
 }
+/** 一課還有幾個字沒背：「U5 單字：還有 36 個沒背」，word 是「背」或「學」；action 是按鈕的字。 */
+export interface SelfRowView { key: string; name: string; left: number; word: string; action: string }
 export type EntryView =
   /** 還在讀，或 state 還沒建好。 */
   | { kind: 'loading' }
-  /** rows 空的就是今天沒有卡。more：全部做完而且還有可以再複習的。 */
+  /** rows 空的就是今天沒有卡、也沒有字要背。more：全部做完而且還有可以再複習的。 */
   | { kind: 'ready'; done: number; total: number; finished: boolean; rows: EntryRow[]; more: boolean };
 
 export function entryView(state: State | null): EntryView {
@@ -31,12 +37,31 @@ export function entryView(state: State | null): EntryView {
   // 還沒 ready 時 progress() 丟錯是預期的（State 的註解），不是故障。
   try { progress = state.progress(); more = state.today().more.length > 0; } catch { return { kind: 'loading' }; }
   const name = subjectLabels(state.decks());
-  const rows = progress.subjects.map(row => {
+  const words = state.selfRows();
+  const common = (subject: string | null) =>
+    ({ name: name(subject), pick: { subject }, countdown: countdownOf(state, subject), words: wordsOf(words.filter(row => row.subject === subject)) });
+  const planned = progress.subjects.map((row): EntryRow => {
     const finished = row.done >= row.total;
-    return { name: name(row.subject), done: row.done, total: row.total, minutes: finished ? 0 : Math.max(1, Math.ceil(row.remainingSeconds / 60)), finished, pick: { subject: row.subject }, countdown: countdownOf(state, row.subject) };
+    return { ...common(row.subject), done: row.done, total: row.total, minutes: finished ? 0 : Math.max(1, Math.ceil(row.remainingSeconds / 60)), finished, idle: false };
   });
+  // 今天沒有要複習的科目，還有字沒背就列出來：排在還沒做完的後面、做完的前面，彼此照目錄的順序。
+  const idle = [...new Set(words.map(row => row.subject))].filter(subject => !progress.subjects.some(row => row.subject === subject))
+    .map((subject): EntryRow => ({ ...common(subject), done: 0, total: 0, minutes: 0, finished: false, idle: true }));
+  const rows = [...planned.filter(row => !row.finished), ...idle, ...planned.filter(row => row.finished)];
   const finished = progress.total > 0 && progress.done >= progress.total;
   return { kind: 'ready', done: progress.done, total: progress.total, finished, rows, more: finished && more };
+}
+
+const selfView = ({ key, name, left, english }: SelfRow): SelfRowView => ({ key, name, left, word: english ? '背' : '學', action: english ? '背單字' : '學字詞' });
+/** 每一課還有字沒背的，照單元的鍵：目錄的按鈕。還沒 ready 是空的。 */
+export const selfRows = (state: State | null): ReadonlyMap<string, SelfRowView> => new Map(state?.selfRows().map(row => [row.key, selfView(row)]));
+/** 一科只露出一課：最近背過的；都沒背過時考試範圍內的先，再照目錄的順序。其他收起來。 */
+function wordsOf(rows: readonly SelfRow[]): EntryRow['words'] {
+  if (!rows.length) return null;
+  const latest = rows.reduce((best, row) => (row.recent ?? -Infinity) > (best.recent ?? -Infinity) ? row : best);
+  const first = latest.recent !== null ? latest : rows.find(row => row.inExam) ?? rows[0];
+  const others = rows.filter(row => row !== first);
+  return { shown: selfView(first), others: others.map(selfView), more: `其他 ${String(others.length)} 課還有 ${String(others.reduce((sum, row) => sum + row.left, 0))} 個` };
 }
 
 function countdownOf(state: State, subject: string | null): number | 'today' | null {

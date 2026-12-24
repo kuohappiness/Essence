@@ -113,7 +113,7 @@ function deepenFlat(group: Group): Flat | null {
   if (group.deepenRules) return { label: `檔案（commit ${group.deepenRules.commit.slice(0, 8)}）`, files: group.deepenRules.files, task: null };
   const source = group.steps.find(step => step.deck)?.rules;
   if (source?.kind !== 'plugin') return null;
-  // 加深另寫規則的科目（英文加深照舊用 v0.18，社會照舊，D-259）送加深那一組，和 deepenRulesFor 相同。
+  // 加深另寫規則的科目（英文加深照舊用 v0.19，社會照舊，D-259）送加深那一組，和 deepenRulesFor 相同。
   const subject = subjectOf(source.subject);
   return { ...flat(source), files: (subject.deepen ?? subject.files).map(file => file.path), task: null };
 }

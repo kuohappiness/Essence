@@ -19,6 +19,22 @@ export function readGroup(name: string): PickGroup | null {
   return null;
 }
 
+/** 名稱結尾是比較的（國語）：點選填空的，和勾「不要」點選填空時一個字一個翻面目標的（辨字、辨詞）。 */
+const COMPARES = new Set(['相似字', '相似詞', '辨字', '辨詞']);
+/**
+ * 翻面作答的比較，整組的字（tasks/self-study-words.md §2-1），正規化後的寫法：名稱的括號，沒有就把每一題寫在最後的括號
+ * （`盜匪躲在山＿＿裡。（寨、塞、寒、賽）`，後面只能剩標點）合起來，因為每一題都會出（L2 第三輪）。題目中間的括號是補充說明，
+ * 不算（L2 第二輪）。清單裡要有這個字；讀不出整組時只有自己；結尾不是比較的是 null。
+ */
+export function comparedWith({ name, prompts }: Pick<Target, 'name' | 'prompts'>, word: string): string[] | null {
+  if (!COMPARES.has(endingOf(name.trim()) ?? '')) return null;
+  const listed = (inners: readonly string[]): string[][] =>
+    inners.filter(inner => LIST_SHAPE.test(inner)).map(inner => membersOf(inner).map(member => compareKey(member))).filter(keys => keys.includes(word));
+  const named = listed(splitName(name)?.brackets ?? []);
+  const asked = listed(prompts.map(prompt => /[（(]([^（）()]*)[）)][\s\p{P}*=]*$/u.exec(prompt.kind === 'qa' ? prompt.question : prompt.text)?.[1] ?? ''));
+  return [...new Set(named.length ? named[0] : [word, ...asked.flat()])].sort();
+}
+
 /** 名稱讀得出組時，比較句的答案該寫的字或詞（AI 製卡的錯誤訊息用）；讀不出是 null。 */
 export const pickWord = (name: string): string | null => readGroup(name)?.word ?? null;
 

@@ -83,10 +83,10 @@ void test('中翻英照舊：讀不成打字是錯誤，訊息照舊', () => {
 });
 
 void test('英翻中記下配對用的寫法：字和意思各自正規化，括號前的空白、全半形不算', () => {
-  assert.deepEqual(one('go 英翻中', 'go :: 去').targets[0].pairWord, { exact: 'go', base: 'go' });
-  assert.deepEqual(one('light（輕的） 英翻中', 'light :: 輕的').targets[0].pairWord, { exact: 'light(輕的)', base: 'light' });
-  assert.deepEqual(one('Light(輕的)　英翻中', 'light :: 輕的').targets[0].pairWord, { exact: 'light(輕的)', base: 'light' });
-  assert.equal(one('go 中翻英', 'Q :: go').targets[0].pairWord, undefined);
+  assert.deepEqual(one('go 英翻中', 'go :: 去').targets[0].word, { exact: 'go', base: 'go' });
+  assert.deepEqual(one('light（輕的） 英翻中', 'light :: 輕的').targets[0].word, { exact: 'light(輕的)', base: 'light' });
+  assert.deepEqual(one('Light(輕的)　英翻中', 'light :: 輕的').targets[0].word, { exact: 'light(輕的)', base: 'light' });
+  assert.deepEqual(one('go 中翻英', 'Q :: go').targets[0].word, { exact: 'go', base: 'go' });
 });
 
 void test('中翻英的原形：方向前的空白半形全形都算', () => {
@@ -107,12 +107,20 @@ void test('第 2 步的提示：變化是原形；文法是文法點，題目開
   assert.equal(typedHint(target('寨 字形', 'Q :: A'), 'Q'), null);
 });
 
-void test('別科、沒寫科目的英翻中不記配對用的寫法（L2 其餘核對：解析結果和以前相同）', () => {
-  assert.equal(parseDeck('- go 英翻中\n    - go :: 去\n').targets[0].pairWord, undefined);
-  assert.equal(parseDeck('---\n科目: 國文\n---\n- go 英翻中\n    - go :: 去\n').targets[0].pairWord, undefined);
+void test('有方向的目標都記是哪一個字，不看科目（tasks/self-study-words.md §2-1）；別科的其他目標沒有', () => {
+  assert.deepEqual(parseDeck('- go 英翻中\n    - go :: 去\n').targets[0].word, { exact: 'go', base: 'go' });
+  assert.deepEqual(parseDeck('---\n科目: 國文\n---\n- go 英翻中\n    - go :: 去\n').targets[0].word, { exact: 'go', base: 'go' });
+  assert.equal(parseDeck('---\n科目: 國文\n---\n- 銳 字形\n    - 題 :: 銳\n').targets[0].word, undefined);
+  assert.equal(one('go 過去式', 'I ＿＿.（去） :: went').targets[0].word, undefined);
+});
+
+void test('國語的目標記是哪一個字：第一個括號或空白前面的字，粗體、全半形不算', () => {
+  const word = (name: string): string | undefined => parseDeck('---\n科目: 國語\n---\n- ' + name + '\n    - 題 :: 答\n').targets[0].word?.exact;
+  assert.deepEqual(['銳 字形', '銳（銳利） 字義', '長（ㄔㄤˊ、ㄓㄤˇ） 讀音', '石破天驚 成語', '銳（銳、悅、稅） 相似字', '**銳** 字形', '銳　字形', '酵(發酵)字義', '敏銳', '（銳）字形'].map(word),
+    ['銳', '銳', '長', '石破天驚', '銳', '銳', '銳', '酵', '敏銳', '(銳)字形']);
 });
 
 void test('英翻中名稱的粗體先拿掉再拆字義（L2 R7）', () => {
-  assert.deepEqual(one('**light（輕的）** 英翻中', 'light :: 輕的').targets[0].pairWord, { exact: 'light(輕的)', base: 'light' });
-  assert.deepEqual(one('**Light　(輕的)** 英翻中', 'light :: 輕的').targets[0].pairWord, { exact: 'light(輕的)', base: 'light' });
+  assert.deepEqual(one('**light（輕的）** 英翻中', 'light :: 輕的').targets[0].word, { exact: 'light(輕的)', base: 'light' });
+  assert.deepEqual(one('**Light　(輕的)** 英翻中', 'light :: 輕的').targets[0].word, { exact: 'light(輕的)', base: 'light' });
 });

@@ -53,7 +53,7 @@ void test('§1 表：五科全開（§0），規則照表的順序；card-rules 
   // 加深另寫規則的是三層的科目（D-259、D-263、D-265：加深照舊，D-228 第 3 點）。
   assert.deepEqual(RULE_SUBJECTS.filter(subject => subject.deepen).map(subject => [subject.key, subject.deepen!.map(file => `${file.name} ${file.version}`)]), [
     ['chinese', [...r3.map(name => name + ' R3 第二輪'), '國小國語 v0.12']],
-    ['english', ['通用 v0.16', '英文 v0.18']],
+    ['english', ['通用 v0.16', '英文 v0.19']],
     ['science', r3.map(name => name + ' R3 第二輪')],
     ['social', [...r3.map(name => name + ' R3 第二輪'), '國小社會 v0.9']],
   ]);
