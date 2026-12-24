@@ -26,7 +26,7 @@ import { createSnapshots } from './snapshots.ts';
 import type { SnapshotPlan } from './snapshots.ts';
 import type { Observation } from './observe.ts';
 export type { IdIssue, IdIssueKind, Malformed } from './ids.ts';
-import { appendLine, BATCH, createLogWriter, dayOf, dayStart, formatTime, isLogPath, LOG_FOLDER, memoryColors, mergeHistory, nextCard, parseTime, planToday, progress, scopeCount, selfIds, selfLearned, selfLeft, selfRound, todayLeft } from '../core/study/index.ts';
+import { appendLine, BATCH, createLogWriter, dayOf, dayStart, formatTime, isLogPath, LOG_FOLDER, memoryColors, mergeHistory, nextCard, parseTime, planToday, progress, scopeCount, selfIds, selfLearned, selfLeft, selfRound, todayLeft, weakTargets } from '../core/study/index.ts';
 import type { DeckEntry, DuplicateId, ExamScope, History, NewEntry, Next, Pick, Progress, QueuedLine, ScopeCount, Settings, Today, TodayInput } from '../core/study/index.ts';
 import { DEFAULT_SETTINGS, semesterOn } from '../core/settings/index.ts';
 import type { SemesterPick, SettingsValue } from '../core/settings/index.ts';
@@ -1430,7 +1430,8 @@ export function createState(options: StateOptions): State {
     catalog() {
       const { today, input: value } = fresh();
       const { chosen, usable } = selection(dayOf(value.now, value.offset));
-      return paintCatalog(catalogIndex(), memoryColors(value), todayLeft(today, value), usable ? chosen?.file : null, currentTerm());
+      const colors = memoryColors(value);
+      return paintCatalog(catalogIndex(), colors, todayLeft(today, value), usable ? chosen?.file : null, currentTerm(), weakTargets(value, colors));
     },
     selfRows: () => life.loaded ? selfRows() : [],
     selfBatch: pick => life.loaded ? selfBatch(pick) : null,

@@ -230,6 +230,8 @@ export interface UnitView extends Omit<UnitNode, 'targets'> {
   color: MemoryColor;
   /** 當日卡的 N：今天的份裡還沒完成的。 */
   today: number;
+  /** 背不熟的（D-273）：要自己背的那幾篇裡還沒背、到期、剛答錯的，照筆記順序。 */
+  weak: string[];
   /** 單元本身在選定的範圍裡（D-097 的「考試」標籤）：目標從別的單元算進去時，它自己的單元不標。 */
   inExam: boolean;
 }
@@ -256,7 +258,7 @@ function latestTerm(terms: readonly string[], semester: string | null): string |
 }
 
 /** 畫面要的資料：索引加上每個目標現在的記憶顏色、今天的份裡還沒完成的目標、選定的範圍。畫面不自己算。 */
-export function paintCatalog(index: CatalogIndex, colors: ReadonlyMap<string, MemoryColor>, today: ReadonlySet<string>, scope: Pick<ScopeFile, 'lines'> | null = null, semester: string | null = null): Catalog {
+export function paintCatalog(index: CatalogIndex, colors: ReadonlyMap<string, MemoryColor>, today: ReadonlySet<string>, scope: Pick<ScopeFile, 'lines'> | null = null, semester: string | null = null, weak: ReadonlySet<string> = new Set()): Catalog {
   const view = (unit: UnitNode): UnitView => {
     // 全部暫停：標「暫停」、數字 0；全部是草稿：不顯示數字（§3）。兩種都沒有可以練的目標。
     const targets = practiced(unit).map(target => ({ ...target, color: colors.get(target.id) ?? 'new' }));
@@ -264,6 +266,7 @@ export function paintCatalog(index: CatalogIndex, colors: ReadonlyMap<string, Me
       ...unit, targets, color: unitColor(targets.map(target => target.color)),
       count: unit.status === 'draft' ? null : targets.length,
       today: targets.filter(target => today.has(target.id)).length,
+      weak: targets.filter(target => weak.has(target.id)).map(target => target.id),
       inExam: scope !== null && unit.code !== null && unit.term !== null && unit.subject !== null && unitInScope(scope, { term: unit.term, subject: unit.subject, code: unit.code }),
     };
   };

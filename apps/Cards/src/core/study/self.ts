@@ -3,7 +3,7 @@ import { eligibleTargets } from './eligible.ts';
 import type { Eligible } from './eligible.ts';
 import { dueAt, replay } from './fsrs.ts';
 import { firstAtOrAfter, retentionOf } from './shared.ts';
-import type { ReviewEntry, TodayInput } from './types.ts';
+import type { MemoryColor, ReviewEntry, TodayInput } from './types.ts';
 
 // 背單字、學字詞（D-273、tasks/self-study-words.md §2）：哪些目標要孩子自己背、是哪一個字、會過一次了沒有、退場了沒有，全部在這裡。
 // 今天的份、首頁與目錄的數字、背單字的一輪、目錄的顏色與加深都問這裡，不自己判斷。
@@ -147,6 +147,17 @@ export function selfIds(input: TodayInput, paths: readonly string[]): Set<string
 /** 退場的英翻中 → 接手的中翻英，看現在的紀錄：目錄的顏色與加深的記穩了跟著中翻英（§2-5、§2-6）。 */
 export function retiredTo(input: Pick<TodayInput, 'decks' | 'history' | 'settings'>): Map<string, string> {
   return retired(selfWords(eligibleTargets(input).items), passedIds(input.history.reviews));
+}
+
+/**
+ * 背不熟的（§2-5）：要自己背的那幾篇裡，目錄上是灰點（還沒背）和橙點（到期、剛答錯）的，也就是全部卡拿掉記得的。
+ * 拼對後退場的英翻中不算，顏色是跟著中翻英的。colors 是 memoryColors 算好的，不再重播一次紀錄。
+ */
+export function weakTargets(input: TodayInput, colors: ReadonlyMap<string, MemoryColor>): Set<string> {
+  const { items } = eligibleTargets(input);
+  const words = selfWords(items), paths = new Set(words.map(word => word.path)), gone = retired(words, passedIds(input.history.reviews));
+  const weak = (color: MemoryColor | undefined): boolean => color === 'new' || color === 'near';
+  return new Set(items.filter(item => !item.stopped && paths.has(item.entry.path) && !gone.has(item.id) && weak(colors.get(item.id))).map(item => item.id));
 }
 
 /** 一篇還沒會過的（§2-4）：left 是幾個字；recent 是最近一次背這一篇（作答時還沒交給每天的複習）的時間，沒背過是 null。 */

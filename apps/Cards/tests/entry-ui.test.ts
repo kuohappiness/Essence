@@ -547,3 +547,24 @@ void test('D-273 目錄：展開一課多一個背單字，數字和首頁一樣
   await s.click(s.button('背單字 2'));
   assert.deepEqual(s.starts.map(each => 'self' in each ? each.self : each), ['["國二上","英文","l1"]']);
 });
+
+void test('D-273 目錄的「背不熟的」：還沒背、到期、剛答錯的一起練；和全部卡一樣多、都記得了就不出現', async t => {
+  const now = '2026-10-24T18:00:00.000', s = await open(t, {
+    'Essence Cards/L1.md': vocabulary('L1', 'aa', 2), 'Essence Cards/L2.md': vocabulary('L2', 'bb', 3), 'Essence Cards/L3.md': vocabulary('L3', 'cc', 1), 'Essence Cards/自然.md': head('國二上', '自然', '2-1') + targets('n'),
+    [PHONE]: old('bb0e', 'good', now) + old('bb0z', 'good', now) + old('bb1e', 'good', now) + old('cc0e', 'good', now) + old('cc0z', 'good', now),
+  }, { screen: 'catalog', storage: {} });
+  const buttons = async (name: string): Promise<(string | null)[]> => {
+    const row = s.all('.ec-tr-u').find(each => each.querySelector('.ec-tr-name')?.textContent === name);
+    assert.ok(row, name);
+    await s.click(row.querySelector('.ec-tr-name')!);
+    return Array.from(row.querySelectorAll('.ec-tr-ub .ec-u-btn')).map(each => each.textContent).filter(each => each?.startsWith('背'));
+  };
+  assert.deepEqual(await buttons('L1'), ['背單字 2'], '一個都還沒背：按全部卡就好');
+  assert.deepEqual(await buttons('L3'), [], '都記得了');
+  assert.deepEqual(await buttons('2-1'), [], '沒有要自己背的字');
+  assert.deepEqual(await buttons('L2'), ['背單字 2', '背不熟的 3']);
+  await s.click(s.button('背不熟的 3'));
+  const pick = s.starts[0] as { targets: string[]; since: number };
+  assert.deepEqual([pick.targets, typeof pick.since], [['bb1z', 'bb2e', 'bb2z'], 'number']);
+  assert.deepEqual(s.state.scope(pick), { done: 0, total: 3 });
+});
