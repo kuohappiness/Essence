@@ -41,6 +41,7 @@
 |  | 筆記新格式（格式 2）：一項一個知識點 | [format-2-spec](../apps/Cards/docs/tasks/format-2-spec.md)、[format-2-reader](../apps/Cards/docs/tasks/format-2-reader.md) |
 |  | 英文規則瘦身、新規則的製卡 | [english-rules-slim](../history/apps/Cards/docs/tasks/english-rules-slim.md)、[english-cards-v2](../apps/Cards/docs/tasks/english-cards-v2.md)、[english-compare](../apps/Cards/docs/tasks/english-compare.md)、[paste-words](../apps/Cards/docs/tasks/paste-words.md) |
 |  | 自然規則瘦身 | [science-rules-slim](../apps/Cards/docs/tasks/science-rules-slim.md) |
+|  | 國語規則瘦身 | [chinese-rules-slim](../apps/Cards/docs/tasks/chinese-rules-slim.md) |
 |  | 國小社會規則瘦身 | [social-rules-slim](../apps/Cards/docs/tasks/social-rules-slim.md) |
 | 🟡 | 不限學業的知識領域 | 規則寫好了，等 AI 製卡模組 |
 
