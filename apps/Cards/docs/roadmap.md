@@ -13,7 +13,7 @@ v1 開發中（2026-10-20 開始寫程式）。開工只讀這一節；還沒開
 | 國小國語預設 | 待實機 | 外掛的國語製作改送三層的 [elementary-chinese-v1.md](card-rules/elementary-chinese-v1.md)（[D-265](../../../docs/decisions.md#d-265-國小國語與國中自然也不再比現行直接換成三層)），這一份只給國語的加深；v0.11 的多音字與 v0.12 跟著外掛 0.7.0 上線，iPhone 實機併那一次（[任務說明](tasks/polyphone-pick.md)） | 實機 | [預設草稿](card-rules/elementary-chinese.md) |
 | 入口與目錄 | 討論中 | 決定第三批（管理模式）要不要進 v1 | 使用者 | [四批](plans/entry-and-catalog.md) |
 | 英文的學習地圖與預設 | 待實機 | 下一次 iPhone 實機測試看換行、句首大寫與朗讀；外掛的英文製作改送三層的 [english-v1.md](card-rules/english-v1.md)，這一份只給英文的加深 | 實機 | [英文預設](card-rules/english.md) |
-| 製卡規則與學習閉環優化（一串監督，分八步） | 實作中 | 第 1 步（單字與字詞的複習方式）合併後開第 3 步（新格式的程式），進度看〈十八〉 | Claude | [計畫](../../../docs/plans/card-rules-and-learning-optimization.md) |
+| 製卡規則與學習閉環優化（一串監督，分八步） | 實作中 | 第 3 步（新格式的程式）寫任務說明，第 1 步補目錄的「背不熟的」，進度看〈十八〉 | Claude | [計畫](../../../docs/plans/card-rules-and-learning-optimization.md) |
 | 背單字、學字詞：新的字由孩子自己背，會過一次才排進每天的複習 | 實作中 | 第二個 PR 做目錄的「背不熟的」（§2-5），發版等使用者說要發（使用者 2026-12-24 選「先合併，發版再等等」） | Claude | [任務說明](tasks/self-study-words.md) |
 | 自家孩子的提早試用 | 實作中 | 用 AI 製卡做 Unit 4～6 的卡組；12 月 2 日起開始算數字 | 使用者、Claude | [計畫](plans/early-trial.md) |
 | 家長的手機也能製卡與啟用 | 實作中 | 第一步（手機製卡、存成草稿）L2 四輪審完（[報告](<Claude Codex Discussion/2026-11-24-phone-cards-l2.md>)），使用者同意第四輪的 P1 記成限制並合併；開關文字使用者 2026-11-25 同意（「在這台裝置製卡」）；iPhone 實機測試在提早試用之後；第二步（手機啟用）另開；格式查核已做（[回報](<Claude Codex Discussion/2026-11-24-phone-cards-format-review.md>)，第二步開工前再查一次 §3） | 使用者 | [任務說明](tasks/phone-cards.md) |
