@@ -140,7 +140,7 @@
 | 6 | 右側欄「檢視卡組」、目錄一筆一列 | [#310](https://github.com/kuohappiness/essence/pull/310)（main `2510d318`） |
 | 7 | 沿用的新題提早出一次 | [#311](https://github.com/kuohappiness/essence/pull/311)（main `2c6e59c3`） |
 
-- 使用者 2026-12-24 選的：審查改用 Fable 5.2 high；製卡時挑「為什麼」的錯用 Fable 5.2（〈5〉第 1 點定案）；四個 PR 測試通過就依序合併。
+- 使用者 2026-12-24 選的：審查改用 Fable 5.2 high；製卡時挑「為什麼」的錯用 Fable 5.2（〈5〉第 1 點定案）；四個 PR 測試通過就依序合併。 2026-12-25 使用者改選省的做法：找反例改用 Sonnet 5.5（[數字](english-compare.md)）。
 - 審查：[PR 3＋4](<../Claude Codex Discussion/2026-12-24-english-cards-write-l2.md>)、[PR 7](<../Claude Codex Discussion/2026-12-24-carry-early-l2.md>)，都沒有擋合併的，要修的修好了，不修的寫在兩份報告的表裡。
 - 重做同一課時，不會連到上一次還沒啟用的草稿。
 
