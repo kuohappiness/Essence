@@ -43,3 +43,10 @@ export { appendBatch, composeBatch, idsInDeepenBoxes, inspectDeepen, unclosedFen
 export type { DeepenInspection } from './deepen-write.ts';
 export { beginDeepen, isDeepenJob, planAppend, readDeepenJobs, runDeepen, settleUnclear } from './deepen-job.ts';
 export type { AppendWrite, DeepenIo, DeepenJob, DeepenResult, DeepenStop } from './deepen-job.ts';
+export { extractSections, sectionHeadings } from './rule-sections.ts';
+export type { Role, StepMessage, StepTask, StrategyNext, StrategyOptions, StrategyReplies } from './strategy.ts';
+export { nextLessonStaged } from './lesson-v3.ts';
+export type { LessonV3Glue, LessonV3Input } from './lesson-v3.ts';
+export { nextLessonDirect } from './lesson-direct.ts';
+
+

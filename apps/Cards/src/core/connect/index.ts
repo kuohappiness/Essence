@@ -6,4 +6,6 @@ export type { LiveCache } from './live.ts';
 export type { Connection, KeyLookup } from './connection.ts';
 export { directRequest, evidenceOf, failureLog, materialProblem, materialType, providerProblem, sendDirect, sendingLine, sentFiles, usageLine } from './direct.ts';
 export type { DirectFailure, DirectLog, DirectProgress, Material } from './direct.ts';
-export type { AiClient, AiError, FetchLike, ProviderSpec } from './client.ts';
+export type {
+  AiClient, AiError, ContentPart, FetchLike, GenerateRequest, GenerateResult, Message, ModelSpec, PriceSpec, ProviderSpec, ReasoningLevel,
+} from './client.ts';

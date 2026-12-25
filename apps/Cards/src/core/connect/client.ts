@@ -6,5 +6,6 @@
 // tools/check-app-imports.ts 照 tools/dispatch.ts 的 PACKAGE_USERS 只放行這一個檔；改到套件時 Cards 也跑完整檢查。
 export { chatModels, createAiClient, describeAiError, isAiError, marketOverrides } from '../../../../../packages/ai-client/src/index.ts';
 export type {
-  AiClient, AiError, AiErrorKind, CatalogOverrides, FetchLike, GenerateRequest, GenerateResult, InputKind, Market, MarketModel, ModelInfo, ProgressEvent, ProviderSpec,
+  AiClient, AiError, AiErrorKind, CatalogOverrides, ContentPart, FetchLike, GenerateRequest, GenerateResult, InputKind, Market, MarketModel,
+  Message, ModelInfo, ModelSpec, PriceSpec, ProgressEvent, ProviderSpec, ReasoningLevel,
 } from '../../../../../packages/ai-client/src/index.ts';
