@@ -19,6 +19,7 @@ v1 開發中（2026-10-20 開始寫程式）。開工只讀這一節；還沒開
 | 自然製卡規則瘦身（優化計畫第 6 步） | 實作中 | 使用者看過樣本頁說方向對，新規則寫好；接著接進外掛，再用真的 AI 重做第 5 章和現在的卡比 | Claude | [任務說明](tasks/science-rules-slim.md) |
 | 國語製卡規則瘦身（優化計畫第 6 步） | 實作中 | 使用者看過樣本頁說方向對，新規則寫好；等監督的串通知再接進外掛，用真的 AI 重做一課和現在的卡比 | Claude | [任務說明](tasks/chinese-rules-slim.md) |
 | 國小社會製卡規則瘦身（優化計畫第 6 步） | 實作中 | 使用者看過樣本頁說方向對，新規則寫好；等監督的串通知再接進外掛，用真的 AI 重做一課和現在的卡比 | Claude | [任務說明](tasks/social-rules-slim.md) |
+| 新格式的英文卡也能加深 | 等使用者 | L2 過了，等使用者同意合併 PR #324，再用真的 AI 試一次；入口只在開發用的建置，跟著英文製卡的新流程一起換成正式的 | 使用者 | [任務說明](tasks/deepen-format-2.md) |
 | 自家孩子的提早試用 | 實作中 | 用 AI 製卡做 Unit 4～6 的卡組；12 月 2 日起開始算數字 | 使用者、Claude | [計畫](plans/early-trial.md) |
 | 家長的手機也能製卡與啟用 | 實作中 | 第一步（手機製卡、存成草稿）L2 四輪審完（[報告](<../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-24-phone-cards-l2.md>)），使用者同意第四輪的 P1 記成限制並合併；開關文字使用者 2026-11-25 同意（「在這台裝置製卡」）；iPhone 實機測試在提早試用之後；第二步（手機啟用）另開；格式查核已做（[回報](<../../../history/apps/Cards/docs/Claude Codex Discussion/2026-11-24-phone-cards-format-review.md>)，第二步開工前再查一次 §3） | 使用者 | [任務說明](tasks/phone-cards.md) |
 | 驗證卡片評估機制（先確定 AI 評審判得出好卡片，才比規則） | 實作中 | Codex 補跑完，Fable 與 Codex 合起來第 2 層仍沒過、判錯也沒過（§6-5）；判錯改成只報告（D-264），比較測試工具照改；第 3 層等孩子的複習紀錄 | Claude | [討論稿](<Claude Codex Discussion/2026-11-27-validate-evaluation.md>) |

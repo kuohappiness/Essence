@@ -200,8 +200,9 @@ export function againPrompt(fixes: readonly Fix[], nameAt: (at: number) => strin
     '- 標記照抄，前後不加別的話。',
   ].join('\n') + '\n';
 }
-const replaced = (found: ReadonlyMap<string, string>): Map<number, string> => new Map([...found].flatMap(([name, text]): [number, string][] => { const no = /^第\s*(\d+)\s*筆$/.exec(name)?.[1]; return no === undefined ? [] : [[Number(no) - 1, text]]; }));
-const DELETE = /^刪掉[。.]?$/;
+/** 退回那一次的回覆：第幾筆（從 0 算）換成什麼。 */
+export const replaced = (found: ReadonlyMap<string, string>): Map<number, string> => new Map([...found].flatMap(([name, text]): [number, string][] => { const no = /^第\s*(\d+)\s*筆$/.exec(name)?.[1]; return no === undefined ? [] : [[Number(no) - 1, text]]; }));
+export const DELETE = /^刪掉[。.]?$/;
 
 /** 把 AI 重交的那幾筆換進去；changed 是換過的：換完之後的第幾筆 → 原本的第幾筆，新增的是 null。 */
 function mergeNotes(body: string, found: ReadonlyMap<string, string>): { body: string; changed: Map<number, number | null> } {

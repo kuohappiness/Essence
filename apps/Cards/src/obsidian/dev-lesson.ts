@@ -1,7 +1,7 @@
 import { Modal } from 'obsidian';
 import type { App } from 'obsidian';
 import { readPasted, topicUnit } from '../core/ai/index.ts';
-import type { CardForm } from '../core/ai/index.ts';
+import type { CardForm, DeepenNotesInput } from '../core/ai/index.ts';
 import type { DirectLog, Material } from '../core/connect/index.ts';
 import type { State } from '../state/index.ts';
 import type { AiCards, DirectDeps } from './ai-cards.ts';
@@ -13,14 +13,15 @@ import type { LiveModels } from './live-models.ts';
 
 // 用新規則製一課英文卡的視窗（tasks/english-cards-v2.md PR 5）：只有開發版有。填單元、選教材（或貼上一串單字，tasks/paste-words.md），按「開始」就從頭做到存成草稿；中途停下或關掉，再開從那一步接著做。
 
-/** tools/build.mjs 的 define：四份新規則的 JSON；正式建置是空字串。 */
+/** tools/build.mjs 的 define：每一份新規則的 JSON；正式建置是空字串。 */
 declare const LESSON_RULES: string;
+export const lessonRules = (): DeepenNotesInput['rules'] => JSON.parse(LESSON_RULES) as DeepenNotesInput['rules'];
 const RUN = 'essence-cards-dev-lesson';
 const TERMS = ['國一上', '國一下', '國二上', '國二下', '國三上', '國三下'];
 
 export interface LessonHost { app: App; ai: AiCards | null; state: State | null; live: LiveModels | null; onFailure(log: DirectLog): void; openNote(path: string): void; check(): void }
 
-const useLine = (use: LessonUse): string => `✓ ${STEP_NAMES[use.step]}：${use.model}，${String(Math.round(use.ms / 1000))} 秒，寫 ${String(use.output ?? '?')} token，${use.cost === null ? '不知道多少錢' : `約 US$${use.cost.toFixed(3)}`}`;
+export const useLine = (use: LessonUse): string => `✓ ${STEP_NAMES[use.step]}：${use.model}，${String(Math.round(use.ms / 1000))} 秒，寫 ${String(use.output ?? '?')} token，${use.cost === null ? '不知道多少錢' : `約 US$${use.cost.toFixed(3)}`}`;
 
 /** 貼上的讀成什麼：開始之前看得到，免得少了幾個字才發現。 */
 function pastedLine(text: string): string {
@@ -42,7 +43,7 @@ class LessonModal extends Modal {
     super(host.app);
     this.host = host;
     this.lesson = createLesson({
-      cards: () => host.ai, direct, rules: JSON.parse(LESSON_RULES) as Parameters<typeof createLesson>[0]['rules'], state: () => host.state,
+      cards: () => host.ai, direct, rules: lessonRules(), state: () => host.state,
       store: { load: () => host.app.loadLocalStorage(RUN) as unknown, save: run => { host.app.saveLocalStorage(RUN, run); } },
       now: () => ({ ms: Date.now(), offset: -new Date().getTimezoneOffset() }),
     });

@@ -27,21 +27,21 @@ function shown(target: Target, prompt: Prompt): string | null {
   ].join('');
 }
 
-/** 一篇一篇編代號。only 有給時只送這幾筆的說明（重寫過的再看一次）。 */
-export function counterItems(pieces: readonly { text: string; deck: Deck }[], only?: (piece: number, at: number) => boolean): CounterItem[] {
+/** 一篇一篇編代號。only 有給時只送這幾筆的說明（重寫過的再看一次）；added 有給時只看加進去的那幾行（加深），「以後再做」底下的也看。 */
+export function counterItems(pieces: readonly { text: string; deck: Deck }[], only?: (piece: number, at: number) => boolean, added?: (line: number) => boolean): CounterItem[] {
   const made: Record<'W' | 'Q' | 'L', CounterItem[]> = { W: [], Q: [], L: [] };
   for (const [piece, { text, deck }] of pieces.entries()) {
     const lines = linesOf(text), roots = listTree(lines, readProperties(lines).start);
     for (const [at, root] of roots.entries()) {
-      if (root.later || (only && !only(piece, at))) continue;
+      if ((root.later && !added) || (only && !only(piece, at))) continue;
       const add = (kind: 'W' | 'Q' | 'L', content: string[], answers: readonly string[] = []): void => { made[kind].push({ code: kind + String(made[kind].length + 1), piece, at, name, lines: content, answers }); };
-      const name = plain(root.text.split('\n')[0].replace(/\s*\^[a-z0-9]{6}$/, '')), texts = root.children.map((child: Item) => plain(child.text.replace(/\n/g, ' ')));
+      const name = plain(root.text.split('\n')[0].replace(/\s*\^[a-z0-9]{6}$/, '')), texts = root.children.filter(child => !added || added(child.line)).map((child: Item) => plain(child.text.replace(/\n/g, ' ')));
       const reasons = texts.filter(each => REASON.test(each));
       if (reasons.length) add('W', reasons);
       if (only) continue;
       const seen = new Set<string>();
       for (const target of deck.targets) for (const prompt of target.prompts) {
-        const question = prompt.line > root.line && prompt.line < root.end && prompt.kind === 'qa' ? shown(target, prompt) : null;
+        const question = prompt.line > root.line && prompt.line < root.end && prompt.kind === 'qa' && (!added || added(prompt.line)) ? shown(target, prompt) : null;
         if (question === null || seen.has(question) || prompt.kind !== 'qa') continue;
         seen.add(question);
         add('Q', [question], prompt.typed ?? [plain(prompt.answer)]);

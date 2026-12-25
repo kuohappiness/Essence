@@ -101,8 +101,8 @@ export async function embedRules(rulesRoot = resolve(defaultRoot, RULES_FROM_ROO
   return rules;
 }
 
-/** 用新規則製卡的四份規則（tasks/english-cards-v2.md）：只有開發版嵌入，換成正式的由計畫第 4-B 步做。 */
-export const LESSON_RULES = ['why', 'english', 'words', 'counter'].map(name => `apps/Cards/docs/card-rules/next/v2/${name}.md`);
+/** 用新規則製卡的四份規則（tasks/english-cards-v2.md）與加深（tasks/deepen-format-2.md）：只有開發版嵌入，換成正式的由計畫第 4-B 步做。 */
+export const LESSON_RULES = ['why', 'english', 'words', 'counter', 'deepen'].map(name => `apps/Cards/docs/card-rules/next/v2/${name}.md`);
 async function embedLessonRules(rulesRoot) {
   return Object.fromEntries(await Promise.all(LESSON_RULES.map(async path => [basename(path, '.md'), ruleText(await readFile(resolve(rulesRoot, path), 'utf8'), { path, marker: true })])));
 }

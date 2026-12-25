@@ -100,7 +100,50 @@ const STOP: Record<DeepenStop['why'], string> = {
   newer: '這次加深是較新版的外掛存的，這一版認不出來，先不寫；請更新外掛再按「繼續」',
 };
 
+/**
+ * 算記穩了、常錯的目標（§2-1 的啟用目標，L2 R5）：啟用的卡組照 state 的 deckTargets（暫停、重複 ID、紀錄停用的都不在裡面）；
+ * 暫停的卡組可以手動加深，照同樣的條件從這一篇自己挑（目標沒暫停、讀得懂、有題目、紀錄沒停用、ID 不重複）。其餘的目標照樣送給 AI
+ * 看結構與去重，但標成還沒記穩、不算進記穩目標。
+ */
+function eligible(state: State, path: string, deck: Deck): string[] {
+  if (deck.props.status === 'active') return [...state.deckTargets(path)];
+  const stopped = state.aiStopped(path);
+  return [...new Set(deck.targets.filter(t => t.id !== null && t.ok && !t.fields.paused && t.prompts.length > 0 && !stopped({ id: t.id, line: t.line })).map(t => t.id!))];
+}
+/** 紀錄或卡組有讀不到的（state 的 unread，L2 R4）：記穩了的數字不可靠，不問也不讓發起。 */
+// 直接看 unread()：writeBlock 會先回備份、還原等原因，蓋掉讀不到的篇（L2 R14）。
+const partial = (state: State): boolean => state.writeBlock() === 'unread' || state.unread().length > 0;
+/** 每個目標記穩了沒有。拼對之後退場的英翻中看接手的中翻英（takers，tasks/self-study-words.md §2-6）：它不會再出，不能讓它擋住加深。 */
+function steadiness(state: State, ids: readonly string[], takers: ReadonlyMap<string, string>): Map<string, Mastery> {
+  const history = state.history();
+  const asked = ids.map(id => takers.get(id) ?? id);
+  const found = masteryOf(asked, history.reviews, stoppedBy(history));
+  return new Map(ids.map((id, i) => [id, found.get(asked[i]) ?? 'unstable']));
+}
+
+/** 這一篇現在的樣子（§1）：卡組筆記、啟用或暫停、讀得懂、不需要新版、至少一個有 ID 的目標。format 是要加深哪一種格式的。 */
+export function readiness(state: State | null, path: string, format: 1 | 2 = 1): Readiness {
+  if (!state || state.writeBlock() === 'loading') return { ok: false, why: '正在讀取卡組；等一下再按' };
+  if (partial(state)) return { ok: false, why: '還有卡組或複習紀錄沒讀到（可能還在從 iCloud 下載），記穩了的數字不準；等一下再按' };
+  if (!isDeckPath(path)) return { ok: false, why: '加深只用在卡組筆記' };
+  const entry = state.decks().find(each => each.path === path);
+  if (!entry) return { ok: false, why: '這篇筆記不是卡組，或還沒讀到' };
+  const { props } = entry.deck;
+  if (props.isTranscript) return { ok: false, why: '轉錄稿不能加深，請打開卡組' };
+  if ((props.format === 2) !== (format === 2)) return { ok: false, why: format === 1 ? '新格式（格式: 2）的卡組還不能加深' : '這裡只加深新格式（格式: 2）的卡組' };
+  if (props.status === 'draft') return { ok: false, why: '草稿還沒審完，直接改草稿就好；啟用之後才加深' };
+  if (props.statusRead === 'invalid') return { ok: false, why: '這一篇的屬性區讀不懂，先修好屬性區' };
+  if (state.deckStatus(path).needsUpdate) return { ok: false, why: '這一篇需要新版的外掛才讀得懂' };
+  const ids = [...new Set(entry.deck.targets.filter(t => t.id !== null && t.ok).map(t => t.id!))];
+  if (!ids.length) return { ok: false, why: '這一篇還沒有讀得懂、有 ID 的學習目標：先存檔補上 ID，或修好寫法有問題的目標' };
+  const mastery = steadiness(state, eligible(state, path, entry.deck), retiredTo(state.input()));
+  const counts = { stable: 0, weak: 0, unstable: 0 };
+  for (const id of ids) { const each = mastery.get(id); if (each === 'stable') counts.stable++; else if (each === 'weak') counts.weak++; else counts.unstable++; }
+  return { ok: true, path, name: fileName(path), deck: entry.deck, mastery, counts };
+}
+
 export function createDeepen(deps: DeepenDeps) {
+  const ready = (path: string): Readiness => readiness(deps.state(), path);
   let jobs = readDeepenJobs(deps.store.jobs(), deps.now().ms).jobs;
   /** 直接製作這次開著 Obsidian 的期間記得的教材檔（重送不用重選，§6）：內容不存。 */
   const sentMaterials = new Map<string, Material[]>();
@@ -130,52 +173,9 @@ export function createDeepen(deps: DeepenDeps) {
   }
   const busyDeck = (path: string): boolean => jobs.some(job => job.deck === path && busy.has(job.id));
 
-  /**
-   * 算記穩了、常錯的目標（§2-1 的啟用目標，L2 R5）：啟用的卡組照 state 的 deckTargets（暫停、重複 ID、紀錄停用的都不在裡面）；
-   * 暫停的卡組可以手動加深，照同樣的條件從這一篇自己挑（目標沒暫停、讀得懂、有題目、紀錄沒停用、ID 不重複）。其餘的目標照樣送給 AI
-   * 看結構與去重，但標成還沒記穩、不算進記穩目標。
-   */
-  function eligible(state: State, path: string, deck: Deck): string[] {
-    if (deck.props.status === 'active') return [...state.deckTargets(path)];
-    const stopped = state.aiStopped(path);
-    return [...new Set(deck.targets.filter(t => t.id !== null && t.ok && !t.fields.paused && t.prompts.length > 0 && !stopped({ id: t.id, line: t.line })).map(t => t.id!))];
-  }
-  /** 紀錄或卡組有讀不到的（state 的 unread，L2 R4）：記穩了的數字不可靠，不問也不讓發起。 */
-  // 直接看 unread()：writeBlock 會先回備份、還原等原因，蓋掉讀不到的篇（L2 R14）。
-  const partial = (state: State): boolean => state.writeBlock() === 'unread' || state.unread().length > 0;
   /** 讀取等不到就丟錯（L2 R14）：照讀不到處理，晚到的結果不用。 */
   const readWait = deps.readWait ?? READ_WAIT;
   const limited = <T>(work: Promise<T>): Promise<T> => limitedRead(work, readWait);
-
-  /** 每個目標記穩了沒有。拼對之後退場的英翻中看接手的中翻英（takers，tasks/self-study-words.md §2-6）：它不會再出，不能讓它擋住加深。 */
-  function steadiness(state: State, ids: readonly string[], takers: ReadonlyMap<string, string>): Map<string, Mastery> {
-    const history = state.history();
-    const asked = ids.map(id => takers.get(id) ?? id);
-    const found = masteryOf(asked, history.reviews, stoppedBy(history));
-    return new Map(ids.map((id, i) => [id, found.get(asked[i]) ?? 'unstable']));
-  }
-
-  /** 這一篇現在的樣子（§1）：卡組筆記、啟用或暫停、讀得懂、不需要新版、至少一個有 ID 的目標。 */
-  function ready(path: string): Readiness {
-    const state = deps.state();
-    if (!state || state.writeBlock() === 'loading') return { ok: false, why: '正在讀取卡組；等一下再按' };
-    if (partial(state)) return { ok: false, why: '還有卡組或複習紀錄沒讀到（可能還在從 iCloud 下載），記穩了的數字不準；等一下再按' };
-    if (!isDeckPath(path)) return { ok: false, why: '加深只用在卡組筆記' };
-    const entry = state.decks().find(each => each.path === path);
-    if (!entry) return { ok: false, why: '這篇筆記不是卡組，或還沒讀到' };
-    const { props } = entry.deck;
-    if (props.isTranscript) return { ok: false, why: '轉錄稿不能加深，請打開卡組' };
-    if (props.format === 2) return { ok: false, why: '新格式（格式: 2）的卡組還不能加深' };
-    if (props.status === 'draft') return { ok: false, why: '草稿還沒審完，直接改草稿就好；啟用之後才加深' };
-    if (props.statusRead === 'invalid') return { ok: false, why: '這一篇的屬性區讀不懂，先修好屬性區' };
-    if (state.deckStatus(path).needsUpdate) return { ok: false, why: '這一篇需要新版的外掛才讀得懂' };
-    const ids = [...new Set(entry.deck.targets.filter(t => t.id !== null && t.ok).map(t => t.id!))];
-    if (!ids.length) return { ok: false, why: '這一篇還沒有讀得懂、有 ID 的學習目標：先存檔補上 ID，或修好寫法有問題的目標' };
-    const mastery = steadiness(state, eligible(state, path, entry.deck), retiredTo(state.input()));
-    const counts = { stable: 0, weak: 0, unstable: 0 };
-    for (const id of ids) { const each = mastery.get(id); if (each === 'stable') counts.stable++; else if (each === 'weak') counts.weak++; else counts.unstable++; }
-    return { ok: true, path, name: fileName(path), deck: entry.deck, mastery, counts };
-  }
 
   /** 快照連結指到哪一篇（§2-3）：寫完整路徑的照路徑；只寫檔名的，同檔名的卡組剛好一篇才算。 */
   function resolve(link: string): string | null {

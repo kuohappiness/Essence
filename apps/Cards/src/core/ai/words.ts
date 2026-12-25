@@ -64,12 +64,12 @@ export function readList(segment: string): { list: ListedWord[]; unread: string[
 }
 
 /** 名稱左邊的字。第二個意思寫進括號（syntax.md §12-6）；同一份裡排在後面的同一個字，AI 忘了標也算。 */
-function nameOf({ word, pos, meaning, second }: Word, again: boolean): string {
+export function nameOf({ word, pos, meaning, second }: Word, again: boolean): string {
   if (!second && !again) return `${word}｜${pos} ${meaning}`;
   // 意思裡的括號拿掉：讀的時候只認最後一組、裡面沒有括號的。
   return `${word}（${meaning.replace(/[（(][^（）()]*[）)]/g, '').replace(/[（）()]/g, '').trim() || pos}）｜${pos} ${meaning}`;
 }
-const noteOf = ({ label, text, details }: WordRow): Note => ({ text: `${label}：${text}`, children: details.map(each => ({ text: `詳解：${each}` })) });
+export const noteOf = ({ label, text, details }: WordRow): Note => ({ text: `${label}：${text}`, children: details.map(each => ({ text: `詳解：${each}` })) });
 
 /** 照分枝排好：筆記裡的順序。沒有分枝的只能寫在最前面，不然會算進上一枝。 */
 export function branchesOf(words: readonly Word[]): { heading: string | null; words: Word[] }[] {
