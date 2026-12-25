@@ -77,5 +77,6 @@ flight｜n.｜班機
 
 <<<備註>>>
 無`,
-  counter: 'W1｜找不到\nW2｜找不到\nQ1｜have lived｜沒有\nQ2｜for｜沒有\nQ3｜since｜沒有\nQ4｜moved｜沒有\nQ5｜fly｜沒有\nQ6｜flew｜沒有\nQ7｜look after｜沒有\nQ8｜quit｜沒有',
+  counter: 'W1｜找不到\nW2｜找不到',
+  'counter-questions': 'Q1｜have lived｜沒有\nQ2｜for｜沒有\nQ3｜since｜沒有\nQ4｜moved｜沒有\nQ5｜fly｜沒有\nQ6｜flew｜沒有\nQ7｜look after｜沒有\nQ8｜quit｜沒有',
 };

@@ -26,14 +26,14 @@ export interface LessonInput {
   preview: (path: string, text: string) => Deck;
 }
 /** 照先後；存回覆的鍵。 */
-export type LessonStep = 'copy' | 'why' | 'words' | 'counter' | 'why-again' | 'words-again' | 'counter-again';
+export type LessonStep = 'copy' | 'why' | 'words' | 'counter' | 'counter-questions' | 'why-again' | 'words-again' | 'counter-again';
 /** 收到的回覆；null 是這一步試過、不做了（只有 optional 的步驟可以）。 */
 export type LessonReplies = Readonly<Partial<Record<LessonStep, string | null>>>;
 export interface LessonAsk {
   kind: 'ask';
   step: LessonStep;
-  /** 找誰：便宜的抄、製卡的寫、另一個挑錯。 */
-  worker: 'copy' | 'make' | 'counter';
+  /** 找誰：抄、想通的、單字、挑說明的錯、找題目別的答案；每一種用的模型與思考程度由送出的那一邊決定。 */
+  worker: 'copy' | 'make' | 'words' | 'counter' | 'questions';
   /** 這一段對話；教材附在第一則。 */
   messages: { role: 'user' | 'assistant'; text: string }[];
   material: boolean;
@@ -258,7 +258,7 @@ export const withNotices = (body: string, notices: readonly string[]): string =>
 
 /** 下一步要做什麼。input 每次都要一樣（known 照開始那一刻的），回覆才對得上。 */
 export function nextLesson(input: LessonInput, replies: LessonReplies): LessonAsk | LessonDone | LessonUnread {
-  const ask = (step: LessonStep, worker: LessonAsk['worker'], messages: LessonAsk['messages'], optional: boolean): LessonAsk => ({ kind: 'ask', step, worker, messages, material: worker !== 'counter', optional });
+  const ask = (step: LessonStep, worker: LessonAsk['worker'], messages: LessonAsk['messages'], optional: boolean): LessonAsk => ({ kind: 'ask', step, worker, messages, material: worker !== 'counter' && worker !== 'questions', optional });
   const one = (text: string): LessonAsk['messages'] => [{ role: 'user', text }];
 
   // 1. 抄
@@ -276,7 +276,7 @@ export function nextLesson(input: LessonInput, replies: LessonReplies): LessonAs
 
   // 3. 單字
   const wordsAsk = wordsPrompt(input, copied, notes);
-  if (replies.words === undefined || replies.words === null) return ask('words', 'make', one(wordsAsk), false);
+  if (replies.words === undefined || replies.words === null) return ask('words', 'words', one(wordsAsk), false);
   const wordParts = segments(replies.words);
   if (!wordParts.has('單字')) return { kind: 'unread', step: 'words', message: '回覆少了「單字」那一段' };
   const later = readList(content(wordParts.get('以後再做'))), remarks = content(wordParts.get('備註'));
@@ -294,8 +294,11 @@ export function nextLesson(input: LessonInput, replies: LessonReplies): LessonAs
   };
   let now = check();
   const items = counterItems(now.drafts);
-  if (items.length && replies.counter === undefined) return ask('counter', 'counter', one(counterPrompt(input.rules.counter, items)), true);
-  const counter = readCounter(replies.counter ?? '', items);
+  // 說明要想得深，題目量多但好做：分兩次送，才能用不同的思考程度。
+  const parts = ([['counter', 'counter'], ['counter-questions', 'questions']] as const).map(([step, worker], i) => ({ step, worker, mine: items.filter(({ code }) => code.startsWith('Q') === (i === 1)) }));
+  for (const { step, worker, mine } of parts) if (mine.length && replies[step] === undefined) return ask(step, worker, one(counterPrompt(input.rules.counter, mine)), true);
+  const read = parts.map(({ step, mine }) => ({ ...readCounter(replies[step] ?? '', mine), skipped: !replies[step] }));
+  const counter = { findings: read.flatMap(({ findings }) => findings), missed: read.flatMap(({ missed, skipped }) => skipped ? [] : missed) };
   const found = (which: Which, findings: readonly CounterFinding[]): Fix[] => findings.filter(({ item }) => item.piece === WHICH.indexOf(which)).map(({ item, message }) => ({ at: item.at, message }));
 
   // 5. 退回一次
@@ -304,7 +307,7 @@ export function nextLesson(input: LessonInput, replies: LessonReplies): LessonAs
     return ask('why-again', 'make', [...one(whyAsk), { role: 'assistant', text: replies.why }, { role: 'user', text: againPrompt(noteFixes, nameIn(notes), true) }], true);
   }
   if (wordFixes.length && replies['words-again'] === undefined) {
-    return ask('words-again', 'make', [...one(wordsAsk), { role: 'assistant', text: replies.words }, { role: 'user', text: againPrompt(wordFixes, nameIn(written()), false) }], true);
+    return ask('words-again', 'words', [...one(wordsAsk), { role: 'assistant', text: replies.words }, { role: 'user', text: againPrompt(wordFixes, nameIn(written()), false) }], true);
   }
   let changed = new Map<number, number | null>();
   if (replies['why-again']) {
@@ -333,10 +336,12 @@ export function nextLesson(input: LessonInput, replies: LessonReplies): LessonAs
   }
   for (const finding of second.findings) if (finding.overturned) judge(finding.item.at, finding);
   if (replies.copy === null || copied === null) for (const which of WHICH) notices[which].push(which === 'notes' ? '文法項目有沒有漏，這一項沒有檢查' : '單字有沒有漏，這一項沒有檢查');
-  if (items.length && !replies.counter) for (const which of WHICH) notices[which].push('反例，這一項沒有檢查');
+  for (const [i, { mine }] of parts.entries()) if (read[i].skipped) for (const [piece, which] of WHICH.entries()) {
+    if (mine.some(item => item.piece === piece)) notices[which].push(i === 0 ? '說明有沒有反例，這一項沒有檢查' : '題目有沒有別的答案，這一項沒有檢查');
+  }
   const missed = (list: readonly CounterItem[], piece: number): number => list.filter(item => item.piece === piece).length;
   for (const [piece, which] of WHICH.entries()) {
-    const left = (replies.counter ? missed(counter.missed, piece) : 0) + missed(second.missed, piece);
+    const left = missed(counter.missed, piece) + missed(second.missed, piece);
     if (left) notices[which].push(`有 ${String(left)} 個說明或題目沒有檢查到反例`);
     const label = nameIn(which === 'notes' ? notes : written());
     for (const { at, message } of now.fixes[which]) if (at === null || which !== 'notes' || !drop.has(at)) notices[which].push(at === null || at < 0 ? message : `「${label(at)}」：${message}`);

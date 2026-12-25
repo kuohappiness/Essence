@@ -1,7 +1,7 @@
 import { nextLesson, nextWordList, readPasted } from '../core/ai/index.ts';
 import type { CardForm, KnownPoint, LessonAsk, LessonDone, LessonInput, LessonReplies, LessonRules, LessonStep, PromptSubject, SentFile } from '../core/ai/index.ts';
-import { directRequest, evidenceOf, failureLog, materialProblem, providerName, providerProblem, sendDirect, sentFiles } from '../core/connect/index.ts';
-import type { DirectFailure, DirectProgress, Material } from '../core/connect/index.ts';
+import { directRequest, evidenceOf, failureLog, materialProblem, providerName, providerProblem, reasoningAvailable, sendDirect, sentFiles } from '../core/connect/index.ts';
+import type { DirectFailure, DirectProgress, Material, ProviderSpec } from '../core/connect/index.ts';
 import type { State } from '../state/index.ts';
 import { endpoint, NO_KEY } from './ai-cards.ts';
 import type { AiCards, DirectDeps, Outcome } from './ai-cards.ts';
@@ -26,10 +26,19 @@ export type LessonResult =
   /** 停在這一步；已經收到的都存著，再按一次從這裡接。 */
   | { kind: 'stop'; message: string; step: LessonStep | null };
 
-/** 用 Claude 的金鑰時，抄的用便宜的、挑錯的用驗過的那一個（〈5〉第 1 點）；別家只有設定的那一個模型。 */
-const CLAUDE = { copy: 'claude-haiku-5-5', counter: 'claude-fable-5-2' } as const;
+/** 用 Claude 的金鑰時各步用的模型與思考程度，照 U5 量過的（tasks/english-compare.md〈三個小實驗〉）；model 是 null 時用設定的。別家只有設定的那一個模型。 */
+const CLAUDE = {
+  copy: { model: 'claude-haiku-5-5', reasoning: 'low' }, words: { model: null, reasoning: 'low' },
+  counter: { model: 'claude-sonnet-5-5', reasoning: 'high' }, questions: { model: 'claude-sonnet-5-5', reasoning: 'low' },
+} as const;
+/** 這一步送哪個模型、用什麼思考程度；reasoning 是 null 時照設定。 */
+export function stepModel(provider: ProviderSpec, model: string, worker: LessonAsk['worker']): { model: string; reasoning: 'low' | 'high' | null } {
+  if (provider.id !== 'anthropic' || worker === 'make') return { model, reasoning: null };
+  const own = CLAUDE[worker].model ?? model;
+  return { model: own, reasoning: reasoningAvailable(provider, own) ? CLAUDE[worker].reasoning : null };
+}
 export const STEP_NAMES: Record<LessonStep, string> = {
-  copy: '抄單字表與文法項目', why: '想通的', words: '單字', counter: '找反例', 'why-again': '改想通的', 'words-again': '改單字', 'counter-again': '再找一次反例',
+  copy: '抄單字表與文法項目', why: '想通的', words: '單字', counter: '找反例', 'counter-questions': '找別的答案', 'why-again': '改想通的', 'words-again': '改單字', 'counter-again': '再找一次反例',
 };
 
 export function createLesson(deps: LessonDeps) {
@@ -43,11 +52,11 @@ export function createLesson(deps: LessonDeps) {
     const refuse = (text: string): { ok: false; failure: DirectFailure } => ({ ok: false, failure: { kind: 'other', text, next: '', afterResponse: false, settings: true } });
     if ('error' in target) return refuse(target.error);
     if (!key.ok) return refuse(NO_KEY[key.why]);
-    const own = target.provider.id === 'anthropic' && ask.worker !== 'make' ? CLAUDE[ask.worker] : target.model, attached = ask.material ? materials : [];
+    const { model: own, reasoning } = stepModel(target.provider, target.model, ask.worker), attached = ask.material ? materials : [];
     const limit = providerProblem(target.provider, own, attached, ask.messages.reduce((sum, { text }) => sum + text.length, 0));
     if (limit) return refuse(limit);
     const base = directRequest({ ...target, apiKey: key.key, prompt: ask.messages[0].text, materials: attached, signal });
-    const request = { ...base, model: own, input: [...base.input, ...ask.messages.slice(1).map(({ role, text }) => ({ role, content: text }))] };
+    const request = { ...base, model: own, ...reasoning === null ? {} : { reasoning }, input: [...base.input, ...ask.messages.slice(1).map(({ role, text }) => ({ role, content: text }))] };
     const started = deps.now().ms, sent = await sendDirect(direct.client, request, onProgress);
     if (!sent.ok) {
       if (sent.failure.kind !== 'cancelled') direct.onFailure?.(failureLog(sent.failure, sent.error, sent.result, request, providerName(target.provider)), sent.failure);
