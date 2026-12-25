@@ -70,15 +70,16 @@ async function saved(made: Awaited<ReturnType<typeof setup>>, result: Awaited<Re
     return text;
   });
 }
-const STEPS: LessonStep[] = ['copy', 'why', 'words', 'counter', 'counter-questions'];
+const STEPS: LessonStep[] = ['copy', 'why', 'words', 'counter', 'questions', 'counter-questions'];
 
-void test('全對：五步、教材附在要看課本的三步，存成兩篇格式 2 的草稿', async t => {
+void test('全對：六步、教材附在要看課本的四步，存成兩篇格式 2 的草稿', async t => {
   const made = await setup(t, REPLIES);
   made.begin();
   const texts = await saved(made, await made.go());
   for (const [index, text] of texts.entries()) assert.deepEqual(checkNotes(text, made.state.preview(DECKS[index], text)), []);
   assert.deepEqual(made.steps, STEPS);
-  assert.deepEqual(made.fake.seen.map(({ parts }) => parts.length), [2, 2, 2, 1, 1]);
+  // 寫題目接著想通的那一段對話：教材、第一則、回覆、這一則。
+  assert.deepEqual(made.fake.seen.map(({ parts }) => parts.length), [2, 2, 2, 1, 4, 1]);
   // 再做一次同一課：只連以前的卡組，不連剛做好、還沒啟用的草稿。
   const before = made.state.aiKnown({ ...SAMPLE_FORM, unit: 'U10' }, subject).map(({ path }) => path);
   assert.ok(DECKS.every(path => before.includes(path)));
@@ -88,15 +89,17 @@ void test('全對：五步、教材附在要看課本的三步，存成兩篇格
 
 void test('退回一次就好；退回還錯：最上面寫還沒處理好的', async t => {
   const wrong = 'W2｜推錯｜照著推會寫出 for 2020，正確是 since 2020｜沒說一段和一點';
-  const again = '<<<第 2 筆>>>\n- for 還是 since，看一段還是一點\n    - 出處：p.63\n    - 為什麼：重寫過的說明。\n    - 選項：for;;since\n    - They stayed ==for== three days.\n    - I have been here ==since== Monday.';
+  const again = '<<<第 2 筆>>>\n- for 還是 since，看一段還是一點\n    - 出處：p.63\n    - 為什麼：重寫過的說明。';
   const script: LessonReplies = { ...REPLIES, counter: REPLIES.counter.replace('W2｜找不到', wrong), 'why-again': again, 'counter-again': 'W1｜找不到' };
   const good = await setup(t, script);
   good.begin();
   const [, notes] = await saved(good, await good.go());
-  assert.deepEqual(good.steps, [...STEPS, 'why-again', 'counter-again']);
+  assert.deepEqual(good.steps, ['copy', 'why', 'words', 'counter', 'why-again', 'counter-again', 'questions', 'counter-questions']);
   assert.match(notes, /重寫過的說明/);
   assert.doesNotMatch(notes, /還沒處理好的/);
-  const bad = await setup(t, { ...script, 'counter-again': wrong.replace('W2', 'W1') });
+  // 改兩次還錯：那一筆不寫題目，找別的答案的代號往前移。
+  const bad = await setup(t, { ...script, 'counter-again': wrong.replace('W2', 'W1'), 'why-again-2': again, 'counter-again-2': wrong.replace('W2', 'W1'),
+    questions: REPLIES.questions.replace(/<<<第 2 筆>>>[\s\S]*?(?=<<<第 3 筆>>>)/, ''), 'counter-questions': 'Q1｜have lived｜沒有\nQ2｜moved｜沒有\nQ3｜fly｜沒有\nQ4｜flew｜沒有\nQ5｜look after｜沒有\nQ6｜quit｜沒有' });
   bad.begin();
   const result = await bad.go();
   assert.ok(result.kind === 'done');
@@ -113,7 +116,7 @@ void test('中途斷掉：做好的留著、不重送，教材要選原本那一
   const other = await made.go([{ ...PAGES, sha256: 'x' }]);
   assert.match(other.kind === 'stop' ? other.message : '', /請選原本的教材檔：第九課\.pdf/);
   const [words] = await saved(made, await made.go());
-  assert.deepEqual(made.steps, ['copy', 'why', 'words', 'words', 'counter', 'counter-questions']);
+  assert.deepEqual(made.steps, ['copy', 'why', 'words', 'words', 'counter', 'questions', 'counter-questions']);
   assert.match(words, /單字有沒有漏，這一項沒有檢查/);
 });
 
@@ -132,5 +135,5 @@ void test('回覆讀不到要的那一段：停在那一步，再按一次重送
   assert.match(stopped.kind === 'stop' ? stopped.message : '', /再按一次會重送這一步/);
   script.why = REPLIES.why;
   await saved(made, await made.go());
-  assert.deepEqual(made.steps, ['copy', 'why', 'why', 'words', 'counter', 'counter-questions']);
+  assert.deepEqual(made.steps, ['copy', 'why', 'why', 'words', 'counter', 'questions', 'counter-questions']);
 });

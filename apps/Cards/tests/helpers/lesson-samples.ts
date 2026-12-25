@@ -2,7 +2,7 @@ import { knownPoints } from '../../src/core/ai/index.ts';
 import type { CardForm } from '../../src/core/ai/index.ts';
 import { parseDeck } from '../../src/core/deck/index.ts';
 
-// 用新規則做一課的自編內容（tasks/english-cards-v2.md PR 5）：以前的兩篇卡組，和四步各一份全對的回覆。
+// 用新規則做一課的自編內容（tasks/english-cards-v2.md PR 5）：以前的兩篇卡組，和每一步各一份全對的回覆（想通的只有說明，題目另外一步寫）。
 
 export const SAMPLE_FORM: CardForm = { subject: 'english', term: '國二上', unit: 'U9 Time', purpose: '準備段考', supplement: false, adjust: '', material: '' };
 const FOLDER = 'Essence Cards/學業/國二上/英文/';
@@ -31,30 +31,34 @@ p.60｜說過去的事｜沿用：r4j7bw 過去的事用過去式
     - 為什麼：從以前開始，到現在還是這樣。
     - 什麼時候不適用：說的是過去的某個時候。
     - 容易搞混：r4j7bw 過去的事用過去式
-    - 打字：I ==have lived== here since 2020. (live)
-        - 詳解：since 2020 是從那時到現在
 
 - for 還是 since，看一段還是一點
     - 出處：p.63
     - 為什麼：for 後面是一段時間，since 後面是開始的那一點。
-    - 選項：for;;since
-    - They stayed ==for== three days.
-    - I have been here ==since== Monday.
 
 - 時間可以放最前面
     - 出處：p.63
-    - 排序：昨天我去了公園。==I went== ==to the park== ==yesterday==.
-        - 另一種排法：==yesterday==, ==I went== ==to the park==.
 
 ## 說過去某個時候的事
 
 - 沿用：r4j7bw 過去的事用過去式
     - 出處：p.60
-    - 打字：We ==moved== here in 2015. (move)
 
 ## 以後再做
 
 - have been to 和 have gone to`,
+  questions: `<<<第 1 筆>>>
+- 打字：I ==have lived== here since 2020. (live)
+    - 詳解：since 2020 是從那時到現在
+<<<第 2 筆>>>
+- 選項：for;;since
+- They stayed ==for== three days.
+- I have been here ==since== Monday.
+<<<第 3 筆>>>
+- 排序：昨天我去了公園。==I went== ==to the park== ==yesterday==.
+    - 另一種排法：==yesterday==, ==I went== ==to the park==.
+<<<第 4 筆>>>
+- 打字：We ==moved== here in 2015. (move)`,
   words: `<<<單字>>>
 ## 說一件事持續多久
 fly｜v.｜飛

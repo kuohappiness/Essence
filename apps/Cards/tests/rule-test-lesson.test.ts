@@ -27,23 +27,24 @@ function setup(t: TestContext, replies: string[]) {
 }
 // 樣本的 沿用 指的是以前的卡組；這裡從空的 vault 開始，改成沒有沿用。
 const WHY = REPLIES.why.replace(/p\.60｜.*\n/, '').replace(/ {4}- 容易搞混：.*\n/, '').replace(/## 說過去某個時候的事[\s\S]*?(?=## 以後再做)/, '');
-const WORDS = REPLIES.words;
+const WORDS = REPLIES.words, QUESTIONS = REPLIES.questions.replace(/<<<第 4 筆>>>[\s\S]*$/, '');
 
 void test('新版：停在哪一步就從哪一步接、不重送；退回的接著原來的對話；做好的下一課看得到', async t => {
   const made = setup(t, [REPLIES.copy, WHY]);
   await assert.rejects(made.run('new'), /words 沒有跑完（quota）/);
   assert.deepEqual(made.sent.map(({ model, pdf }) => [model, pdf !== null]), [['claude-haiku-5-5', true], ['claude-sonnet-5-5', true], ['claude-sonnet-5-5', true]]);
-  made.replies.push(WORDS, REPLIES.counter, REPLIES['counter-questions'], ...Array.from({ length: 2 }, () => '<<<沒有要改的>>>'));
+  made.replies.push(WORDS, REPLIES.counter, QUESTIONS, REPLIES['counter-questions'], ...Array.from({ length: 2 }, () => '<<<沒有要改的>>>'));
   const decks = await made.run('new');
   assert.equal(decks.length, 2);
+  // 寫題目與退回的都接著原來的對話，只送最後一則、不再附教材。
   const again = made.sent.filter(({ resume }) => resume !== null);
-  assert.ok(again.length > 0 && again.every(({ pdf, text }) => pdf === null && text.startsWith('有幾個地方要再看一次教材')));
+  assert.deepEqual(again.map(({ resume, pdf, text }) => [resume, pdf, text.slice(0, 6)]), [['s2', null, '說明檢查過了'], ['s4', null, '有幾個地方要']]);
   assert.equal(made.sent.filter(({ text }) => text.includes('把附件的教材抄成兩份清單')).length, 1);
   for (const path of decks) assert.match(made.read(join('new', 'vault', path)), /^狀態: 啟用$[\s\S]*^格式: 2$/m);
   const result = JSON.parse(made.read('new/U9/結果.json')) as { 用量: { step: string; input: number; output: number; costUsd: number }[]; 卡組: { 進度: number; 題目: number }[] };
   assert.deepEqual([result.用量[0].input, result.用量[0].output], [15, 7]);
   // 接著原來對話的那一步，CLI 報的是累計：只記這一步的。
-  for (const { step, costUsd } of result.用量) assert.equal(costUsd.toFixed(2), /^(why|words)-again$/.test(step) ? '0.30' : '0.10');
+  for (const { step, costUsd } of result.用量) assert.equal(costUsd.toFixed(2), /^(questions|questions-again|words-again)$/.test(step) ? '0.30' : '0.10');
   assert.ok(result.卡組.every(each => each.進度 > 0 && each.題目 >= each.進度));
   await assert.rejects(made.run('new'), /已經做好了/);
   made.replies.splice(0, made.replies.length, REPLIES.copy);

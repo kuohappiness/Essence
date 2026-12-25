@@ -1,7 +1,7 @@
 import { compareValue, linesOf, listTree } from '../deck/index.ts';
 import type { Deck } from '../deck/index.ts';
 import { counterItems, counterPrompt, readCounter } from './counter.ts';
-import type { CounterFinding, CounterItem } from './counter.ts';
+import type { CounterFinding } from './counter.ts';
 import { checkNotes } from './notes-check.ts';
 import { bodyLines, planNotes } from './notes-draft.ts';
 import type { KnownPoint, NotesPiece } from './notes-draft.ts';
@@ -25,8 +25,12 @@ export interface LessonInput {
   /** 照整個 vault 讀一篇還沒存的草稿（state 的 preview）：`沿用` 的題目要看原來那一筆。 */
   preview: (path: string, text: string) => Deck;
 }
-/** 照先後；存回覆的鍵。 */
-export type LessonStep = 'copy' | 'why' | 'words' | 'counter' | 'counter-questions' | 'why-again' | 'words-again' | 'counter-again';
+/**
+ * 照先後；存回覆的鍵。說明先寫、先找反例（最多改兩輪），定了才寫題目（tasks/english-cards-v2.md〈先驗說明再寫題目〉）。
+ * counter 找的是說明與連結，counter-again、counter-again-2 只再看改過的說明；counter-questions 找題目別的答案。
+ */
+export type LessonStep = 'copy' | 'why' | 'words' | 'counter' | 'why-again' | 'counter-again' | 'why-again-2' | 'counter-again-2' | 'questions' | 'counter-questions' | 'questions-again' | 'words-again';
+export const LESSON_STEPS: readonly LessonStep[] = ['copy', 'why', 'words', 'counter', 'why-again', 'counter-again', 'why-again-2', 'counter-again-2', 'questions', 'counter-questions', 'questions-again', 'words-again'];
 /** 收到的回覆；null 是這一步試過、不做了（只有 optional 的步驟可以）。 */
 export type LessonReplies = Readonly<Partial<Record<LessonStep, string | null>>>;
 export interface LessonAsk {
@@ -36,6 +40,8 @@ export interface LessonAsk {
   worker: 'copy' | 'make' | 'words' | 'counter' | 'questions';
   /** 這一段對話；教材附在第一則。 */
   messages: { role: 'user' | 'assistant'; text: string }[];
+  /** 接著哪一步的對話：messages 最後一則之前，就是那一步為止的整段。新開的是 null。 */
+  after: LessonStep | null;
   material: boolean;
   /** 做不成也能往下走：把這一步的回覆存成 null，草稿最上面會寫「沒有檢查」。 */
   optional: boolean;
@@ -73,7 +79,8 @@ export function segments(reply: string): Map<string, string> {
     if (name === null) return;
     const last = body.findLastIndex(line => line.trim() !== '');
     if (fence !== null && body[last]?.trim() === fence) body.length = last;
-    found.set(name, body.join('\n').trim());
+    // 第一行的縮排留著：題目照它對齊（questionLines）。
+    found.set(name, body.join('\n').replace(/^(?:[ \t]*\n)+/, '').trimEnd());
   };
   for (const line of reply.replace(/\r\n?/g, '\n').split('\n')) {
     const marker = /^\s*<<<\s*(.+?)\s*>>>\s*$/.exec(line);
@@ -83,6 +90,8 @@ export function segments(reply: string): Map<string, string> {
   close();
   return found;
 }
+/** 一段裡面又包了程式碼框（```markdown 與收尾的 ```）：框裡的整筆會讀不到，框拿掉。卡組筆記不用程式碼框。 */
+const unfenced = (text: string): string => text.split('\n').filter(line => !/^\s*(?:`{3,}|~{3,})\s*(?:markdown|md)?\s*$/i.test(line)).join('\n');
 export const content = (text: string | undefined): string => text === undefined || text === '無' ? '' : text;
 const rootsOf = (body: string): ReturnType<typeof listTree> => listTree(linesOf(body), 0);
 
@@ -174,7 +183,7 @@ function whyPrompt(input: LessonInput, copied: Copied | null): string {
     ...form.pick === true ? [] : ['- 不寫 `選項`、`比較`、`排序`，改成一般的題目。'],
     ...copied === null ? [] : listed('教材列出的項目', copied.items.map((item, i) => `${String(i + 1)}. ${item}`)),
     ...listed('學過的知識點', known.filter(({ word }) => word === null).map(pointLine)),
-  ].join('\n')].join('\n\n') + '\n';
+  ].join('\n'), WHY_FIRST].join('\n\n') + '\n';
 }
 /** 任務資料的〈學過的同一個字〉。words 是 null：沒有抄好的單字表，不知道是哪幾個字，學過的全部給它看。 */
 export function learnedLines(known: readonly KnownPoint[], words: readonly ListedWord[] | null): string[] {
@@ -210,14 +219,14 @@ function mergeNotes(body: string, found: ReadonlyMap<string, string>): { body: s
   for (const [at, root] of [...roots.entries()].reverse()) {
     const text = parts.get(at);
     if (text === undefined) continue;
-    const mine = DELETE.test(text) ? [] : bodyLines(text).filter(line => !/^#{1,6}\s/.test(line));
+    const mine = DELETE.test(text) ? [] : bodyLines(unfenced(text)).filter(line => !/^#{1,6}\s/.test(line));
     if (mine.length) swapped.set(mine[0], at);
     lines.splice(root.line, root.end - root.line, ...mine, ...mine.length ? [''] : []);
   }
   // 新增的接在同一枝的最後面；沒有那一枝的，放在「以後再做」前面。
   let branch: string | null = null;
   const added = new Map<string | null, string[]>();
-  for (const line of content(found.get('新增')) ? bodyLines(content(found.get('新增'))) : []) {
+  for (const line of content(found.get('新增')) ? bodyLines(unfenced(content(found.get('新增')))) : []) {
     const heading = /^##\s+(.+?)\s*$/.exec(line);
     if (heading) branch = heading[1]; else added.set(branch, [...added.get(branch) ?? [], line]);
     if (/^[-*+]\s/.test(line)) swapped.set(line, null);
@@ -256,9 +265,101 @@ function without(body: string, drop: ReadonlySet<number>): string {
 }
 export const withNotices = (body: string, notices: readonly string[]): string => notices.length ? ['> [!warning] 還沒處理好的', ...notices.map(each => `> - ${each.replace(/\s*\n\s*/g, ' ')}`), '', body].join('\n') : body;
 
+/** 說明先寫：第一次只交說明，題目等說明檢查過再寫。 */
+const WHY_FIRST = [
+  '## 這一次分兩次交', '',
+  '這一次只交必學清單，和每一筆的名稱、`出處`、`為什麼`、`怎麼分辨`、`什麼時候不適用`、`份量`、連結與 `沿用`，**先不寫題目**（`選項`、`比較`、`排序` 那一行也是題目，先不寫）。說明會先給另一位老師找反例，定了再請你寫題目。',
+].join('\n');
+/** 說明那幾行；寫題目時不能動。 */
+const SKELETON = /^[-*+]\s+(?:出處|為什麼|怎麼分辨|什麼時候不適用|份量|同一個道理|要先會|容易搞混)\s*[：:]/;
+const PICK = /^\s*[-*+]\s+(?:選項|比較)\s*[：:]/;
+const FENCE = /^\s*(?:`{3,}|~{3,})/;
+/** 一筆不含後面空行的那幾行。 */
+const ownLines = (lines: readonly string[], root: { line: number; end: number }): string[] => {
+  let end = root.end;
+  while (end > root.line + 1 && !lines[end - 1].trim()) end--;
+  return lines.slice(root.line, end);
+};
+
+/** 一筆的題目：說明那幾行與又寫一次的名稱拿掉，縮排改成在那一筆底下。 */
+function questionLines(text: string, name: string): string[] {
+  const rows = text.replace(/\r\n?/g, '\n').replace(/\t/g, '    ').split('\n').filter(line => line.trim() && !FENCE.test(line));
+  const depth = (line: string): number => /^ */.exec(line)![0].length;
+  if (rows.length && compareValue(rows[0].trim().replace(/^[-*+]\s+/, '')) === compareValue(name)) rows.shift();
+  if (!rows.length) return [];
+  // 說明那幾行連同底下的都不要：題目底下不會有說明，在哪一層都拿掉。
+  let skip: number | null = null;
+  const kept = rows.filter(line => {
+    const at = depth(line);
+    if (skip !== null && at > skip) return false;
+    skip = SKELETON.test(line.trim()) ? at : null;
+    return skip === null;
+  });
+  if (!kept.length) return [];
+  const base = Math.min(...kept.map(depth));
+  return kept.map(line => ' '.repeat(4 + depth(line) - base) + line.trim());
+}
+/**
+ * 把題目接在每一筆的說明後面，筆的順序與數目不變。說明那一份只留名稱與說明那幾行：先寫了題目的拿掉，免得出兩次；
+ * `選項`、`比較` 那一行題目那邊沒有寫才留。
+ */
+function withQuestions(body: string, questions: ReadonlyMap<number, readonly string[]>): string {
+  const lines = body.split('\n'), roots = rootsOf(body), depth = (line: string): number => /^ */.exec(line.replace(/\t/g, '    '))![0].length;
+  for (const [at, root] of [...roots.entries()].reverse()) {
+    const mine = questions.get(at);
+    if (!mine?.length) continue;
+    const own = ownLines(lines, root), pick = mine.some(line => PICK.test(line)), top = Math.min(...own.slice(1).filter(line => line.trim()).map(depth));
+    let keep = true;
+    const kept = own.filter((line, i) => {
+      if (i === 0) return true;
+      if (line.trim() && depth(line) <= top) keep = SKELETON.test(line.trim()) || (!pick && PICK.test(line));
+      return keep;
+    });
+    lines.splice(root.line, own.length, ...kept, ...mine);
+  }
+  return lines.join('\n');
+}
+function questionsPrompt(body: string, writable: readonly number[]): string {
+  const lines = body.split('\n'), roots = rootsOf(body);
+  return [
+    '說明檢查過了。現在照下面每一筆定好的說明寫題目，照規則的〈第三步：寫題目〉〈說明怎麼寫〉〈寫法〉和科目那一份的題型。', '',
+    '- 說明已經定了，不要改，也不用再寫：每一筆只交題目，連同 `選項`、`比較` 那一行和每一題的 `詳解`。',
+    '- 必學清單的一項裡有好幾種情況的，每一種都要有題目。',
+    '- 一筆一段，標記寫 `<<<第 幾 筆>>>`（例如 `<<<第 3 筆>>>`），底下是這一筆的題目，縮排照規則的例子。下面列的每一筆都要交。',
+    '- 標記照抄，前後不加別的話。', '',
+    ...writable.flatMap(at => [`### 第 ${String(at + 1)} 筆`, '', ...ownLines(lines, roots[at]), '']),
+  ].join('\n').trimEnd() + '\n';
+}
+function questionsAgainPrompt(fixes: readonly Fix[], nameAt: (at: number) => string): string {
+  const at = [...new Set(fixes.flatMap(fix => fix.at === null ? [] : [fix.at]))].sort((a, b) => a - b);
+  return [
+    '有幾題要再看一次教材。只重交要改的那幾筆，其他的照原樣留著，不用再寫。', '',
+    ...at.flatMap(each => [`第 ${String(each + 1)} 筆　${nameAt(each)}`, ...fixes.filter(fix => fix.at === each).map(({ message }) => `- ${message}`), '']),
+    '怎麼交：', '',
+    '- 要改的，一筆一段，標記寫 `<<<第 幾 筆>>>`，底下是這一筆改好的**全部題目**（沒問題的那幾題也照抄）。說明已經定了，不用寫，也不能改。',
+    '- 上面列的可能是別人看錯：看過教材，確定原本是對的，就不用重交。一筆都不用改，只寫 `<<<沒有要改的>>>`。',
+    '- 標記照抄，前後不加別的話。',
+  ].join('\n') + '\n';
+}
+
+/**
+ * 重交之後，原本的第幾筆現在是第幾筆：沒有重寫的照名稱對回去；重寫過的與新增的在 changed 裡（mergeNotes 給的）。
+ */
+function follow(before: string, after: string, changed: ReadonlyMap<number, number | null>): Map<number, number> {
+  const first = (body: string): string[] => rootsOf(body).map(({ text }) => text.split('\n')[0]);
+  const old = first(before), touched = new Set([...changed.values()].filter(each => each !== null)), used = new Set<number>(), moved = new Map<number, number>();
+  for (const [at, name] of first(after).entries()) {
+    if (changed.has(at)) continue;
+    const from = old.findIndex((each, i) => each === name && !touched.has(i) && !used.has(i));
+    if (from >= 0) { used.add(from); moved.set(from, at); }
+  }
+  return moved;
+}
+
 /** 下一步要做什麼。input 每次都要一樣（known 照開始那一刻的），回覆才對得上。 */
 export function nextLesson(input: LessonInput, replies: LessonReplies): LessonAsk | LessonDone | LessonUnread {
-  const ask = (step: LessonStep, worker: LessonAsk['worker'], messages: LessonAsk['messages'], optional: boolean): LessonAsk => ({ kind: 'ask', step, worker, messages, material: worker !== 'counter' && worker !== 'questions', optional });
+  const ask = (step: LessonStep, worker: LessonAsk['worker'], messages: LessonAsk['messages'], optional: boolean, after: LessonStep | null = null): LessonAsk =>
+    ({ kind: 'ask', step, worker, messages, after, material: worker !== 'counter' && worker !== 'questions', optional });
   const one = (text: string): LessonAsk['messages'] => [{ role: 'user', text }];
 
   // 1. 抄
@@ -267,12 +368,12 @@ export function nextLesson(input: LessonInput, replies: LessonReplies): LessonAs
   const copied: Copied | null = copyParts.has('單字表') && copyParts.has('文法項目')
     ? { words: readList(copyParts.get('單字表')!).list, items: content(copyParts.get('文法項目')).split('\n').map(line => line.trim().replace(/^[-*+]\s+/, '')).filter(Boolean) } : null;
 
-  // 2. 想通的
+  // 2. 想通的：這一次只有說明
   const whyAsk = whyPrompt(input, copied);
   if (replies.why === undefined || replies.why === null) return ask('why', 'make', one(whyAsk), false);
   const whyParts = segments(replies.why);
   if (!whyParts.has('筆記') || !whyParts.has('必學清單')) return { kind: 'unread', step: 'why', message: '回覆少了「必學清單」或「筆記」那一段' };
-  let notes = bodyLines(whyParts.get('筆記')!).join('\n'), checklist = content(whyParts.get('必學清單'));
+  let notes = bodyLines(unfenced(whyParts.get('筆記')!)).join('\n'), checklist = content(whyParts.get('必學清單'));
 
   // 3. 單字
   const wordsAsk = wordsPrompt(input, copied, notes);
@@ -283,65 +384,95 @@ export function nextLesson(input: LessonInput, replies: LessonReplies): LessonAs
   const first = readWords(wordParts.get('單字')!);
   let words = first.words, unread = first.issues.map(({ message }) => message);
   const written = (): string => bodyLines(writeWords(words, later.list, remarks)).join('\n');
+  const drafted = (body: string): ReturnType<typeof draftOf> => draftOf(input, [{ title: '文法', body, selfPaced: false }, { title: '單字', body: written(), selfPaced: true }]);
+  const found = (which: Which, findings: readonly CounterFinding[]): Fix[] => findings.filter(({ item }) => item.piece === WHICH.indexOf(which)).map(({ item, message }) => ({ at: item.at, message }));
 
-  // 4. 檢查：程式的，加上另一個 AI 找的反例
+  // 4. 說明找反例：還沒有題目，只送說明與連結；被推翻的改，改過的再看，最多兩輪。
+  const chain: LessonAsk['messages'] = [...one(whyAsk), { role: 'assistant', text: replies.why }];
+  let last: LessonStep = 'why';
+  const items = counterItems(drafted(notes)).filter(({ code }) => !code.startsWith('Q'));
+  if (items.length && replies.counter === undefined) return ask('counter', 'counter', one(counterPrompt(input.rules.counter, items)), true);
+  const checked = readCounter(replies.counter ?? '', items), skipped = { counter: items.length > 0 && !replies.counter, questions: false };
+  const missed = skipped.counter ? [] : [...checked.missed];
+  const notesFound = checked.findings.filter(({ item }) => item.piece === 0);
+  let bad = new Map(notesFound.filter(({ overturned }) => overturned).map(finding => [finding.item.at, finding] as const));
+  let more: Fix[] = [...notesFound.filter(({ overturned }) => !overturned).map(({ item, message }) => ({ at: item.at, message })), ...checkChecklist(readChecklist(checklist), notes, copied)];
+  for (const [fixStep, checkStep] of [['why-again', 'counter-again'], ['why-again-2', 'counter-again-2']] as const) {
+    const fixes = [...[...bad].map(([at, { message }]) => ({ at, message })), ...more];
+    if (!fixes.length) break;
+    const prompt = againPrompt(fixes, nameIn(notes), true);
+    if (replies[fixStep] === undefined) return ask(fixStep, 'make', [...chain, { role: 'user', text: prompt }], true, last);
+    const reply = replies[fixStep];
+    if (!reply) break;
+    chain.push({ role: 'user', text: prompt }, { role: 'assistant', text: reply });
+    last = fixStep;
+    const parts = segments(reply), before = notes;
+    let changed: Map<number, number | null>;
+    ({ body: notes, changed } = mergeNotes(notes, parts));
+    checklist = content(parts.get('必學清單')) || checklist;
+    more = [];
+    // 沒有重寫的照舊算被推翻；重寫過的與新增的再看一次。
+    const moved = follow(before, notes, changed), recheck = new Set([...changed].flatMap(([at, from]) => from === null || bad.has(from) ? [at] : []));
+    bad = new Map([...bad].flatMap(([at, finding]) => moved.has(at) ? [[moved.get(at)!, finding] as const] : []));
+    const again = recheck.size ? counterItems(drafted(notes), (piece, at) => piece === 0 && recheck.has(at)) : [];
+    if (!again.length) break;
+    if (replies[checkStep] === undefined) return ask(checkStep, 'counter', one(counterPrompt(input.rules.counter, again)), true);
+    const result = readCounter(replies[checkStep] ?? '', again);
+    missed.push(...result.missed);
+    for (const finding of result.findings) if (finding.overturned) bad.set(finding.item.at, finding);
+  }
+
+  // 還是被推翻的：不出那一筆；它自己說不確定的留著，寫在草稿最上面。
+  const names = rootsOf(notes).map(({ text }) => text.split('\n')[0]), drop = new Map<number, string>(), notices: Record<Which, string[]> = { notes: [], words: [] };
+  for (const [at, { unsure, message }] of [...bad].sort(([a], [b]) => a - b)) if (unsure) notices.notes.push(`「${names[at]}」的說明可能有錯。${message}`); else drop.set(at, message);
+
+  // 5. 照定好的說明寫題目
+  const writable = rootsOf(notes).flatMap(({ later }, at) => later || drop.has(at) ? [] : [at]);
+  const asked = questionsPrompt(notes, writable);
+  if (replies.questions === undefined || replies.questions === null) return ask('questions', 'make', [...chain, { role: 'user', text: asked }], false, last);
+  const sent = replaced(segments(replies.questions)), nameAt = nameIn(notes);
+  const questions = new Map(writable.flatMap(at => { const text = sent.get(at); return text === undefined ? [] : [[at, questionLines(text, nameAt(at))] as const]; }));
+  if (!questions.size && writable.length) return { kind: 'unread', step: 'questions', message: '回覆沒有「第幾筆」的題目' };
+  chain.push({ role: 'user', text: asked }, { role: 'assistant', text: replies.questions });
+  const skeleton = notes;
+  notes = withQuestions(skeleton, questions);
+
+  // 6. 檢查題目：程式的，加上另一個 AI 找別的答案
   const check = (): { drafts: ReturnType<typeof draftOf>; fixes: Record<Which, Fix[]> } => {
-    const drafts = draftOf(input, [{ title: '文法', body: notes, selfPaced: false }, { title: '單字', body: written(), selfPaced: true }]);
+    const drafts = drafted(notes);
     return { drafts, fixes: {
       notes: [...drafts[0].issues, ...checkChecklist(readChecklist(checklist), notes, copied)],
       words: wordsToFix(words, drafts[1].issues, unread, copied ? wordDiffs(words, later.list, copied.words, '另外抄的單字表') : []),
     } };
   };
   let now = check();
-  const items = counterItems(now.drafts);
-  // 說明要想得深，題目量多但好做：分兩次送，才能用不同的思考程度。
-  const parts = ([['counter', 'counter'], ['counter-questions', 'questions']] as const).map(([step, worker], i) => ({ step, worker, mine: items.filter(({ code }) => code.startsWith('Q') === (i === 1)) }));
-  for (const { step, worker, mine } of parts) if (mine.length && replies[step] === undefined) return ask(step, worker, one(counterPrompt(input.rules.counter, mine)), true);
-  const read = parts.map(({ step, mine }) => ({ ...readCounter(replies[step] ?? '', mine), skipped: !replies[step] }));
-  const counter = { findings: read.flatMap(({ findings }) => findings), missed: read.flatMap(({ missed, skipped }) => skipped ? [] : missed) };
-  const found = (which: Which, findings: readonly CounterFinding[]): Fix[] => findings.filter(({ item }) => item.piece === WHICH.indexOf(which)).map(({ item, message }) => ({ at: item.at, message }));
+  const askable = counterItems(now.drafts).filter(({ code, piece, at }) => code.startsWith('Q') && !(piece === 0 && drop.has(at)));
+  if (askable.length && replies['counter-questions'] === undefined) return ask('counter-questions', 'questions', one(counterPrompt(input.rules.counter, askable)), true);
+  const other = readCounter(replies['counter-questions'] ?? '', askable);
+  skipped.questions = askable.length > 0 && !replies['counter-questions'];
+  if (!skipped.questions) missed.push(...other.missed);
 
-  // 5. 退回一次
-  const beforeNotes = notes, noteFixes = [...now.fixes.notes, ...found('notes', counter.findings)], wordFixes = [...now.fixes.words, ...found('words', counter.findings)];
-  if (noteFixes.length && replies['why-again'] === undefined) {
-    return ask('why-again', 'make', [...one(whyAsk), { role: 'assistant', text: replies.why }, { role: 'user', text: againPrompt(noteFixes, nameIn(notes), true) }], true);
-  }
+  // 7. 退回一次：題目只重交那幾筆的題目，說明不動
+  const noteFixes = [...now.fixes.notes, ...found('notes', other.findings)].filter(({ at }) => at !== null && writable.includes(at));
+  const wordFixes = [...now.fixes.words, ...found('words', checked.findings), ...found('words', other.findings)];
+  if (noteFixes.length && replies['questions-again'] === undefined) return ask('questions-again', 'make', [...chain, { role: 'user', text: questionsAgainPrompt(noteFixes, nameAt) }], true, 'questions');
   if (wordFixes.length && replies['words-again'] === undefined) {
-    return ask('words-again', 'words', [...one(wordsAsk), { role: 'assistant', text: replies.words }, { role: 'user', text: againPrompt(wordFixes, nameIn(written()), false) }], true);
+    return ask('words-again', 'words', [...one(wordsAsk), { role: 'assistant', text: replies.words }, { role: 'user', text: againPrompt(wordFixes, nameIn(written()), false) }], true, 'words');
   }
-  let changed = new Map<number, number | null>();
-  if (replies['why-again']) {
-    const parts = segments(replies['why-again']);
-    ({ body: notes, changed } = mergeNotes(notes, parts));
-    checklist = content(parts.get('必學清單')) || checklist;
+  if (replies['questions-again']) {
+    for (const [at, text] of replaced(segments(replies['questions-again']))) if (writable.includes(at)) questions.set(at, questionLines(text, nameAt(at)));
+    notes = withQuestions(skeleton, questions);
   }
-  if (replies['words-again']) {
-    ({ words, unread } = mergeWords(words, segments(replies['words-again'])));
-  }
+  if (replies['words-again']) ({ words, unread } = mergeWords(words, segments(replies['words-again'])));
   now = check();
 
-  // 說明被推翻的：重寫過的再請它看一次（新增的沒看過，一起看；只改題目的不再看）；沒有重寫、或第二次還是被推翻的，那一筆不出。
-  const overturned = counter.findings.filter(({ item, overturned: bad }) => bad && item.piece === 0);
-  const wrongAt = new Set(overturned.map(({ item }) => item.at)), recheck = (from: number | null | undefined): boolean => from === null || (from !== undefined && wrongAt.has(from));
-  const again = overturned.length ? counterItems(now.drafts, (piece, at) => piece === 0 && recheck(changed.get(at))) : [];
-  if (again.length && replies['counter-again'] === undefined) return ask('counter-again', 'counter', one(counterPrompt(input.rules.counter, again)), true);
-  const second = readCounter(replies['counter-again'] ?? '', again);
-
-  // 6. 做好的兩篇
-  const names = rootsOf(notes).map(({ text }) => text.split('\n')[0]), drop = new Map<number, string>(), notices: Record<Which, string[]> = { notes: [], words: [] };
-  const judge = (at: number, { unsure, message }: CounterFinding): void => { if (unsure) notices.notes.push(`「${names[at]}」的說明可能有錯。${message}`); else drop.set(at, message); };
-  for (const finding of overturned) {
-    const at = names.findIndex((name, i) => !changed.has(i) && name === nameIn(beforeNotes)(finding.item.at));
-    if (at >= 0) judge(at, finding);
-  }
-  for (const finding of second.findings) if (finding.overturned) judge(finding.item.at, finding);
+  // 8. 做好的兩篇
   if (replies.copy === null || copied === null) for (const which of WHICH) notices[which].push(which === 'notes' ? '文法項目有沒有漏，這一項沒有檢查' : '單字有沒有漏，這一項沒有檢查');
-  for (const [i, { mine }] of parts.entries()) if (read[i].skipped) for (const [piece, which] of WHICH.entries()) {
-    if (mine.some(item => item.piece === piece)) notices[which].push(i === 0 ? '說明有沒有反例，這一項沒有檢查' : '題目有沒有別的答案，這一項沒有檢查');
+  for (const [which, list, text] of [['counter', items, '說明有沒有反例，這一項沒有檢查'], ['questions', askable, '題目有沒有別的答案，這一項沒有檢查']] as const) {
+    if (skipped[which]) for (const [piece, each] of WHICH.entries()) if (list.some(item => item.piece === piece)) notices[each].push(text);
   }
-  const missed = (list: readonly CounterItem[], piece: number): number => list.filter(item => item.piece === piece).length;
   for (const [piece, which] of WHICH.entries()) {
-    const left = missed(counter.missed, piece) + missed(second.missed, piece);
+    const left = missed.filter(item => item.piece === piece).length;
     if (left) notices[which].push(`有 ${String(left)} 個說明或題目沒有檢查到反例`);
     const label = nameIn(which === 'notes' ? notes : written());
     for (const { at, message } of now.fixes[which]) if (at === null || which !== 'notes' || !drop.has(at)) notices[which].push(at === null || at < 0 ? message : `「${label(at)}」：${message}`);

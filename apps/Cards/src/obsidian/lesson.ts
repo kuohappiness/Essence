@@ -12,7 +12,7 @@ import type { AiCards, DirectDeps, Outcome } from './ai-cards.ts';
 /** 每一步的時間、用量與費用（美元，照牌價估計）：4-B 比新舊兩版要用。 */
 export interface LessonUse { step: LessonStep; model: string; ms: number; input: number | null; output: number | null; reasoning: number | null; cost: number | null }
 /** 做到一半的一課，存在這台裝置。pasted 是貼上單字的那一種（tasks/paste-words.md）的原文與學過的字；known 是開始那一刻的，同樣的回覆才會算出同樣的下一步。教材的內容不存。 */
-export interface LessonRun { v: 1; form: CardForm; subject: PromptSubject; known: KnownPoint[]; files: SentFile[]; pasted?: { text: string; learned: string[] }; replies: LessonReplies; uses: LessonUse[] }
+export interface LessonRun { v: 2; form: CardForm; subject: PromptSubject; known: KnownPoint[]; files: SentFile[]; pasted?: { text: string; learned: string[] }; replies: LessonReplies; uses: LessonUse[] }
 export interface LessonDeps {
   cards: () => AiCards | null;
   direct: DirectDeps;
@@ -38,12 +38,13 @@ export function stepModel(provider: ProviderSpec, model: string, worker: LessonA
   return { model: own, reasoning: reasoningAvailable(provider, own) ? CLAUDE[worker].reasoning : null };
 }
 export const STEP_NAMES: Record<LessonStep, string> = {
-  copy: '抄單字表與文法項目', why: '想通的', words: '單字', counter: '找反例', 'counter-questions': '找別的答案', 'why-again': '改想通的', 'words-again': '改單字', 'counter-again': '再找一次反例',
+  copy: '抄單字表與文法項目', why: '想通的說明', words: '單字', counter: '找說明的反例', 'why-again': '改說明', 'counter-again': '再找一次反例',
+  'why-again-2': '再改一次說明', 'counter-again-2': '最後找一次反例', questions: '寫題目', 'counter-questions': '找別的答案', 'questions-again': '改題目', 'words-again': '改單字',
 };
 
 export function createLesson(deps: LessonDeps) {
   let sending: AbortController | null = null;
-  const load = (): LessonRun | null => { const run = deps.store.load() as LessonRun | null | undefined; return run?.v === 1 ? run : null; };
+  const load = (): LessonRun | null => { const run = deps.store.load() as LessonRun | null | undefined; return run?.v === 2 ? run : null; };
   const inputOf = (run: LessonRun, state: State): LessonInput => ({ form: run.form, subject: run.subject, rules: deps.rules, known: run.known, preview: (path, text) => state.preview(path, text) });
 
   /** 送一步。成功是整段回覆與用量。 */
@@ -75,7 +76,7 @@ export function createLesson(deps: LessonDeps) {
       if (!state || state.writeBlock(true) !== null || state.unread().length > 0 || !state.aiSettled()) return { error: '卡組還沒讀完，等一下再按' };
       if (!form.unit.trim()) return { error: '先填單元。' };
       if (problem) return { error: problem };
-      const run: LessonRun = { v: 1, form, subject, known: state.aiKnown(form, subject), files: sentFiles(materials), ...pasted === undefined ? {} : { pasted: { text: pasted, learned: [...state.aiWords(subject.subject ?? '', form.term)] } }, replies: {}, uses: [] };
+      const run: LessonRun = { v: 2, form, subject, known: state.aiKnown(form, subject), files: sentFiles(materials), ...pasted === undefined ? {} : { pasted: { text: pasted, learned: [...state.aiWords(subject.subject ?? '', form.term)] } }, replies: {}, uses: [] };
       deps.store.save(run);
       return run;
     },
