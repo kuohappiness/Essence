@@ -120,7 +120,7 @@
 | 🟢 | 今天要複習（入口一科一列） |  |
 | 🟢 | 出卡順序 |  |
 | 🟢 | 新卡 |  |
-|  | 新的單字與字詞由孩子自己背、目錄的「背不熟的」 | [self-study-words](../apps/Cards/docs/tasks/self-study-words.md) |
+|  | 新的單字與字詞由孩子自己背、目錄的「背不熟的」 | [self-study-words](../apps/Cards/docs/tasks/self-study-words.md)、[發 0.8.0](../apps/Cards/docs/tasks/release-0.8.0.md) |
 | 🟢 | 每日時間上限 | 設定頁能調，改了今天的份馬上變；0.5.0（2026-11-14）起存在設定檔（D-201），電腦和 iPhone 都能改 |
 | ⚪ | 濾網 | 設定頁的部分還沒做 |
 
