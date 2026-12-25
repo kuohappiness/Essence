@@ -203,15 +203,15 @@ export function againPrompt(fixes: readonly Fix[], nameAt: (at: number) => strin
 const replaced = (found: ReadonlyMap<string, string>): Map<number, string> => new Map([...found].flatMap(([name, text]): [number, string][] => { const no = /^第\s*(\d+)\s*筆$/.exec(name)?.[1]; return no === undefined ? [] : [[Number(no) - 1, text]]; }));
 const DELETE = /^刪掉[。.]?$/;
 
-/** 把 AI 重交的那幾筆換進去；changed 是換過的（換完之後的第幾筆）。 */
-function mergeNotes(body: string, found: ReadonlyMap<string, string>): { body: string; changed: Set<number> } {
-  const roots = rootsOf(body), lines = body.split('\n'), parts = replaced(found), changed = new Set<number>();
-  const swapped = new Set<string>();
+/** 把 AI 重交的那幾筆換進去；changed 是換過的：換完之後的第幾筆 → 原本的第幾筆，新增的是 null。 */
+function mergeNotes(body: string, found: ReadonlyMap<string, string>): { body: string; changed: Map<number, number | null> } {
+  const roots = rootsOf(body), lines = body.split('\n'), parts = replaced(found), changed = new Map<number, number | null>();
+  const swapped = new Map<string, number | null>();
   for (const [at, root] of [...roots.entries()].reverse()) {
     const text = parts.get(at);
     if (text === undefined) continue;
     const mine = DELETE.test(text) ? [] : bodyLines(text).filter(line => !/^#{1,6}\s/.test(line));
-    if (mine.length) swapped.add(mine[0]);
+    if (mine.length) swapped.set(mine[0], at);
     lines.splice(root.line, root.end - root.line, ...mine, ...mine.length ? [''] : []);
   }
   // 新增的接在同一枝的最後面；沒有那一枝的，放在「以後再做」前面。
@@ -220,7 +220,7 @@ function mergeNotes(body: string, found: ReadonlyMap<string, string>): { body: s
   for (const line of content(found.get('新增')) ? bodyLines(content(found.get('新增'))) : []) {
     const heading = /^##\s+(.+?)\s*$/.exec(line);
     if (heading) branch = heading[1]; else added.set(branch, [...added.get(branch) ?? [], line]);
-    if (/^[-*+]\s/.test(line)) swapped.add(line);
+    if (/^[-*+]\s/.test(line)) swapped.set(line, null);
   }
   for (const [name, mine] of added) {
     const heads = lines.flatMap((line, i) => { const text = /^##\s+(.+?)\s*$/.exec(line)?.[1]; return text === undefined ? [] : [{ i, text }]; });
@@ -229,7 +229,7 @@ function mergeNotes(body: string, found: ReadonlyMap<string, string>): { body: s
     lines.splice(to, 0, ...lines[to - 1]?.trim() ? [''] : [], ...own < 0 && name !== null ? [`## ${name}`, ''] : [], ...mine, '');
   }
   const merged = bodyLines(lines.join('\n')).join('\n').replace(/\n{4,}/g, '\n\n\n'), after = merged.split('\n');
-  for (const [at, root] of rootsOf(merged).entries()) if (swapped.has(after[root.line])) changed.add(at);
+  for (const [at, root] of rootsOf(merged).entries()) { const from = swapped.get(after[root.line]); if (from !== undefined) changed.set(at, from); }
   return { body: merged, changed };
 }
 
@@ -306,7 +306,7 @@ export function nextLesson(input: LessonInput, replies: LessonReplies): LessonAs
   if (wordFixes.length && replies['words-again'] === undefined) {
     return ask('words-again', 'make', [...one(wordsAsk), { role: 'assistant', text: replies.words }, { role: 'user', text: againPrompt(wordFixes, nameIn(written()), false) }], true);
   }
-  let changed = new Set<number>();
+  let changed = new Map<number, number | null>();
   if (replies['why-again']) {
     const parts = segments(replies['why-again']);
     ({ body: notes, changed } = mergeNotes(notes, parts));
@@ -317,9 +317,10 @@ export function nextLesson(input: LessonInput, replies: LessonReplies): LessonAs
   }
   now = check();
 
-  // 說明被推翻的：重寫過的再請它看一次；沒有重寫、或第二次還是被推翻的，那一筆不出。
+  // 說明被推翻的：重寫過的再請它看一次（新增的沒看過，一起看；只改題目的不再看）；沒有重寫、或第二次還是被推翻的，那一筆不出。
   const overturned = counter.findings.filter(({ item, overturned: bad }) => bad && item.piece === 0);
-  const again = overturned.length ? counterItems(now.drafts, (piece, at) => piece === 0 && changed.has(at)) : [];
+  const wrongAt = new Set(overturned.map(({ item }) => item.at)), recheck = (from: number | null | undefined): boolean => from === null || (from !== undefined && wrongAt.has(from));
+  const again = overturned.length ? counterItems(now.drafts, (piece, at) => piece === 0 && recheck(changed.get(at))) : [];
   if (again.length && replies['counter-again'] === undefined) return ask('counter-again', 'counter', one(counterPrompt(input.rules.counter, again)), true);
   const second = readCounter(replies['counter-again'] ?? '', again);
 

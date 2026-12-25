@@ -106,6 +106,23 @@ void test('退回還錯的：說明又被推翻的那一筆不出，其他照留
   assert.doesNotMatch(run(input, { ...base, 'why-again': '<<<沒有要改的>>>' }).done.pieces[1].body, /^- for 還是/m);
 });
 
+void test('反例：題目標不確定的不退回；第二次只看說明被推翻的與新增的，只改題目的不再看', async t => {
+  const input = await inputOf(t), more = (from: string, to: string): string => REPLIES.counter.replace(from, to);
+  const unsure = run(input, { ...REPLIES, counter: more('Q1｜have lived｜沒有', 'Q1｜have lived｜也說得通：am living（不確定）') });
+  assert.deepEqual([steps(unsure.asked), unsure.done.notices], [['copy', 'why', 'words', 'counter'], []]);
+  // 不確定的只放過「別的答案」；它自己寫出來的答案不一樣，照樣退回。
+  const other = nextLesson(input, { ...REPLIES, counter: more('Q1｜have lived｜沒有', 'Q1｜live｜沒有｜不確定') });
+  assert.equal(other.kind === 'ask' && other.step, 'why-again');
+
+  const first = '<<<第 1 筆>>>\n- 用 have 加過去分詞，說從以前到現在\n    - 出處：p.62\n    - 為什麼：從以前開始，到現在還是這樣。\n    - 打字：I ==have lived== here for ten years. (live)\n';
+  const second = '<<<第 2 筆>>>\n- 換了名稱的 for 和 since\n    - 出處：p.63\n    - 為什麼：重寫過的說明。\n    - 選項：for;;since\n    - They stayed ==for== three days.\n    - I have been here ==since== Monday.\n';
+  const added = '<<<新增>>>\n## 說過去某個時候的事\n- 新補的一筆\n    - 出處：p.60\n    - 為什麼：沒看過的說明。\n    - 打字：We ==went== home last night. (go)\n';
+  const counter = more('Q1｜have lived｜沒有', 'Q1｜have lived｜也說得通：have stayed').replace('W2｜找不到', 'W2｜推錯｜照著推會寫出 for 2020，正確是 since 2020');
+  const { asked } = run(input, { ...REPLIES, counter, 'why-again': first + second + added, 'counter-again': 'W1｜找不到\nW2｜找不到' });
+  const again = promptOf(asked, 'counter-again');
+  assert.deepEqual(again.match(/^W\d+　.*$/gm), ['W1　換了名稱的 for 和 since', 'W2　新補的一筆']);
+});
+
 void test('抄或反例做不成也做得完，最上面寫這一項沒有檢查；少了要的那一段會說是哪一步', async t => {
   const input = await inputOf(t);
   const { asked, done } = run(input, { ...REPLIES, copy: null, counter: null });
