@@ -64,7 +64,7 @@ function wordListPrompt(input: WordListInput, words: readonly ListedWord[]): str
 
 /** 下一步要做什麼；和 nextLesson 同一種用法，只有單字、找反例、退回一次三步。 */
 export function nextWordList(input: WordListInput, replies: LessonReplies): LessonAsk | LessonDone | LessonUnread {
-  const ask = (step: LessonStep, worker: LessonAsk['worker'], messages: LessonAsk['messages'], optional: boolean): LessonAsk => ({ kind: 'ask', step, worker, messages, material: false, optional });
+  const ask = (step: LessonStep, worker: LessonAsk['worker'], messages: LessonAsk['messages'], optional: boolean): LessonAsk => ({ kind: 'ask', step, worker, messages, after: messages.length > 1 ? 'words' : null, material: false, optional });
   const pasted = readPasted(input.pasted).words, prompt = wordListPrompt(input, pasted);
   if (replies.words === undefined || replies.words === null) return ask('words', 'make', [{ role: 'user', text: prompt }], false);
   const parts = segments(replies.words);

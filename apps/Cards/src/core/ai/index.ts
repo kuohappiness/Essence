@@ -25,7 +25,7 @@ export { notesView } from './notes-view.ts';
 export type { NoteRow, NotesView } from './notes-view.ts';
 export { readList, readWords, writeWords } from './words.ts';
 export { checkWords, compareWords } from './words-check.ts';
-export { nextLesson } from './lesson.ts';
+export { LESSON_STEPS, nextLesson } from './lesson.ts';
 export type { LessonAsk, LessonDone, LessonInput, LessonReplies, LessonRules, LessonStep } from './lesson.ts';
 export { nextWordList, readPasted, topicUnit } from './word-list.ts';
 export { verbForms } from './verb-forms.ts';

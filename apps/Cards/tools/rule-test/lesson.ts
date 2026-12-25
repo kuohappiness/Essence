@@ -3,7 +3,7 @@
 // 做好的卡組放進那一版自己的小 vault、狀態是啟用，下一課就接得到這一課；兩版互相看不到。
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { buildPrompt, inspectReply, issueText, nextLesson, planDraft, planNotes } from '../../src/core/ai/index.ts';
+import { buildPrompt, inspectReply, issueText, LESSON_STEPS, nextLesson, planDraft, planNotes } from '../../src/core/ai/index.ts';
 import type { CardForm, LessonInput, LessonRules, LessonStep } from '../../src/core/ai/index.ts';
 import { newId, parseDeck } from '../../src/core/deck/index.ts';
 import { createState } from '../../src/state/index.ts';
@@ -85,7 +85,7 @@ export async function runLesson({ folder, version, form, pdf, adapter = claudeAd
       for (const { id } of known) ids.add(id);
       const input: LessonInput = { form, subject, rules: rulesOf(), known, preview: (path, text) => state.preview(path, text) };
       const replies: Partial<Record<LessonStep, string>> = {};
-      for (const step of ['copy', 'why', 'words', 'counter', 'counter-questions', 'why-again', 'words-again', 'counter-again'] as const) {
+      for (const step of LESSON_STEPS) {
         const file = join(run, STEPS, `${step}.md`);
         if (existsSync(file)) replies[step] = readFileSync(file, 'utf8');
       }
@@ -101,9 +101,8 @@ export async function runLesson({ folder, version, form, pdf, adapter = claudeAd
           notices = [...wanted.notices, ...draft.waiting.map(({ message }) => message)];
           break;
         }
-        // 退回的那一步是同一段對話的第三則：接著原來的對話，只送最後一則。
-        const resume = wanted.messages.length > 1 ? wanted.step.replace('-again', '') : null;
-        replies[wanted.step] = await ask(wanted.step, wanted.worker, wanted.messages.at(-1)!.text, wanted.material, resume);
+        // 接著原來的對話：只送最後一則。
+        replies[wanted.step] = await ask(wanted.step, wanted.worker, wanted.messages.at(-1)!.text, wanted.material, wanted.after);
       }
     } else {
       const existing = state.aiExisting(subject.subject, form.term), prompt = buildPrompt(form, subject, pluginRules(subject), existing, state.aiWords(subject.subject!, form.term));
