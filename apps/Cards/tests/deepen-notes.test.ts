@@ -40,7 +40,7 @@ const WORD_NOTES = `${head('新卡: 自己背\n')}- fly｜v. 飛 ^b7k4mc
 - light（adj. 輕的） ^dddddd
 `;
 const GOOD = `<<<加深>>>${/<<<加深>>>([\s\S]*?)<<<備註>>>/.exec(rule('deepen').split('<!-- 以下送給 AI -->')[1])![1]}<<<備註>>>\n無`;
-const FINE = 'W1｜找不到\nQ1｜since｜沒有｜猜不到\nQ2｜for｜沒有｜猜不到\nQ3｜gone｜沒有｜猜不到\nQ4｜been｜沒有｜猜不到\nQ5｜gone｜沒有｜猜不到\nQ6｜been｜沒有｜猜不到\nL1｜通';
+const FINE = 'W1｜找不到\nQ1｜since｜沒有\nQ2｜for｜沒有\nQ3｜gone｜沒有\nQ4｜been｜沒有\nQ5｜gone｜沒有\nQ6｜been｜沒有\nL1｜通';
 
 function setup(text = NOTES, path = PATH, mastery: DeepenNotesInput['mastery'] = { k5t2rb: 'stable', w8n3fd: 'weak' }, adjust = ''): DeepenNotesInput {
   const vault = [{ path: PATH, deck: parseDeck(NOTES) }, { path: WORDS_PATH, deck: parseDeck(WORD_NOTES) }].map(each => each.path === path ? { path, deck: parseDeck(text) } : each);
@@ -153,8 +153,8 @@ light｜adj.｜輕的｜沿用 dddddd
 拼字：The box is empty, so it is ==light==.
 <<<備註>>>
 無`;
-  const { done, asks } = play(input, { words: reply, counter: 'Q1｜fly｜沒有｜猜不到\nQ2｜flight｜沒有｜猜不到\nQ3｜light｜沒有｜猜不到' });
-  assert.deepEqual([asks.map(({ step }) => step), done.notices], [['words', 'counter'], []]);
+  const { done, asks } = play(input, { words: reply, counter: 'Q1｜fly｜沒有\nQ2｜flight｜沒有\nQ3｜light｜沒有' });
+  assert.deepEqual([asks.map(({ step, worker }) => [step, worker]), done.notices], [[['words', 'words'], ['counter', 'questions']], []]);
   assert.ok(asks[0].messages[0].text.startsWith('WORDS\n\n## 這一次的任務') && asks[0].messages[0].text.includes('- cccccc flight（n. 班機）　以後再做'));
   const text = written(input, done);
   assert.deepEqual(text.match(/^- .*$/gm), ['- fly｜v. 飛 ^b7k4mc', '- flight｜n. 班機 ^cccccc', '- light（輕的）｜adj. 輕的 ^dddddd']);
@@ -173,7 +173,7 @@ void test('沒有要做的不用送；家長指定的，記穩了的也做', () 
   const deep = setup(written(setup(), play(setup(), { why: GOOD, counter: FINE }).done), PATH, {});
   assert.equal(canDeepen(deep, ''), false);
   const asked = setup(NOTES, PATH, { k5t2rb: 'stable' }, '多練 have 加過去分詞');
-  const { done, asks } = play(asked, { why: '<<<加深>>>\n- k5t2rb 從以前到現在都這樣，用 have 加過去分詞\n    - 打字：She ==has worked== here since 2019. (work)\n<<<備註>>>\n無', counter: 'Q1｜has worked｜沒有｜猜不到' });
+  const { done, asks } = play(asked, { why: '<<<加深>>>\n- k5t2rb 從以前到現在都這樣，用 have 加過去分詞\n    - 打字：She ==has worked== here since 2019. (work)\n<<<備註>>>\n無', counter: 'Q1｜has worked｜沒有' });
   assert.ok(asks[0].messages[0].text.includes('- 家長調整：多練 have 加過去分詞'));
   assert.deepEqual([done.additions.map(({ id }) => id), done.notices], [['k5t2rb'], []]);
 });

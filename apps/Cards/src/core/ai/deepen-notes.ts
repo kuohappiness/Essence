@@ -132,7 +132,9 @@ export function nextDeepenNotes(input: DeepenNotesInput, replies: LessonReplies)
   const { text, path, rules, form, known } = input, base = input.preview(path, text), entries = entriesOf(input), words = base.props.selfPaced === true;
   const material = form.material.trim() !== '', source = material ? '教材' : '這一篇筆記';
   const steps: { make: LessonStep; again: LessonStep; segment: string } = words ? { make: 'words', again: 'words-again', segment: '單字' } : { make: 'why', again: 'why-again', segment: '加深' };
-  const ask = (step: LessonStep, worker: LessonAsk['worker'], messages: LessonAsk['messages'], optional: boolean): LessonAsk => ({ kind: 'ask', step, worker, messages, material: worker !== 'counter' && material, optional });
+  const ask = (step: LessonStep, worker: LessonAsk['worker'], messages: LessonAsk['messages'], optional: boolean): LessonAsk => ({ kind: 'ask', step, worker, messages, material: worker !== 'counter' && worker !== 'questions' && material, optional });
+  // 單字和製卡一樣用省一點的：寫單字的、只有題目的反例。
+  const maker = words ? 'words' : 'make', finder = words ? 'questions' : 'counter';
 
   // 1. 做
   const wanted = ({ status }: Entry): boolean => status === 'later' || status === 'weak' || (form.adjust.trim() !== '' && status !== 'carried');
@@ -147,7 +149,7 @@ export function nextDeepenNotes(input: DeepenNotesInput, replies: LessonReplies)
     ].join('\n').trim(),
   ].join('\n\n') + '\n';
   const first = replies[steps.make];
-  if (first === undefined || first === null) return ask(steps.make, 'make', [{ role: 'user', text: prompt }], false);
+  if (first === undefined || first === null) return ask(steps.make, maker, [{ role: 'user', text: prompt }], false);
   const parts = segments(first);
   if (!parts.has(steps.segment)) return { kind: 'unread', step: steps.make, message: `回覆少了「${steps.segment}」那一段` };
   const read = (segment: string): Made[] => { const own = content(unfenced(segment)); return /^無?[。.]?$/.test(own) ? [] : words ? readWordNotes(own, entries, known) : readNotes(own, entries, known); };
@@ -189,13 +191,13 @@ export function nextDeepenNotes(input: DeepenNotesInput, replies: LessonReplies)
   };
   const idOf = ({ at }: CounterItem, places: ReturnType<typeof check>['places'], additions: ReturnType<typeof check>['additions']): string => additions.get([...places].find(([, place]) => place.at === at)![0])!.id;
   const items = itemsOf();
-  if (items.length && replies.counter === undefined) return ask('counter', 'counter', [{ role: 'user', text: counterPrompt(rules.counter, items) }], true);
+  if (items.length && replies.counter === undefined) return ask('counter', finder, [{ role: 'user', text: counterPrompt(rules.counter, items) }], true);
   const counter = readCounter(replies.counter ?? '', items), pointed = counter.findings.map(finding => ({ ...finding, id: idOf(finding.item, now.places, now.additions) }));
 
   // 3. 退回一次
   const fixes = [...now.issues, ...pointed.map(({ id, message }) => ({ at: made.findIndex(({ entry }) => entry?.id === id), message }))];
   if (fixes.length && replies[steps.again] === undefined) {
-    return ask(steps.again, 'make', [{ role: 'user', text: prompt }, { role: 'assistant', text: first }, { role: 'user', text: againPrompt(fixes, at => made[at].label, false, source) }], true);
+    return ask(steps.again, maker, [{ role: 'user', text: prompt }, { role: 'assistant', text: first }, { role: 'user', text: againPrompt(fixes, at => made[at].label, false, source) }], true);
   }
   const rewritten = new Set<string>();
   const again = replies[steps.again];

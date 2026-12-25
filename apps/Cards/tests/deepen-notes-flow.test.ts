@@ -35,7 +35,7 @@ const NOTES = `---\n年級學期: 國二上\n科目: 英文\n單元: U5\n狀態:
 - have been to 和 have gone to 差在人回來了沒有 ^c4h7mz
 `;
 const GOOD = /```\n(<<<加深>>>[\s\S]*?)\n```/.exec(readFileSync(new URL('../docs/card-rules/next/v2/deepen.md', import.meta.url), 'utf8').replace(/\r\n/g, '\n'))![1];
-const FINE = 'W1｜找不到\nQ1｜since｜沒有｜猜不到\nQ2｜for｜沒有｜猜不到\nQ3｜gone｜沒有｜猜不到\nQ4｜been｜沒有｜猜不到\nQ5｜gone｜沒有｜猜不到\nQ6｜been｜沒有｜猜不到\nL1｜通';
+const FINE = 'W1｜找不到\nQ1｜since｜沒有\nQ2｜for｜沒有\nQ3｜gone｜沒有\nQ4｜been｜沒有\nQ5｜gone｜沒有\nQ6｜been｜沒有\nL1｜通';
 /** w8n3fd 答錯三天：常錯。 */
 const LOG = { 'Essence Cards/紀錄/2027-01 PC-test.jsonl': [20, 25, 30].map(day => encodeEntry(`2027-01-${String(day)}T18:00:00.000+08:00`, { lt: 'w8n3fd', r: 'miss', v: '12345678' })).join('\n') + '\n' };
 const settle = (): Promise<void> => new Promise(resolve => { setTimeout(resolve, 20); });

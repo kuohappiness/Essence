@@ -61,7 +61,7 @@ export function counterPrompt(rule: string, items: readonly CounterItem[]): stri
   return [rule.trim(), '## 要檢查的', '不用查資料，直接回答。', ...part('W', '說明'), ...part('Q', '題目'), ...part('L', '連結')].join('\n\n') + '\n';
 }
 
-/** 照代號讀回來。沒回答或認不得的放 missed：當成沒有檢查，不猜。「少見」「兩種都對」只是提醒，不算問題。 */
+/** 照代號讀回來。沒回答或認不得的放 missed：當成沒有檢查，不猜。「少見」「兩種都對」、題目的「也說得通」加了「不確定」，只是提醒，不算問題。 */
 export function readCounter(reply: string, items: readonly CounterItem[]): { findings: CounterFinding[]; missed: CounterItem[] } {
   const answers = new Map<string, string[]>();
   for (const line of reply.split(/\r?\n/)) {
@@ -80,7 +80,7 @@ export function readCounter(reply: string, items: readonly CounterItem[]): { fin
       else if (!first.startsWith('通')) missed.push(item);
     } else if (!cells || cells.length < 2) missed.push(item);
     else {
-      const other = cells[1].startsWith('也說得通'), same = matchTyped(item.answers, first) !== undefined;
+      const other = cells[1].startsWith('也說得通') && !unsure, same = matchTyped(item.answers, first) !== undefined;
       // 翻面的題目答案是一句話，字面不同不算；打字與點選的才比。
       if (other || (!same && /（(?:空格|選一個)/.test(item.lines[0]))) add(`題目「${item.lines[0]}」另一位老師寫「${first}」${other ? `，還說${cells[1]}` : ''}`);
     }
