@@ -392,7 +392,7 @@ function formatGrammarQuestion(target: Target, prompt: Prompt): { question: stri
   const { kind } = target;
   if (prompt.kind !== 'qa' || kind?.id === 'order' || kind?.id === 'couplet' || target.direction === 'en-zh') return null;
   const options = kind?.id === 'single' ? kind.single.options : kind?.id === 'group' ? kind.group.members : kind?.id === 'polyphone' ? kind.polyphone.options : null;
-  if (options === null && prompt.typed === undefined) return null;
+  if (options === null && prompt.typed === null) return null;
   const suffix = options ? `（選一個：${options.join('、')}）` : `（空格 ${String(wordCount(prompt.typed![0]))} 個字）`;
   return { question: `${plain(prompt.question)}${suffix}`, isPick: options !== null };
 }
