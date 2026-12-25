@@ -16,9 +16,10 @@ import { APP_ROOT, pluginRules, sectionText, subjectOf } from './prompts.ts';
 import { parseStream } from './stream.ts';
 
 type Version = 'new' | 'old';
-/** 製卡的用現在外掛預設的；抄的與找反例的照外掛的流程（obsidian/lesson.ts 的 CLAUDE）。 */
+/** 製卡的用現在外掛預設的；其他幾步照外掛的流程（obsidian/lesson.ts 的 CLAUDE）。 */
 const WORKERS = {
-  make: { model: 'claude-sonnet-5-5', effort: 'high' }, copy: { model: 'claude-haiku-5-5', effort: 'low' }, counter: { model: 'claude-fable-5-2', effort: 'high' },
+  make: { model: 'claude-sonnet-5-5', effort: 'high' }, words: { model: 'claude-sonnet-5-5', effort: 'low' }, copy: { model: 'claude-haiku-5-5', effort: 'low' }, 
+  counter: { model: 'claude-sonnet-5-5', effort: 'high' }, questions: { model: 'claude-sonnet-5-5', effort: 'low' },
 } as const;
 type Worker = keyof typeof WORKERS;
 /** 對話：claude 照工作資料夾找以前的對話，所以每次都用同一個空資料夾。 */
@@ -84,7 +85,7 @@ export async function runLesson({ folder, version, form, pdf, adapter = claudeAd
       for (const { id } of known) ids.add(id);
       const input: LessonInput = { form, subject, rules: rulesOf(), known, preview: (path, text) => state.preview(path, text) };
       const replies: Partial<Record<LessonStep, string>> = {};
-      for (const step of ['copy', 'why', 'words', 'counter', 'why-again', 'words-again', 'counter-again'] as const) {
+      for (const step of ['copy', 'why', 'words', 'counter', 'counter-questions', 'why-again', 'words-again', 'counter-again'] as const) {
         const file = join(run, STEPS, `${step}.md`);
         if (existsSync(file)) replies[step] = readFileSync(file, 'utf8');
       }

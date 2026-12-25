@@ -33,7 +33,7 @@ void test('新版：停在哪一步就從哪一步接、不重送；退回的接
   const made = setup(t, [REPLIES.copy, WHY]);
   await assert.rejects(made.run('new'), /words 沒有跑完（quota）/);
   assert.deepEqual(made.sent.map(({ model, pdf }) => [model, pdf !== null]), [['claude-haiku-5-5', true], ['claude-sonnet-5-5', true], ['claude-sonnet-5-5', true]]);
-  made.replies.push(WORDS, REPLIES.counter, ...Array.from({ length: 2 }, () => '<<<沒有要改的>>>'));
+  made.replies.push(WORDS, REPLIES.counter, REPLIES['counter-questions'], ...Array.from({ length: 2 }, () => '<<<沒有要改的>>>'));
   const decks = await made.run('new');
   assert.equal(decks.length, 2);
   const again = made.sent.filter(({ resume }) => resume !== null);

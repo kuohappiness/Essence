@@ -6,7 +6,7 @@ import type { EmbeddedRules, LessonReplies, LessonStep } from '../src/core/ai/in
 import { cardsClient, readConnection } from '../src/core/connect/index.ts';
 import type { Material } from '../src/core/connect/index.ts';
 import { createAiCards } from '../src/obsidian/ai-cards.ts';
-import { createLesson } from '../src/obsidian/lesson.ts';
+import { createLesson, stepModel } from '../src/obsidian/lesson.ts';
 import type { LessonRun } from '../src/obsidian/lesson.ts';
 import { createState } from '../src/state/index.ts';
 import { startFakeAi } from '../tools/fake-ai.ts';
@@ -70,15 +70,15 @@ async function saved(made: Awaited<ReturnType<typeof setup>>, result: Awaited<Re
     return text;
   });
 }
-const STEPS: LessonStep[] = ['copy', 'why', 'words', 'counter'];
+const STEPS: LessonStep[] = ['copy', 'why', 'words', 'counter', 'counter-questions'];
 
-void test('全對：四步、教材附在要看課本的三步，存成兩篇格式 2 的草稿', async t => {
+void test('全對：五步、教材附在要看課本的三步，存成兩篇格式 2 的草稿', async t => {
   const made = await setup(t, REPLIES);
   made.begin();
   const texts = await saved(made, await made.go());
   for (const [index, text] of texts.entries()) assert.deepEqual(checkNotes(text, made.state.preview(DECKS[index], text)), []);
   assert.deepEqual(made.steps, STEPS);
-  assert.deepEqual(made.fake.seen.map(({ parts }) => parts.length), [2, 2, 2, 1]);
+  assert.deepEqual(made.fake.seen.map(({ parts }) => parts.length), [2, 2, 2, 1, 1]);
   // 再做一次同一課：只連以前的卡組，不連剛做好、還沒啟用的草稿。
   const before = made.state.aiKnown({ ...SAMPLE_FORM, unit: 'U10' }, subject).map(({ path }) => path);
   assert.ok(DECKS.every(path => before.includes(path)));
@@ -113,8 +113,16 @@ void test('中途斷掉：做好的留著、不重送，教材要選原本那一
   const other = await made.go([{ ...PAGES, sha256: 'x' }]);
   assert.match(other.kind === 'stop' ? other.message : '', /請選原本的教材檔：第九課\.pdf/);
   const [words] = await saved(made, await made.go());
-  assert.deepEqual(made.steps, ['copy', 'why', 'words', 'words', 'counter']);
+  assert.deepEqual(made.steps, ['copy', 'why', 'words', 'words', 'counter', 'counter-questions']);
   assert.match(words, /單字有沒有漏，這一項沒有檢查/);
+});
+
+void test('用 Claude 時單字與題目用低思考、說明用高思考；想通的照設定，別家全部照設定', () => {
+  const providers = cardsClient(() => Promise.reject(Error('不連線'))).providers(), of = (id: string) => providers.find(each => each.id === id)!;
+  const claude = (['copy', 'make', 'words', 'counter', 'questions'] as const).map(worker => stepModel(of('anthropic'), 'claude-sonnet-5-5', worker));
+  assert.deepEqual(claude.map(({ model }) => model), ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-sonnet-5-5', 'claude-sonnet-5-5', 'claude-sonnet-5-5']);
+  assert.deepEqual(claude.slice(1).map(({ reasoning }) => reasoning), [null, 'low', 'high', 'low']);
+  assert.deepEqual(stepModel(of('google'), 'gemini-3.8-flash', 'words'), { model: 'gemini-3.8-flash', reasoning: null });
 });
 
 void test('回覆讀不到要的那一段：停在那一步，再按一次重送那一步', async t => {
@@ -124,5 +132,5 @@ void test('回覆讀不到要的那一段：停在那一步，再按一次重送
   assert.match(stopped.kind === 'stop' ? stopped.message : '', /再按一次會重送這一步/);
   script.why = REPLIES.why;
   await saved(made, await made.go());
-  assert.deepEqual(made.steps, ['copy', 'why', 'why', 'words', 'counter']);
+  assert.deepEqual(made.steps, ['copy', 'why', 'why', 'words', 'counter', 'counter-questions']);
 });
